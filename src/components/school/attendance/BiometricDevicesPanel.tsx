@@ -7,7 +7,6 @@ import {
   Radio,
   RefreshCw,
   Search,
-  Terminal,
   Trash2,
   Wifi,
   WifiOff,
@@ -36,8 +35,6 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  apiBiometricAdmsLogs,
-  apiBiometricAdmsProbe,
   apiBiometricCommand,
   apiBiometricDevices,
   apiBiometricPunches,
@@ -46,7 +43,6 @@ import {
   apiBiometricUserMapBind,
   apiBiometricUserMapDelete,
   apiBiometricUserMapList,
-  type BiometricAdmsLog,
   type BiometricDevice,
   type BiometricPunch,
   type BiometricServerInfo,
@@ -100,11 +96,7 @@ export function BiometricDevicesPanel() {
   const [mapType, setMapType] = useState<"student" | "staff">("student");
   const [mapEntityId, setMapEntityId] = useState("");
   const [mapBusy, setMapBusy] = useState(false);
-  const [cmdReset, setCmdReset] = useState(0);
-  const [admsLogs, setAdmsLogs] = useState<BiometricAdmsLog[]>([]);
-  const [admsHint, setAdmsHint] = useState<string | null>(null);
-  const [admsBusy, setAdmsBusy] = useState(false);
-  const [expandedLogId, setExpandedLogId] = useState<number | null>(null);
+  const [syncBusySn, setSyncBusySn] = useState<string | null>(null);
 
   const pageSize = 25;
 
@@ -117,19 +109,6 @@ export function BiometricDevicesPanel() {
   const loadMaps = useCallback(async () => {
     const data = await apiBiometricUserMapList();
     setMaps(data.items);
-  }, []);
-
-  const loadAdmsLogs = useCallback(async () => {
-    setAdmsBusy(true);
-    try {
-      const data = await apiBiometricAdmsLogs({ limit: 80 });
-      setAdmsLogs(data.items);
-      setAdmsHint(data.hint);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to load ADMS logs");
-    } finally {
-      setAdmsBusy(false);
-    }
   }, []);
 
   const loadLogs = useCallback(async () => {
@@ -157,7 +136,7 @@ export function BiometricDevicesPanel() {
     (async () => {
       setLoading(true);
       try {
-        await Promise.all([loadDevices(), loadMaps(), loadAdmsLogs()]);
+        await Promise.all([loadDevices(), loadMaps()]);
         if (!cancelled) {
           const rt = await apiBiometricRealtime(0);
           setLiveFeed(rt.items.slice().reverse());
@@ -175,24 +154,18 @@ export function BiometricDevicesPanel() {
     return () => {
       cancelled = true;
     };
-  }, [loadDevices, loadMaps, loadAdmsLogs]);
+  }, [loadDevices, loadMaps]);
 
   useEffect(() => {
     void loadLogs();
   }, [loadLogs]);
 
-  // Live poll every 4s (punches + ADMS connection log)
+  // Live poll every 4s for punches + device online status
   useEffect(() => {
     const id = window.setInterval(() => {
       void (async () => {
         try {
-          const [rt] = await Promise.all([
-            apiBiometricRealtime(sinceId),
-            apiBiometricAdmsLogs({ limit: 80 }).then((data) => {
-              setAdmsLogs(data.items);
-              setAdmsHint(data.hint);
-            }),
-          ]);
+          const rt = await apiBiometricRealtime(sinceId);
           if (rt.devices.length) setDevices(rt.devices);
           if (rt.items.length) {
             setLiveFeed((prev) => {
@@ -288,16 +261,18 @@ export function BiometricDevicesPanel() {
     }
   }
 
-  async function handleCommand(sn: string, action: string) {
+  async function handleSyncPunches(sn: string) {
+    setSyncBusySn(sn);
     try {
-      const res = await apiBiometricCommand({ serialNumber: sn, action });
-      toast.success(`Queued: ${res.command}`, {
-        description:
-          "Close any getrequest browser tabs. Wait 1–2 minutes for the machine to sync time and POST ATTLOG. Watch the ADMS log.",
-        duration: 10000,
+      await apiBiometricCommand({ serialNumber: sn, action: "PULL_LOGS" });
+      toast.success("Sync queued", {
+        description: "Wait 1–2 minutes for the machine to update time and send punches.",
+        duration: 8000,
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Command failed");
+      toast.error(e instanceof Error ? e.message : "Sync failed");
+    } finally {
+      setSyncBusySn(null);
     }
   }
 
@@ -382,8 +357,6 @@ export function BiometricDevicesPanel() {
           <span>
             {server?.domain ?? "api.feezo.app"}:{server?.port ?? 80}
           </span>
-          <span className="text-slate-300 dark:text-zinc-600">|</span>
-          <span>ADMS {server?.admsPort ?? 4370}</span>
           <Button
             type="button"
             variant="outline"
@@ -392,7 +365,6 @@ export function BiometricDevicesPanel() {
             onClick={() => {
               void loadDevices();
               void loadLogs();
-              void loadAdmsLogs();
             }}
           >
             <RefreshCw className="mr-1 h-3.5 w-3.5" />
@@ -410,7 +382,6 @@ export function BiometricDevicesPanel() {
         </div>
       </div>
 
-      {/* Offline diagnostic + ADMS connection log */}
       {onlineCount === 0 ? (
         <div
           className={cn(
@@ -420,159 +391,17 @@ export function BiometricDevicesPanel() {
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="min-w-0 space-y-1 text-[13px] text-amber-950 dark:text-amber-100">
-            <p className="font-semibold">Device offline — Ethernet on the machine ≠ ADMS cloud link</p>
+            <p className="font-semibold">Device offline</p>
             <p className="text-amber-900/80 dark:text-amber-100/80">
-              {admsHint ??
-                "If the ADMS log below stays empty, Feezo is not receiving any HTTP from the machine. Set Cloud Server Address to api.feezo.app and Port to 80, then reboot the device."}
-            </p>
-            <p className="font-mono text-[11px] text-amber-800/90 dark:text-amber-200/80">
-              Required: ADMS → api.feezo.app : 80 → /iclock/cdata &amp; /iclock/getrequest
-              {primaryDevice?.lastHeartbeat
-                ? ` · last heartbeat ${formatTime(primaryDevice.lastHeartbeat)} · Online = seen in last 5 min`
-                : " · never received a heartbeat"}
+              On the machine: Cloud Server → Mode <strong>ADMS</strong>, Domain{" "}
+              <strong>ON</strong>, Address <strong>api.feezo.app</strong>, Port{" "}
+              <strong>80</strong>, Proxy <strong>OFF</strong>, HTTPS/SSL{" "}
+              <strong>OFF</strong>. Ethernet must have internet (DHCP). Save, reboot,
+              wait 2–3 minutes.
             </p>
           </div>
         </div>
       ) : null}
-
-      <div className={cn(glassCardClass, "space-y-3 p-4")}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-[#0F766E]" />
-            <h2 className="text-[14px] font-semibold text-slate-900 dark:text-zinc-50">
-              ADMS connection log
-            </h2>
-            <span className="text-[11px] text-slate-500">
-              {admsLogs.length === 0
-                ? "No hits yet — machine has not reached the server"
-                : `${admsLogs.length} recent request${admsLogs.length === 1 ? "" : "s"}`}
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              disabled={admsBusy}
-              onClick={() => void loadAdmsLogs()}
-            >
-              {admsBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
-              Reload log
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => {
-                void (async () => {
-                  try {
-                    await apiBiometricAdmsProbe(
-                      "Dashboard probe — logging pipeline OK",
-                      primaryDevice?.serialNumber,
-                    );
-                    toast.success("Probe written — if you see it below, logging works");
-                    await loadAdmsLogs();
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : "Probe failed");
-                  }
-                })();
-              }}
-            >
-              Test log write
-            </Button>
-          </div>
-        </div>
-
-        {admsLogs.length === 0 ? (
-          <div className="rounded-xl bg-slate-50 px-3 py-4 text-[13px] text-slate-600 dark:bg-white/5 dark:text-zinc-300">
-            <p className="font-medium text-slate-800 dark:text-zinc-100">Waiting for device HTTP…</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-4 text-[12px]">
-              <li>
-                On the eSSL menu set <strong>Server Address = api.feezo.app</strong> (not feezo.app)
-              </li>
-              <li>
-                Set <strong>Server Port = 80</strong> (Hostinger cannot open 4370)
-              </li>
-              <li>Reboot the machine, then watch this panel — handshake / getrequest rows should appear</li>
-              <li>
-                Click <strong>Test log write</strong> above: if a row appears, Feezo logging is fine and the
-                problem is device → cloud routing
-              </li>
-            </ol>
-          </div>
-        ) : (
-          <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 dark:border-white/10">
-            <table className="w-full min-w-[720px] text-left text-[12px]">
-              <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-zinc-900">
-                <tr>
-                  <th className="px-2 py-1.5 font-semibold">Time</th>
-                  <th className="px-2 py-1.5 font-semibold">Endpoint</th>
-                  <th className="px-2 py-1.5 font-semibold">SN / IP</th>
-                  <th className="px-2 py-1.5 font-semibold">Note</th>
-                  <th className="px-2 py-1.5 font-semibold">Response</th>
-                </tr>
-              </thead>
-              <tbody>
-                {admsLogs.map((row) => (
-                  <tr
-                    key={row.id}
-                    className={cn(
-                      "cursor-pointer border-t border-slate-50 dark:border-white/5",
-                      row.level === "error" && "bg-red-50/60 dark:bg-red-500/10",
-                      expandedLogId === row.id && "bg-slate-50 dark:bg-white/5",
-                    )}
-                    onClick={() =>
-                      setExpandedLogId((id) => (id === row.id ? null : row.id))
-                    }
-                  >
-                    <td className="px-2 py-1.5 align-top tabular-nums text-slate-600 dark:text-zinc-300">
-                      {formatTime(row.createdAt)}
-                    </td>
-                    <td className="px-2 py-1.5 align-top font-mono text-[11px]">
-                      {row.method} /{row.endpoint}
-                      {row.table ? `?table=${row.table}` : ""}
-                    </td>
-                    <td className="px-2 py-1.5 align-top">
-                      <div className="font-mono text-[11px]">{row.deviceSn || "—"}</div>
-                      <div className="text-[10px] text-slate-400">{row.clientIp || ""}</div>
-                    </td>
-                    <td className="max-w-[220px] truncate px-2 py-1.5 align-top text-slate-700 dark:text-zinc-200">
-                      {row.note || "—"}
-                    </td>
-                    <td className="max-w-[160px] truncate px-2 py-1.5 align-top font-mono text-[11px] text-slate-500">
-                      {row.responseBody || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {expandedLogId !== null
-              ? (() => {
-                  const row = admsLogs.find((l) => l.id === expandedLogId);
-                  if (!row) return null;
-                  return (
-                    <div className="border-t border-slate-100 bg-slate-50/80 p-3 font-mono text-[11px] dark:border-white/10 dark:bg-black/20">
-                      <div className="text-slate-500">query</div>
-                      <pre className="whitespace-pre-wrap break-all text-slate-800 dark:text-zinc-200">
-                        {row.queryString || "(none)"}
-                      </pre>
-                      <div className="mt-2 text-slate-500">request body</div>
-                      <pre className="whitespace-pre-wrap break-all text-slate-800 dark:text-zinc-200">
-                        {row.requestBody || "(empty)"}
-                      </pre>
-                      <div className="mt-2 text-slate-500">response</div>
-                      <pre className="whitespace-pre-wrap break-all text-slate-800 dark:text-zinc-200">
-                        {row.responseBody || "(none)"}
-                      </pre>
-                    </div>
-                  );
-                })()
-              : null}
-          </div>
-        )}
-      </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         {/* Live feed */}
@@ -586,18 +415,20 @@ export function BiometricDevicesPanel() {
           {liveFeed.length === 0 ? (
             <div className="space-y-3">
               <p className="text-[13px] text-slate-500 dark:text-zinc-400">
-                Waiting for punches… Scans show only after the machine posts{" "}
-                <span className="font-mono text-[11px]">ATTLOG</span>. If the device is Online but this
-                feed is empty, queue a pull and wait ~1 minute (do not open getrequest in Chrome).
+                Waiting for punches… Punch on the machine, or sync to pull recent scans.
               </p>
               {primaryDevice ? (
                 <Button
                   type="button"
                   size="sm"
                   className="rounded-full bg-[#0F766E] text-white hover:bg-[#0d665f]"
-                  onClick={() => void handleCommand(primaryDevice.serialNumber, "PULL_LOGS")}
+                  disabled={syncBusySn === primaryDevice.serialNumber}
+                  onClick={() => void handleSyncPunches(primaryDevice.serialNumber)}
                 >
-                  Sync time + pull punches
+                  {syncBusySn === primaryDevice.serialNumber ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Sync punches
                 </Button>
               ) : null}
             </div>
@@ -669,25 +500,19 @@ export function BiometricDevicesPanel() {
                       {d.lastHeartbeat ? ` · last seen ${formatTime(d.lastHeartbeat)}` : ""}
                     </div>
                   </div>
-                  <Select
-                    key={`${d.serialNumber}-${cmdReset}`}
-                    onValueChange={(v) => {
-                      void handleCommand(d.serialNumber, v).then(() =>
-                        setCmdReset((n) => n + 1),
-                      );
-                    }}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-full text-[12px]"
+                    disabled={syncBusySn === d.serialNumber}
+                    onClick={() => void handleSyncPunches(d.serialNumber)}
                   >
-                    <SelectTrigger className="h-8 w-[140px] rounded-full text-[12px]">
-                      <SelectValue placeholder="Command" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="PULL_LOGS">Sync time + pull punches</SelectItem>
-                      <SelectItem value="SYNC_TIME">Sync time only</SelectItem>
-                      <SelectItem value="CHECK">Check</SelectItem>
-                      <SelectItem value="CLEAR_LOG">Clear log</SelectItem>
-                      <SelectItem value="REBOOT">Reboot</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    {syncBusySn === d.serialNumber ? (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Sync
+                  </Button>
                 </div>
               ))}
             </div>
@@ -867,9 +692,9 @@ export function BiometricDevicesPanel() {
           <DialogHeader>
             <DialogTitle>Register biometric device</DialogTitle>
             <DialogDescription>
-              Enter the Serial Number from the eSSL device menu. Point ADMS at{" "}
+              Enter the Serial Number from the eSSL device menu. On the machine set server to{" "}
               <span className="font-medium">api.feezo.app</span> port{" "}
-              <span className="font-medium">80</span> (or 4370 via a VPS proxy).
+              <span className="font-medium">80</span>.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
