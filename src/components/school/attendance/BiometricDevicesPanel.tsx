@@ -1,12 +1,17 @@
 import {
   AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Cloud,
+  CreditCard,
   Download,
   Fingerprint,
+  HelpCircle,
   Loader2,
   Plus,
-  Radio,
   RefreshCw,
   Search,
+  Server,
   Trash2,
   Wifi,
   WifiOff,
@@ -68,6 +73,51 @@ function formatTime(iso: string): string {
   }
 }
 
+function VerifyBadge({ label }: { label: string }) {
+  const lower = label.toLowerCase();
+  const isCard = lower.includes("card");
+  const isFinger = lower.includes("finger");
+  const Icon = isCard ? CreditCard : Fingerprint;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        isCard
+          ? "bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"
+          : isFinger
+            ? "bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200"
+            : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-zinc-300",
+      )}
+    >
+      <Icon className="h-3 w-3" />
+      {label}
+    </span>
+  );
+}
+
+const SETUP_STEPS = [
+  {
+    title: "Register in Feezo",
+    body: "Attendance → Devices → Register device. Enter the Serial Number (SN) from the machine menu (e.g. NFZ…).",
+  },
+  {
+    title: "Connect Ethernet",
+    body: "Plug the machine into your router. Set DHCP ON. Note the LAN IP (e.g. 192.168.1.9).",
+  },
+  {
+    title: "Cloud Server (on machine)",
+    body: "Mode ADMS · Domain ON · Address api.feezo.app · Port 80 · Proxy OFF. Skip HTTPS if the menu has no SSL option.",
+  },
+  {
+    title: "Sync punches",
+    body: "Punch finger/card on the machine, then click Sync. Feezo queues the pull on api.feezo.app — wait 1–2 minutes and Refresh.",
+  },
+  {
+    title: "Map PINs",
+    body: "Each User ID on the machine (PIN) must be mapped to a student or staff so names appear in reports.",
+  },
+] as const;
+
 export function BiometricDevicesPanel() {
   const { activeStudents, activeStaff } = useTenantStore();
   const [loading, setLoading] = useState(true);
@@ -97,6 +147,7 @@ export function BiometricDevicesPanel() {
   const [mapEntityId, setMapEntityId] = useState("");
   const [mapBusy, setMapBusy] = useState(false);
   const [syncBusySn, setSyncBusySn] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const pageSize = 25;
 
@@ -193,6 +244,15 @@ export function BiometricDevicesPanel() {
   const onlineCount = devices.filter((d) => d.online).length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const unmappedPins = useMemo(() => {
+    const mapped = new Set(maps.map((m) => m.biometricPin));
+    const pins = new Set<string>();
+    for (const p of [...liveFeed, ...logs]) {
+      if (p.biometricPin && !mapped.has(p.biometricPin)) pins.add(p.biometricPin);
+    }
+    return Array.from(pins).sort();
+  }, [maps, liveFeed, logs]);
+
   const entityOptions = useMemo(() => {
     if (mapType === "student") {
       return activeStudents.map((s) => ({ id: s.id, label: `${s.name} (${s.cls || s.id})` }));
@@ -264,11 +324,18 @@ export function BiometricDevicesPanel() {
   async function handleSyncPunches(sn: string) {
     setSyncBusySn(sn);
     try {
+      // Production Feezo API only (api.feezo.app) — queues ADMS pull on the server.
       await apiBiometricCommand({ serialNumber: sn, action: "PULL_LOGS" });
-      toast.success("Sync queued", {
-        description: "Wait 1–2 minutes for the machine to update time and send punches.",
+      toast.success("Sync queued on Feezo", {
+        description:
+          "Waiting for the machine to upload. Punch again if needed, then Refresh in 1–2 minutes.",
         duration: 8000,
       });
+      await Promise.all([loadDevices(), loadLogs()]);
+      const rt = await apiBiometricRealtime(0);
+      setLiveFeed(rt.items.slice().reverse());
+      setSinceId(rt.latestId);
+      if (rt.devices.length) setDevices(rt.devices);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Sync failed");
     } finally {
@@ -320,84 +387,160 @@ export function BiometricDevicesPanel() {
   return (
     <div className="space-y-4">
       {/* Status bar */}
-      <div className={cn(glassCardClass, "flex flex-wrap items-center gap-3 p-4")}>
-        <div className="flex items-center gap-2">
-          {onlineCount > 0 ? (
-            <Wifi className="h-4 w-4 text-emerald-600" />
-          ) : (
-            <WifiOff className="h-4 w-4 text-slate-400" />
-          )}
-          <span
-            className={cn(
-              "rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
-              onlineCount > 0
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-zinc-300",
+      <div className={cn(glassCardClass, "space-y-3 p-4")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            {onlineCount > 0 ? (
+              <Wifi className="h-4 w-4 text-emerald-600" />
+            ) : (
+              <WifiOff className="h-4 w-4 text-slate-400" />
             )}
-          >
-            {onlineCount > 0 ? "Online" : "Offline"}
-          </span>
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
+                onlineCount > 0
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  : devices.length > 0
+                    ? "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-zinc-300"
+                    : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-zinc-400",
+              )}
+            >
+              {onlineCount > 0
+                ? "Synced"
+                : devices.length > 0
+                  ? "Idle"
+                  : "No device"}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1 text-[13px] text-slate-600 dark:text-zinc-300">
+            {primaryDevice ? (
+              <>
+                <span className="font-medium text-slate-900 dark:text-zinc-50">
+                  {primaryDevice.deviceName || primaryDevice.serialNumber}
+                </span>
+                {" · "}
+                SN {primaryDevice.serialNumber}
+                {primaryDevice.lastHeartbeat
+                  ? ` · last sync ${formatTime(primaryDevice.lastHeartbeat)}`
+                  : ""}
+              </>
+            ) : (
+              <span>No devices registered — start with Setup guide</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-slate-500 dark:text-zinc-400">
+            <span className="inline-flex items-center gap-1">
+              <Cloud className="h-3.5 w-3.5" />
+              {server?.domain ?? "api.feezo.app"}:{server?.port ?? 80}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setGuideOpen(true)}
+            >
+              <BookOpen className="mr-1 h-3.5 w-3.5" />
+              Setup guide
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => {
+                void loadDevices();
+                void loadLogs();
+                void apiBiometricRealtime(0).then((rt) => {
+                  setLiveFeed(rt.items.slice().reverse());
+                  setSinceId(rt.latestId);
+                  if (rt.devices.length) setDevices(rt.devices);
+                });
+              }}
+            >
+              <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              Refresh
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+              onClick={() => setRegisterOpen(true)}
+            >
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              Register device
+            </Button>
+          </div>
         </div>
-        <div className="text-[13px] text-slate-600 dark:text-zinc-300">
+
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50/90 p-3 dark:bg-white/[0.04]">
           {primaryDevice ? (
-            <>
-              <span className="font-medium text-slate-900 dark:text-zinc-50">
-                {primaryDevice.deviceName || primaryDevice.serialNumber}
-              </span>
-              {" · "}
-              SN {primaryDevice.serialNumber}
-              {primaryDevice.ipAddress ? ` · ${primaryDevice.ipAddress}` : ""}
-            </>
-          ) : (
-            <span>No devices registered</span>
-          )}
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-[12px] text-slate-500 dark:text-zinc-400">
-          <Radio className="h-3.5 w-3.5" />
-          <span>
-            {server?.domain ?? "api.feezo.app"}:{server?.port ?? 80}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-full"
-            onClick={() => {
-              void loadDevices();
-              void loadLogs();
-            }}
-          >
-            <RefreshCw className="mr-1 h-3.5 w-3.5" />
-            Refresh
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
-            onClick={() => setRegisterOpen(true)}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            Register device
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 rounded-full bg-[#0F766E] text-white hover:bg-[#0d665f]"
+              disabled={syncBusySn === primaryDevice.serialNumber}
+              onClick={() => void handleSyncPunches(primaryDevice.serialNumber)}
+            >
+              {syncBusySn === primaryDevice.serialNumber ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Sync punches
+            </Button>
+          ) : null}
+          <p className="text-[12px] leading-snug text-slate-500 dark:text-zinc-400">
+            Sync queues a pull on <span className="font-medium text-slate-700 dark:text-zinc-200">api.feezo.app</span>.
+            Punch on the machine, wait 1–2 minutes, then Refresh.
+          </p>
         </div>
       </div>
 
-      {onlineCount === 0 ? (
+      {unmappedPins.length > 0 ? (
         <div
           className={cn(
             glassCardClass,
-            "flex gap-3 border border-amber-200/80 bg-amber-50/80 p-4 dark:border-amber-500/30 dark:bg-amber-500/10",
+            "flex flex-wrap items-center gap-3 border border-amber-200/70 bg-amber-50/70 p-3 dark:border-amber-500/25 dark:bg-amber-500/10",
           )}
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="min-w-0 space-y-1 text-[13px] text-amber-950 dark:text-amber-100">
-            <p className="font-semibold">Device offline</p>
-            <p className="text-amber-900/80 dark:text-amber-100/80">
-              On the machine: Cloud Server → Mode <strong>ADMS</strong>, Domain{" "}
-              <strong>ON</strong>, Address <strong>api.feezo.app</strong>, Port{" "}
-              <strong>80</strong>, Proxy <strong>OFF</strong>, HTTPS/SSL{" "}
-              <strong>OFF</strong>. Ethernet must have internet (DHCP). Save, reboot,
-              wait 2–3 minutes.
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 text-[13px] text-amber-950 dark:text-amber-50">
+            Unmapped PIN{unmappedPins.length > 1 ? "s" : ""}{" "}
+            <span className="font-mono font-semibold">{unmappedPins.join(", ")}</span> —
+            names stay blank until mapped.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full border-amber-300 bg-white/80"
+            onClick={() => {
+              setMapPin(unmappedPins[0] ?? "");
+              setMapOpen(true);
+            }}
+          >
+            Map PIN {unmappedPins[0]}
+          </Button>
+        </div>
+      ) : null}
+
+      {onlineCount === 0 && devices.length > 0 ? (
+        <div
+          className={cn(
+            glassCardClass,
+            "flex gap-3 border border-slate-200/80 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03]",
+          )}
+        >
+          <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
+          <div className="min-w-0 space-y-1 text-[13px] text-slate-700 dark:text-zinc-200">
+            <p className="font-semibold text-slate-900 dark:text-zinc-50">
+              Device is registered — waiting for new punches in Feezo
+            </p>
+            <p className="text-slate-600 dark:text-zinc-400">
+              A punch on the machine stays local until Feezo receives it. Click{" "}
+              <strong>Sync punches</strong>, wait 1–2 minutes, then Refresh. Idle ≠
+              machine powered off.
             </p>
           </div>
         </div>
@@ -433,7 +576,7 @@ export function BiometricDevicesPanel() {
               ) : null}
             </div>
           ) : (
-            <ul className="max-h-80 space-y-2 overflow-y-auto">
+            <ul className="max-h-80 space-y-2 overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
               {liveFeed.map((p) => (
                 <li
                   key={p.id}
@@ -444,8 +587,9 @@ export function BiometricDevicesPanel() {
                       <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-50">
                         {p.entityName || `PIN ${p.biometricPin}`}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        {p.punchStateLabel} · {p.verifyTypeLabel}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                        <span>{p.punchStateLabel}</span>
+                        <VerifyBadge label={p.verifyTypeLabel} />
                       </div>
                     </div>
                     <div className="shrink-0 text-[11px] tabular-nums text-slate-500">
@@ -643,9 +787,24 @@ export function BiometricDevicesPanel() {
                       {formatTime(p.punchTime)}
                     </td>
                     <td className="px-2 py-2 font-mono text-[12px]">{p.biometricPin}</td>
-                    <td className="px-2 py-2">{p.entityName || "—"}</td>
+                    <td className="px-2 py-2">
+                      {p.entityName || (
+                        <button
+                          type="button"
+                          className="text-[12px] font-medium text-[#0F766E] hover:underline"
+                          onClick={() => {
+                            setMapPin(p.biometricPin);
+                            setMapOpen(true);
+                          }}
+                        >
+                          Map name
+                        </button>
+                      )}
+                    </td>
                     <td className="px-2 py-2">{p.punchStateLabel}</td>
-                    <td className="px-2 py-2">{p.verifyTypeLabel}</td>
+                    <td className="px-2 py-2">
+                      <VerifyBadge label={p.verifyTypeLabel} />
+                    </td>
                     <td className="px-2 py-2 text-[12px] text-slate-500">{p.deviceSn}</td>
                   </tr>
                 ))}
@@ -686,15 +845,85 @@ export function BiometricDevicesPanel() {
         </div>
       </div>
 
+      {/* Setup guide */}
+      <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Server className="h-4 w-4 text-[#0F766E]" />
+              Connect attendance device to Feezo
+            </DialogTitle>
+            <DialogDescription>
+              Simple checklist for eSSL / ZKTeco machines. Follow in order.
+            </DialogDescription>
+          </DialogHeader>
+          <ol className="space-y-3">
+            {SETUP_STEPS.map((step, i) => (
+              <li
+                key={step.title}
+                className="flex gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/[0.04]"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-[12px] font-bold text-white">
+                  {i + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-slate-900 dark:text-zinc-50">
+                    {step.title}
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600 dark:text-zinc-400">
+                    {step.body}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="rounded-xl border border-slate-200/80 p-3 text-[12px] dark:border-white/10">
+            <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-900 dark:text-zinc-50">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#0F766E]" />
+              Machine Cloud Server (exact values)
+            </p>
+            <ul className="space-y-1 font-mono text-[11px] text-slate-600 dark:text-zinc-300">
+              <li>Mode = ADMS</li>
+              <li>Domain = ON</li>
+              <li>Address = api.feezo.app</li>
+              <li>Port = 80</li>
+              <li>Proxy = OFF</li>
+            </ul>
+            <p className="mt-2 text-[11px] text-slate-500">
+              All sync goes through production <span className="font-mono">api.feezo.app</span>.
+              Keep the machine on Ethernet with internet access.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+              onClick={() => setGuideOpen(false)}
+            >
+              Got it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Register dialog */}
       <Dialog open={registerOpen} onOpenChange={setRegisterOpen}>
         <DialogContent className="rounded-2xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Register biometric device</DialogTitle>
             <DialogDescription>
-              Enter the Serial Number from the eSSL device menu. On the machine set server to{" "}
-              <span className="font-medium">api.feezo.app</span> port{" "}
-              <span className="font-medium">80</span>.
+              Enter the Serial Number from the machine (Device Info / System). Then open{" "}
+              <button
+                type="button"
+                className="font-medium text-[#0F766E] underline-offset-2 hover:underline"
+                onClick={() => {
+                  setRegisterOpen(false);
+                  setGuideOpen(true);
+                }}
+              >
+                Setup guide
+              </button>{" "}
+              for Cloud Server settings.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
