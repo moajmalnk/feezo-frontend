@@ -10,6 +10,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  ScanFace,
   Search,
   Server,
   Trash2,
@@ -42,6 +43,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   apiBiometricCommand,
   apiBiometricDevices,
+  apiBiometricDeviceUsers,
+  apiBiometricEnrollments,
   apiBiometricPunches,
   apiBiometricRealtime,
   apiBiometricRegisterDevice,
@@ -49,6 +52,8 @@ import {
   apiBiometricUserMapDelete,
   apiBiometricUserMapList,
   type BiometricDevice,
+  type BiometricDeviceUser,
+  type BiometricEnrollment,
   type BiometricPunch,
   type BiometricServerInfo,
   type BiometricUserMap,
@@ -56,6 +61,12 @@ import {
 import { todayYmd } from "@/lib/student-attendance";
 import { useTenantStore } from "@/lib/tenant-store";
 import { cn, glassCardClass } from "@/lib/utils";
+
+/** Map PIN label: "2 (Jidhin)" when device roster has a name. */
+function pinWithDeviceName(pin: string, nameByPin: Map<string, string>): string {
+  const name = (nameByPin.get(pin) || "").trim();
+  return name ? `${pin} (${name})` : pin;
+}
 
 function formatTime(iso: string): string {
   try {
@@ -75,18 +86,21 @@ function formatTime(iso: string): string {
 
 function VerifyBadge({ label }: { label: string }) {
   const lower = label.toLowerCase();
-  const isCard = lower.includes("card");
+  const isFace = lower.includes("face");
+  const isCard = lower.includes("card") && !isFace;
   const isFinger = lower.includes("finger");
-  const Icon = isCard ? CreditCard : Fingerprint;
+  const Icon = isFace ? ScanFace : isCard ? CreditCard : Fingerprint;
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        isCard
-          ? "bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"
-          : isFinger
-            ? "bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200"
-            : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-zinc-300",
+        isFace
+          ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200"
+          : isCard
+            ? "bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"
+            : isFinger
+              ? "bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200"
+              : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-zinc-300",
       )}
     >
       <Icon className="h-3 w-3" />
@@ -102,19 +116,23 @@ const SETUP_STEPS = [
   },
   {
     title: "Connect Ethernet",
-    body: "Plug the machine into your router. Set DHCP ON. Note the LAN IP (e.g. 192.168.1.9).",
+    body: "Plug the machine into your router. Set DHCP ON. Confirm the device has internet.",
   },
   {
     title: "Cloud Server (on machine)",
     body: "Mode ADMS · Domain ON · Address api.feezo.app · Port 80 · Proxy OFF. Skip HTTPS if the menu has no SSL option.",
   },
   {
-    title: "Sync punches",
-    body: "Punch finger/card on the machine, then click Sync. Feezo queues the pull on api.feezo.app — wait 1–2 minutes and Refresh.",
+    title: "Enroll Face / Finger / Card",
+    body: "On the machine: User Management → enroll Face (and/or Fingerprint, Card) for each User ID. Feezo collects face templates when the device uploads FACE/fdata.",
   },
   {
-    title: "Map PINs",
-    body: "Each User ID on the machine (PIN) must be mapped to a student or staff so names appear in reports.",
+    title: "Keep LAN agent running",
+    body: "On a Mac/PC on the same network: run feezo_device_agent.py and leave it open. Feezo Sync uses it to pull punches — Cloud ADMS alone often stays Idle.",
+  },
+  {
+    title: "Sync punches + Map PINs",
+    body: "Punch with face/finger/card → Sync in Feezo → Map each PIN to student/staff so names appear (device name shows in brackets).",
   },
 ] as const;
 
@@ -126,6 +144,14 @@ export function BiometricDevicesPanel() {
   const [liveFeed, setLiveFeed] = useState<BiometricPunch[]>([]);
   const [sinceId, setSinceId] = useState(0);
   const [maps, setMaps] = useState<BiometricUserMap[]>([]);
+  const [deviceUsers, setDeviceUsers] = useState<BiometricDeviceUser[]>([]);
+  const [enrollments, setEnrollments] = useState<BiometricEnrollment[]>([]);
+  const [enrollSummary, setEnrollSummary] = useState({
+    face: 0,
+    fingerprint: 0,
+    photo: 0,
+    total: 0,
+  });
 
   const [from, setFrom] = useState(todayYmd());
   const [to, setTo] = useState(todayYmd());
@@ -147,7 +173,15 @@ export function BiometricDevicesPanel() {
   const [mapEntityId, setMapEntityId] = useState("");
   const [mapBusy, setMapBusy] = useState(false);
   const [syncBusySn, setSyncBusySn] = useState<string | null>(null);
+  const [syncPhase, setSyncPhase] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  /** Local LAN bridge status (no spam — light poll + Sync probe). */
+  const [agentStatus, setAgentStatus] = useState<{
+    running: boolean;
+    deviceReachable: boolean | null;
+    lastError: string | null;
+    checkedAt: number;
+  }>({ running: false, deviceReachable: null, lastError: null, checkedAt: 0 });
 
   const pageSize = 25;
 
@@ -160,6 +194,29 @@ export function BiometricDevicesPanel() {
   const loadMaps = useCallback(async () => {
     const data = await apiBiometricUserMapList();
     setMaps(data.items);
+    if (Array.isArray(data.deviceUsers) && data.deviceUsers.length > 0) {
+      setDeviceUsers(data.deviceUsers);
+    }
+  }, []);
+
+  const loadDeviceUsers = useCallback(async () => {
+    try {
+      const data = await apiBiometricDeviceUsers();
+      setDeviceUsers(data.items);
+    } catch {
+      // Older backends: names may still arrive via user-map.php deviceUsers
+    }
+  }, []);
+
+  const loadEnrollments = useCallback(async () => {
+    try {
+      const data = await apiBiometricEnrollments(40);
+      setEnrollments(data.items);
+      setEnrollSummary(data.summary);
+    } catch {
+      // Older backends may not have enrollments.php yet
+      setEnrollments([]);
+    }
   }, []);
 
   const loadLogs = useCallback(async () => {
@@ -187,7 +244,7 @@ export function BiometricDevicesPanel() {
     (async () => {
       setLoading(true);
       try {
-        await Promise.all([loadDevices(), loadMaps()]);
+        await Promise.all([loadDevices(), loadMaps(), loadDeviceUsers(), loadEnrollments()]);
         if (!cancelled) {
           const rt = await apiBiometricRealtime(0);
           setLiveFeed(rt.items.slice().reverse());
@@ -205,7 +262,7 @@ export function BiometricDevicesPanel() {
     return () => {
       cancelled = true;
     };
-  }, [loadDevices, loadMaps]);
+  }, [loadDevices, loadMaps, loadDeviceUsers, loadEnrollments]);
 
   useEffect(() => {
     void loadLogs();
@@ -250,8 +307,19 @@ export function BiometricDevicesPanel() {
     for (const p of [...liveFeed, ...logs]) {
       if (p.biometricPin && !mapped.has(p.biometricPin)) pins.add(p.biometricPin);
     }
-    return Array.from(pins).sort();
+    return Array.from(pins).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
   }, [maps, liveFeed, logs]);
+
+  const deviceNameByPin = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const u of deviceUsers) {
+      const name = (u.userName || "").trim();
+      if (!u.biometricPin || !name) continue;
+      // Prefer non-empty; later rows for same PIN overwrite (newest sync wins)
+      m.set(u.biometricPin, name);
+    }
+    return m;
+  }, [deviceUsers]);
 
   const entityOptions = useMemo(() => {
     if (mapType === "student") {
@@ -321,25 +389,172 @@ export function BiometricDevicesPanel() {
     }
   }
 
+  const probeAgent = useCallback(async (): Promise<{
+    running: boolean;
+    deviceReachable: boolean | null;
+    lastError: string | null;
+  }> => {
+    try {
+      const ctrl = new AbortController();
+      const t = window.setTimeout(() => ctrl.abort(), 900);
+      const res = await fetch("http://127.0.0.1:8787/health", {
+        signal: ctrl.signal,
+        cache: "no-store",
+      });
+      window.clearTimeout(t);
+      if (!res.ok) {
+        const next = { running: false, deviceReachable: null as boolean | null, lastError: null };
+        setAgentStatus({ ...next, checkedAt: Date.now() });
+        return next;
+      }
+      const body = (await res.json()) as {
+        deviceReachable?: boolean;
+        lastError?: string | null;
+      };
+      const next = {
+        running: true,
+        deviceReachable:
+          typeof body.deviceReachable === "boolean" ? body.deviceReachable : null,
+        lastError: body.lastError ?? null,
+      };
+      setAgentStatus({ ...next, checkedAt: Date.now() });
+      return next;
+    } catch {
+      const next = { running: false, deviceReachable: null as boolean | null, lastError: null };
+      setAgentStatus({ ...next, checkedAt: Date.now() });
+      return next;
+    }
+  }, []);
+
+  useEffect(() => {
+    void probeAgent();
+    const id = window.setInterval(() => {
+      void probeAgent();
+    }, 20000);
+    return () => window.clearInterval(id);
+  }, [probeAgent]);
+
+  async function refreshAfterSync() {
+    // Cap Feezo refresh so Sync spinner never hangs on slow API
+    await Promise.race([
+      (async () => {
+        await Promise.all([loadDevices(), loadLogs(), loadDeviceUsers()]);
+        const rt = await apiBiometricRealtime(0);
+        setLiveFeed(rt.items.slice().reverse());
+        setSinceId(rt.latestId);
+        if (rt.devices.length) setDevices(rt.devices);
+      })(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 8000)),
+    ]);
+  }
+
   async function handleSyncPunches(sn: string) {
     setSyncBusySn(sn);
+    setSyncPhase("Checking link…");
     try {
-      // Production Feezo API only (api.feezo.app) — queues ADMS pull on the server.
-      await apiBiometricCommand({ serialNumber: sn, action: "PULL_LOGS" });
-      toast.success("Sync queued on Feezo", {
-        description:
-          "Waiting for the machine to upload. Punch again if needed, then Refresh in 1–2 minutes.",
-        duration: 8000,
-      });
-      await Promise.all([loadDevices(), loadLogs()]);
-      const rt = await apiBiometricRealtime(0);
-      setLiveFeed(rt.items.slice().reverse());
-      setSinceId(rt.latestId);
-      if (rt.devices.length) setDevices(rt.devices);
+      const health = await probeAgent();
+
+      if (health.running && health.deviceReachable === false) {
+        setSyncPhase(null);
+        toast.error("Machine not reachable", {
+          description:
+            "Ethernet / Internet Sharing is down, or the device is off. Reconnect the cable, then Sync again. Punches stay on the machine until then.",
+          duration: 9000,
+        });
+        return;
+      }
+
+      if (health.running) {
+        setSyncPhase("Pulling from device…");
+        const syncCtrl = new AbortController();
+        const st = window.setTimeout(() => syncCtrl.abort(), 12000);
+        try {
+          const syncRes = await fetch(
+            `http://127.0.0.1:8787/sync?sn=${encodeURIComponent(sn)}`,
+            { method: "POST", signal: syncCtrl.signal, cache: "no-store" },
+          );
+          window.clearTimeout(st);
+          const body = (await syncRes.json()) as {
+            ok?: boolean;
+            postedToday?: number;
+            usersUpserted?: number;
+            error?: string;
+            code?: string;
+          };
+          if (body.ok) {
+            toast.success("Synced from device", {
+              description: `${body.postedToday ?? 0} punch(es) · ${
+                body.usersUpserted ?? 0
+              } user(s) uploaded to Feezo`,
+              duration: 6000,
+            });
+            setSyncPhase("Updating Feezo…");
+            await refreshAfterSync();
+            void probeAgent();
+            return;
+          }
+          const unreachable =
+            body.code === "DEVICE_UNREACHABLE" ||
+            /unreachable|connection failed|timed out/i.test(body.error || "");
+          if (unreachable) {
+            toast.error("Machine not reachable", {
+              description:
+                body.error ||
+                "Reconnect Ethernet / Internet Sharing, then try Sync again.",
+              duration: 9000,
+            });
+            void probeAgent();
+            return;
+          }
+          toast.error("LAN sync failed", {
+            description: body.error || "Agent could not complete the pull.",
+            duration: 8000,
+          });
+          return;
+        } catch (e) {
+          window.clearTimeout(st);
+          const aborted = e instanceof DOMException && e.name === "AbortError";
+          toast.error(aborted ? "Sync timed out" : "LAN sync failed", {
+            description: aborted
+              ? "Device did not respond in 12s — check Ethernet and try again."
+              : e instanceof Error
+                ? e.message
+                : "Unknown error",
+            duration: 8000,
+          });
+          void probeAgent();
+          return;
+        }
+      }
+
+      // Agent not running — honest cloud fallback (no long spinner)
+      setSyncPhase("Queuing cloud…");
+      try {
+        await Promise.race([
+          apiBiometricCommand({ serialNumber: sn, action: "PULL_LOGS" }),
+          new Promise((_, reject) =>
+            window.setTimeout(() => reject(new Error("Cloud queue timed out")), 10000),
+          ),
+        ]);
+        toast.message("Cloud sync queued", {
+          description:
+            "LAN agent is not running on this Mac. Start it for reliable pull — cloud ADMS alone often stays Idle.",
+          duration: 9000,
+        });
+      } catch (e) {
+        toast.error("Could not reach Feezo", {
+          description: e instanceof Error ? e.message : "Network error",
+          duration: 8000,
+        });
+        return;
+      }
+      setSyncPhase("Updating Feezo…");
+      await refreshAfterSync();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Sync failed");
     } finally {
       setSyncBusySn(null);
+      setSyncPhase(null);
     }
   }
 
@@ -347,23 +562,43 @@ export function BiometricDevicesPanel() {
     const header = [
       "Time",
       "PIN",
-      "Name",
+      "PIN Label",
+      "Device User Name",
+      "Feezo Name",
+      "Entity Type",
+      "Entity ID",
+      "Mapped",
       "State",
+      "State Code",
       "Verify",
-      "Device",
+      "Verify Code",
+      "Device SN",
+      "Received At",
+      "Punch ID",
     ];
-    const lines = logs.map((p) =>
-      [
+    const lines = logs.map((p) => {
+      const deviceName = (deviceNameByPin.get(p.biometricPin) || "").trim();
+      const feezoName = (p.entityName || "").trim();
+      return [
         p.punchTime,
         p.biometricPin,
-        p.entityName ?? "",
+        pinWithDeviceName(p.biometricPin, deviceNameByPin),
+        deviceName,
+        feezoName,
+        p.entityType ?? "",
+        p.entityId ?? "",
+        feezoName ? "Yes" : "No",
         p.punchStateLabel,
+        String(p.punchState),
         p.verifyTypeLabel,
+        String(p.verifyType),
         p.deviceSn,
+        p.createdAt || "",
+        String(p.id),
       ]
         .map((c) => `"${String(c).replace(/"/g, '""')}"`)
-        .join(","),
-    );
+        .join(",");
+    });
     const blob = new Blob([[header.join(","), ...lines].join("\n")], {
       type: "text/csv;charset=utf-8",
     });
@@ -429,6 +664,35 @@ export function BiometricDevicesPanel() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-slate-500 dark:text-zinc-400">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                agentStatus.running
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-zinc-400",
+              )}
+              title="Local Feezo device agent on this Mac"
+            >
+              Agent {agentStatus.running ? "on" : "off"}
+            </span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                agentStatus.deviceReachable === true
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  : agentStatus.deviceReachable === false
+                    ? "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
+                    : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-zinc-400",
+              )}
+              title="TCP reachability to the biometric machine on LAN"
+            >
+              Machine{" "}
+              {agentStatus.deviceReachable === true
+                ? "linked"
+                : agentStatus.deviceReachable === false
+                  ? "offline"
+                  : "—"}
+            </span>
             <span className="inline-flex items-center gap-1">
               <Cloud className="h-3.5 w-3.5" />
               {server?.domain ?? "api.feezo.app"}:{server?.port ?? 80}
@@ -487,12 +751,31 @@ export function BiometricDevicesPanel() {
               ) : (
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               )}
-              Sync punches
+              {syncBusySn === primaryDevice.serialNumber
+                ? syncPhase || "Syncing…"
+                : "Sync punches"}
             </Button>
           ) : null}
           <p className="text-[12px] leading-snug text-slate-500 dark:text-zinc-400">
-            Sync queues a pull on <span className="font-medium text-slate-700 dark:text-zinc-200">api.feezo.app</span>.
-            Punch on the machine, wait 1–2 minutes, then Refresh.
+            {agentStatus.deviceReachable === false ? (
+              <>
+                <span className="font-medium text-amber-800 dark:text-amber-200">
+                  Machine offline
+                </span>{" "}
+                — reconnect Ethernet / Internet Sharing. Sync fails fast (no long
+                spinner); punches stay on the device until the link is back.
+              </>
+            ) : agentStatus.running ? (
+              <>
+                Agent is pulling about every 60s. Live feed updates without
+                Refresh once punches reach Feezo.
+              </>
+            ) : (
+              <>
+                Start the LAN agent on this Mac for reliable sync. Cloud ADMS
+                alone often stays Idle.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -507,8 +790,10 @@ export function BiometricDevicesPanel() {
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
           <p className="min-w-0 flex-1 text-[13px] text-amber-950 dark:text-amber-50">
             Unmapped PIN{unmappedPins.length > 1 ? "s" : ""}{" "}
-            <span className="font-mono font-semibold">{unmappedPins.join(", ")}</span> —
-            names stay blank until mapped.
+            <span className="font-mono font-semibold">
+              {unmappedPins.map((pin) => pinWithDeviceName(pin, deviceNameByPin)).join(", ")}
+            </span>{" "}
+            — link each to a student/staff so Feezo names appear.
           </p>
           <Button
             type="button"
@@ -520,7 +805,7 @@ export function BiometricDevicesPanel() {
               setMapOpen(true);
             }}
           >
-            Map PIN {unmappedPins[0]}
+            Map PIN {pinWithDeviceName(unmappedPins[0] ?? "", deviceNameByPin)}
           </Button>
         </div>
       ) : null}
@@ -535,12 +820,22 @@ export function BiometricDevicesPanel() {
           <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
           <div className="min-w-0 space-y-1 text-[13px] text-slate-700 dark:text-zinc-200">
             <p className="font-semibold text-slate-900 dark:text-zinc-50">
-              Device is registered — waiting for new punches in Feezo
+              {agentStatus.deviceReachable === false
+                ? "Machine offline — Ethernet / sharing down"
+                : "Idle — waiting for a LAN pull"}
             </p>
             <p className="text-slate-600 dark:text-zinc-400">
-              A punch on the machine stays local until Feezo receives it. Click{" "}
-              <strong>Sync punches</strong>, wait 1–2 minutes, then Refresh. Idle ≠
-              machine powered off.
+              {agentStatus.deviceReachable === false
+                ? "The biometric machine is not reachable on the LAN. Plug Ethernet back in (or re-enable Internet Sharing), wait a few seconds, then Sync. Feezo will not hang while the cable is out."
+                : "Feezo cloud cannot open your LAN IP. Keep the agent running so punches upload automatically:"}
+            </p>
+            <pre className="overflow-x-auto rounded-lg bg-slate-900/90 px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+              {`cd feezo-backend
+.venv/bin/python tools/feezo_device_agent.py --ip 192.168.2.2 --sn NFZ8263601532`}
+            </pre>
+            <p className="text-[12px] text-slate-500 dark:text-zinc-400">
+              Leave it open — auto-sync every 60s; Feezo live feed updates
+              without Refresh. Idle ≠ powered off.
             </p>
           </div>
         </div>
@@ -585,7 +880,8 @@ export function BiometricDevicesPanel() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-50">
-                        {p.entityName || `PIN ${p.biometricPin}`}
+                        {p.entityName ||
+                          `PIN ${pinWithDeviceName(p.biometricPin, deviceNameByPin)}`}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
                         <span>{p.punchStateLabel}</span>
@@ -676,7 +972,9 @@ export function BiometricDevicesPanel() {
                 <tbody>
                   {maps.map((m) => (
                     <tr key={m.id} className="border-t border-slate-100 dark:border-white/5">
-                      <td className="py-1.5 font-mono">{m.biometricPin}</td>
+                      <td className="py-1.5 font-mono">
+                        {pinWithDeviceName(m.biometricPin, deviceNameByPin)}
+                      </td>
                       <td className="py-1.5">{m.entityName}</td>
                       <td className="py-1.5 capitalize">{m.entityType}</td>
                       <td className="py-1.5 text-right">
@@ -695,6 +993,56 @@ export function BiometricDevicesPanel() {
               </table>
             </div>
           ) : null}
+
+          <div className="mt-4 border-t border-slate-100 pt-3 dark:border-white/10">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-zinc-50">
+                <ScanFace className="h-3.5 w-3.5 text-[#0F766E]" />
+                Face & bio enrollments
+              </h3>
+              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200">
+                  Face {enrollSummary.face}
+                </span>
+                <span className="rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-800 dark:bg-violet-500/15 dark:text-violet-200">
+                  Finger {enrollSummary.fingerprint}
+                </span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-white/10 dark:text-zinc-300">
+                  Photo {enrollSummary.photo}
+                </span>
+              </div>
+            </div>
+            {enrollments.length === 0 ? (
+              <p className="text-[12px] text-slate-500 dark:text-zinc-400">
+                No face/finger uploads yet. On a face device: enroll Face per user, keep Cloud ADMS
+                on, then Sync. New FACE/fdata pushes appear here.
+              </p>
+            ) : (
+              <ul className="max-h-36 space-y-1.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {enrollments.slice(0, 12).map((e) => (
+                  <li
+                    key={e.id}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[12px] dark:bg-white/5"
+                  >
+                    <span className="min-w-0 truncate">
+                      <span className="font-medium capitalize text-slate-800 dark:text-zinc-100">
+                        {e.modality}
+                      </span>
+                      {" · "}
+                      PIN{" "}
+                      {e.biometricPin
+                        ? pinWithDeviceName(e.biometricPin, deviceNameByPin)
+                        : "—"}
+                      {e.entityName ? ` · ${e.entityName}` : ""}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-[11px] text-slate-400">
+                      {formatTime(e.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
 
@@ -737,7 +1085,7 @@ export function BiometricDevicesPanel() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All states</SelectItem>
                 <SelectItem value="0">Check-In</SelectItem>
                 <SelectItem value="1">Check-Out</SelectItem>
                 <SelectItem value="2">Break-Out</SelectItem>
@@ -786,7 +1134,9 @@ export function BiometricDevicesPanel() {
                     <td className="px-2 py-2 tabular-nums text-slate-700 dark:text-zinc-200">
                       {formatTime(p.punchTime)}
                     </td>
-                    <td className="px-2 py-2 font-mono text-[12px]">{p.biometricPin}</td>
+                    <td className="px-2 py-2 font-mono text-[12px]">
+                      {pinWithDeviceName(p.biometricPin, deviceNameByPin)}
+                    </td>
                     <td className="px-2 py-2">
                       {p.entityName || (
                         <button
@@ -797,7 +1147,8 @@ export function BiometricDevicesPanel() {
                             setMapOpen(true);
                           }}
                         >
-                          Map name
+                          Map{" "}
+                          {pinWithDeviceName(p.biometricPin, deviceNameByPin)}
                         </button>
                       )}
                     </td>
@@ -890,8 +1241,10 @@ export function BiometricDevicesPanel() {
               <li>Proxy = OFF</li>
             </ul>
             <p className="mt-2 text-[11px] text-slate-500">
-              All sync goes through production <span className="font-mono">api.feezo.app</span>.
-              Keep the machine on Ethernet with internet access.
+              <strong className="text-slate-700 dark:text-zinc-200">Face devices:</strong> enroll
+              Face under User Management for each PIN. Feezo labels verify type{" "}
+              <span className="font-mono">15</span> as Face and stores FACE/fdata enrollments when
+              the machine uploads them via <span className="font-mono">api.feezo.app</span>.
             </p>
           </div>
           <DialogFooter>
@@ -972,12 +1325,47 @@ export function BiometricDevicesPanel() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Biometric PIN</Label>
-              <Input
-                value={mapPin}
-                onChange={(e) => setMapPin(e.target.value)}
-                className="rounded-xl font-mono"
-                placeholder="e.g. 1001"
-              />
+              {unmappedPins.length > 0 || deviceUsers.length > 0 ? (
+                <Select
+                  value={mapPin || undefined}
+                  onValueChange={(v) => setMapPin(v)}
+                >
+                  <SelectTrigger className="rounded-xl font-mono">
+                    <SelectValue placeholder="Select PIN…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from(
+                      new Set([
+                        ...unmappedPins,
+                        ...deviceUsers.map((u) => u.biometricPin),
+                        ...(mapPin.trim() ? [mapPin.trim()] : []),
+                      ]),
+                    )
+                      .filter(Boolean)
+                      .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
+                      .map((pin) => (
+                        <SelectItem key={pin} value={pin} className="font-mono">
+                          {pinWithDeviceName(pin, deviceNameByPin)}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  value={mapPin}
+                  onChange={(e) => setMapPin(e.target.value)}
+                  className="rounded-xl font-mono"
+                  placeholder="e.g. 2"
+                />
+              )}
+              {mapPin.trim() && deviceNameByPin.get(mapPin.trim()) ? (
+                <p className="text-[12px] text-slate-500 dark:text-zinc-400">
+                  Device name:{" "}
+                  <span className="font-medium text-slate-700 dark:text-zinc-200">
+                    {deviceNameByPin.get(mapPin.trim())}
+                  </span>
+                </p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label>Type</Label>

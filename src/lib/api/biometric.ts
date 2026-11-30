@@ -12,8 +12,18 @@ export type BiometricDevice = {
   lastHeartbeat: string | null;
   status: "unassigned" | "active" | "disabled" | string;
   online: boolean;
-  liveStatus: "online" | "offline";
+  liveStatus: "online" | "offline" | "idle" | string;
   branchId: number | null;
+  createdAt: string;
+};
+
+export type BiometricEnrollment = {
+  id: number;
+  deviceSn: string;
+  biometricPin: string | null;
+  modality: "face" | "fingerprint" | "card" | "photo" | "unknown" | string;
+  entityName: string | null;
+  detail: string | null;
   createdAt: string;
 };
 
@@ -46,6 +56,17 @@ export type BiometricUserMap = {
   entityType: "student" | "staff";
   entityId: string;
   entityName: string;
+  updatedAt: string;
+};
+
+/** Name as enrolled on the physical machine (for Map PIN labels). */
+export type BiometricDeviceUser = {
+  id: number;
+  deviceSn: string;
+  biometricPin: string;
+  userName: string;
+  cardNumber: string | null;
+  privilege: number | null;
   updatedAt: string;
 };
 
@@ -141,8 +162,15 @@ export async function apiBiometricSummary(params: {
   return apiRequest(`/api/biometric/summary.php?${q.toString()}`);
 }
 
-export async function apiBiometricUserMapList(): Promise<{ items: BiometricUserMap[] }> {
+export async function apiBiometricUserMapList(): Promise<{
+  items: BiometricUserMap[];
+  deviceUsers?: BiometricDeviceUser[];
+}> {
   return apiRequest("/api/biometric/user-map.php");
+}
+
+export async function apiBiometricDeviceUsers(): Promise<{ items: BiometricDeviceUser[] }> {
+  return apiRequest("/api/biometric/device-users.php");
 }
 
 export async function apiBiometricUserMapBind(payload: {
@@ -215,4 +243,12 @@ export async function apiBiometricAdmsProbe(note?: string, serialNumber?: string
     method: "POST",
     body: { note: note ?? "Manual probe from Feezo dashboard", serialNumber },
   });
+}
+
+export async function apiBiometricEnrollments(limit = 40): Promise<{
+  items: BiometricEnrollment[];
+  summary: { face: number; fingerprint: number; photo: number; total: number };
+}> {
+  const q = new URLSearchParams({ limit: String(limit) });
+  return apiRequest(`/api/biometric/enrollments.php?${q.toString()}`);
 }
