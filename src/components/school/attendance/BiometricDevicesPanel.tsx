@@ -75,9 +75,10 @@ function formatTime(iso: string): string {
     return d.toLocaleString(undefined, {
       month: "short",
       day: "numeric",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
       second: "2-digit",
+      hour12: true,
     });
   } catch {
     return iso;
