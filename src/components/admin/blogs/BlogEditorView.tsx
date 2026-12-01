@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Loader2,
@@ -13,6 +13,15 @@ import { toast } from "sonner";
 
 import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import { RichTextEditor } from "@/components/admin/blogs/RichTextEditor";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -174,6 +183,10 @@ export function BlogEditorView({ blogId }: Props) {
   const [leadRows, setLeadRows] = useState<BlogSubmissionRow[]>([]);
   const [ctaRows, setCtaRows] = useState<BlogSubmissionRow[]>([]);
   const [leadsLoading, setLeadsLoading] = useState(false);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const pendingLeaveRef = useRef<(() => void) | null>(null);
+  const allowLeaveRef = useRef(false);
 
   useEffect(() => {
     void (async () => {
@@ -217,6 +230,29 @@ export function BlogEditorView({ blogId }: Props) {
         );
         setFaqs(blog.faqs?.map((f, i) => ({ ...f, order: i })) || []);
         setLeadPopup(blog.leadPopup || emptyPopup());
+        setBaseline(
+          JSON.stringify({
+            title: blog.title,
+            slug: blog.slug,
+            categoryId: String(blog.category.id),
+            excerpt: blog.excerpt || "",
+            thumbnail: blog.thumbnail || "",
+            thumbnailAlt: blog.thumbnailAlt || "",
+            published: blog.published,
+            featured: blog.featured,
+            metaTitle: blog.metaTitle || "",
+            metaDescription: blog.metaDescription || "",
+            focusKeyword: blog.focusKeyword || "",
+            canonicalUrl: blog.canonicalUrl || "",
+            ogImageUrl: blog.ogImageUrl || "",
+            robots: blog.robots || "index, follow",
+            blocks: blog.contentBlocks?.length
+              ? blog.contentBlocks.map((b, i) => ({ ...b, order: i }))
+              : [emptyBlock(0)],
+            faqs: blog.faqs?.map((f, i) => ({ ...f, order: i })) || [],
+            leadPopup: blog.leadPopup || emptyPopup(),
+          }),
+        );
       } catch (err) {
         toast.error(err instanceof ApiError ? err.message : "Failed to load blog");
         navigate({ to: "/super-admin/blogs" });
@@ -225,6 +261,32 @@ export function BlogEditorView({ blogId }: Props) {
       }
     })();
   }, [isNew, numericId, navigate]);
+
+  useEffect(() => {
+    if (!isNew || loading || baseline !== null) return;
+    if (!categoryId) return;
+    setBaseline(
+      JSON.stringify({
+        title: "",
+        slug: "",
+        categoryId,
+        excerpt: "",
+        thumbnail: "",
+        thumbnailAlt: "",
+        published: false,
+        featured: false,
+        metaTitle: "",
+        metaDescription: "",
+        focusKeyword: "",
+        canonicalUrl: "",
+        ogImageUrl: "",
+        robots: "index, follow",
+        blocks: [emptyBlock(0)],
+        faqs: [],
+        leadPopup: emptyPopup(),
+      }),
+    );
+  }, [isNew, loading, categoryId, baseline]);
 
   const onTitleChange = (value: string) => {
     setTitle(value);
@@ -306,14 +368,71 @@ export function BlogEditorView({ blogId }: Props) {
     leadPopup,
   });
 
-  const save = async () => {
+  const draftSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        slug,
+        categoryId,
+        excerpt,
+        thumbnail,
+        thumbnailAlt,
+        published,
+        featured,
+        metaTitle,
+        metaDescription,
+        focusKeyword,
+        canonicalUrl,
+        ogImageUrl,
+        robots,
+        blocks,
+        faqs,
+        leadPopup,
+      }),
+    [
+      title,
+      slug,
+      categoryId,
+      excerpt,
+      thumbnail,
+      thumbnailAlt,
+      published,
+      featured,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      canonicalUrl,
+      ogImageUrl,
+      robots,
+      blocks,
+      faqs,
+      leadPopup,
+    ],
+  );
+
+  const dirty = baseline !== null && draftSnapshot !== baseline;
+
+  const markClean = useCallback(() => {
+    setBaseline(draftSnapshot);
+  }, [draftSnapshot]);
+
+  const requestLeave = useCallback((action: () => void) => {
+    if (allowLeaveRef.current || !dirty) {
+      action();
+      return;
+    }
+    pendingLeaveRef.current = action;
+    setLeaveOpen(true);
+  }, [dirty]);
+
+  const save = async (): Promise<boolean> => {
     if (!title.trim()) {
       toast.error("Title is required");
-      return;
+      return false;
     }
     if (!categoryId) {
       toast.error("Select a category");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -321,6 +440,8 @@ export function BlogEditorView({ blogId }: Props) {
       if (isNew) {
         const created = await createAdminBlog(payload);
         toast.success("Blog created");
+        markClean();
+        allowLeaveRef.current = true;
         navigate({
           to: "/super-admin/blogs/$blogId",
           params: { blogId: String(created.id) },
@@ -329,13 +450,26 @@ export function BlogEditorView({ blogId }: Props) {
       } else if (numericId) {
         await updateAdminBlog(numericId, payload);
         toast.success("Changes saved");
+        markClean();
       }
+      return true;
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not save blog");
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   const loadSubmissions = async () => {
     if (!numericId) return;
@@ -371,14 +505,25 @@ export function BlogEditorView({ blogId }: Props) {
     <div className="mx-auto max-w-3xl space-y-6 pb-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button asChild variant="outline" size="sm" className="rounded-full">
-            <Link to="/super-admin/blogs">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back to Blogs
-            </Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={() =>
+              requestLeave(() => navigate({ to: "/super-admin/blogs" }))
+            }
+          >
+            <ArrowLeft className="mr-1.5 h-4 w-4" />
+            Back to Blogs
           </Button>
           <h1 className="text-xl font-semibold text-black sm:text-2xl">
             {isNew ? "Create Blog" : "Edit Blog"}
+            {dirty ? (
+              <span className="ml-2 text-[12px] font-medium text-amber-700">
+                · Unsaved changes
+              </span>
+            ) : null}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1433,20 +1578,97 @@ export function BlogEditorView({ blogId }: Props) {
 
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#E5E5E5] bg-white/95 px-2 py-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur-md">
-          <Button type="button" variant="outline" className="rounded-full" asChild>
-            <Link to="/super-admin/blogs">Cancel</Link>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            onClick={() =>
+              requestLeave(() => navigate({ to: "/super-admin/blogs" }))
+            }
+          >
+            Cancel
           </Button>
           <Button
             type="button"
             className="rounded-full bg-[#0F766E] px-5 hover:bg-[#0d6560]"
-            disabled={saving}
+            disabled={saving || !dirty}
             onClick={() => void save()}
           >
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Save Changes
+            {dirty ? "Save Changes" : "Saved"}
           </Button>
         </div>
       </div>
+
+      <AlertDialog
+        open={leaveOpen}
+        onOpenChange={(open) => {
+          if (!open && !saving) {
+            setLeaveOpen(false);
+            pendingLeaveRef.current = null;
+          }
+        }}
+      >
+        <AlertDialogContent className="rounded-2xl border border-[#E5E5E5] bg-white p-6 sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[20px] font-semibold text-black">
+              Unsaved changes
+            </AlertDialogTitle>
+            <AlertDialogDescription className="mt-1 text-[13px] leading-relaxed text-black/60">
+              You have edits that are not saved yet. Save them before leaving, or
+              discard to lose this draft work.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-5 flex-col gap-2 sm:flex-row sm:justify-end sm:space-x-0">
+            <AlertDialogCancel
+              disabled={saving}
+              className="mt-0 w-full rounded-full sm:w-auto"
+            >
+              Keep editing
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              className="w-full rounded-full sm:w-auto"
+              onClick={() => {
+                const action = pendingLeaveRef.current;
+                pendingLeaveRef.current = null;
+                setLeaveOpen(false);
+                allowLeaveRef.current = true;
+                action?.();
+              }}
+            >
+              Discard changes
+            </Button>
+            <Button
+              type="button"
+              disabled={saving}
+              className="w-full rounded-full bg-[#0F766E] text-white hover:bg-[#0d6560] sm:w-auto"
+              onClick={() => {
+                void (async () => {
+                  const ok = await save();
+                  if (!ok) return;
+                  const action = pendingLeaveRef.current;
+                  pendingLeaveRef.current = null;
+                  setLeaveOpen(false);
+                  allowLeaveRef.current = true;
+                  action?.();
+                })();
+              }}
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Save & continue"
+              )}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
