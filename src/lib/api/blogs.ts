@@ -88,6 +88,8 @@ export type LeadPopupPayload = {
 
 export type BlogAdmin = {
   id: number;
+  /** Opaque UUID used in admin URLs (not sequential). */
+  publicId?: string;
   title: string;
   slug: string;
   excerpt?: string | null;
@@ -238,9 +240,9 @@ export async function fetchAdminBlogs(params?: {
   return apiRequest<PaginatedBlogAdminResponse>(`/api/super-admin/blogs.php?${q}`);
 }
 
-export async function fetchAdminBlogDetail(id: number): Promise<BlogAdminDetail> {
+export async function fetchAdminBlogDetail(id: string | number): Promise<BlogAdminDetail> {
   const res = await apiRequest<{ blog: BlogAdminDetail }>(
-    `/api/super-admin/blogs.php?action=detail&id=${id}`,
+    `/api/super-admin/blogs.php?action=detail&id=${encodeURIComponent(String(id))}`,
   );
   return res.blog;
 }
@@ -254,7 +256,7 @@ export async function createAdminBlog(payload: BlogAdminPayload): Promise<BlogAd
 }
 
 export async function updateAdminBlog(
-  id: number,
+  id: string | number,
   payload: BlogAdminPayload,
 ): Promise<BlogAdminDetail> {
   const res = await apiRequest<{ blog: BlogAdminDetail }>("/api/super-admin/blogs.php", {
@@ -264,7 +266,7 @@ export async function updateAdminBlog(
   return res.blog;
 }
 
-export async function deleteAdminBlog(id: number): Promise<void> {
+export async function deleteAdminBlog(id: string | number): Promise<void> {
   await apiRequest("/api/super-admin/blogs.php", {
     method: "POST",
     body: { action: "delete", id },
@@ -272,17 +274,26 @@ export async function deleteAdminBlog(id: number): Promise<void> {
 }
 
 export async function fetchBlogLeadSubmissions(
-  id: number,
+  id: string | number,
   page = 1,
 ): Promise<{ count: number; results: BlogSubmissionRow[] }> {
-  return apiRequest(`/api/super-admin/blogs.php?action=leadSubmissions&id=${id}&page=${page}`);
+  return apiRequest(
+    `/api/super-admin/blogs.php?action=leadSubmissions&id=${encodeURIComponent(String(id))}&page=${page}`,
+  );
 }
 
 export async function fetchBlogCtaSubmissions(
-  id: number,
+  id: string | number,
   page = 1,
 ): Promise<{ count: number; results: BlogSubmissionRow[] }> {
-  return apiRequest(`/api/super-admin/blogs.php?action=ctaSubmissions&id=${id}&page=${page}`);
+  return apiRequest(
+    `/api/super-admin/blogs.php?action=ctaSubmissions&id=${encodeURIComponent(String(id))}&page=${page}`,
+  );
+}
+
+/** Prefer opaque publicId for admin routes; fall back to numeric id. */
+export function blogAdminPathId(blog: { publicId?: string | null; id: number }): string {
+  return blog.publicId?.trim() || String(blog.id);
 }
 
 export async function uploadBlogAsset(
@@ -335,12 +346,25 @@ export async function fetchPublicBlogCategories(): Promise<BlogCategory[]> {
   return res.categories ?? [];
 }
 
-export async function fetchPublicBlogDetail(slug: string): Promise<BlogAdminDetail> {
-  const res = await apiRequest<{ blog: BlogAdminDetail }>(
-    `/api/public/blogs.php?action=detail&slug=${encodeURIComponent(slug)}`,
-    { auth: false },
+export async function fetchPublicBlogDetail(
+  slug: string,
+  opts?: { preview?: boolean },
+): Promise<{ blog: BlogAdminDetail; preview: boolean }> {
+  const preview = Boolean(opts?.preview);
+  const q = new URLSearchParams({
+    action: "detail",
+    slug,
+  });
+  if (preview) q.set("preview", "1");
+  const res = await apiRequest<{ blog: BlogAdminDetail; preview?: boolean }>(
+    `/api/public/blogs.php?${q}`,
+    // Draft preview requires a super-admin session token.
+    { auth: preview },
   );
-  return res.blog;
+  return {
+    blog: res.blog,
+    preview: Boolean(res.preview),
+  };
 }
 
 export async function fetchRelatedBlogs(slug: string): Promise<BlogAdmin[]> {

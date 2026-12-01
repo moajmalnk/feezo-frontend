@@ -1,19 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Loader2,
   MoveDown,
   MoveUp,
   Plus,
+  Redo2,
   Trash2,
+  Undo2,
   Inbox,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
+import { BlogOnPageSeoPanel } from "./BlogOnPageSeoPanel";
 import { BlogTableEditor } from "@/components/admin/blogs/BlogTableEditor";
+import {
+  gradeBlogSeo,
+  scrollToSeoFix,
+  SEO_FIX_WHERE,
+} from "./blogSeoGradeLogic";
 import { RichTextEditor } from "@/components/admin/blogs/RichTextEditor";
+import {
+  useBlogDraftHistory,
+  type BlogDraftSnapshot,
+} from "@/components/admin/blogs/useBlogDraftHistory";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,6 +43,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,6 +64,7 @@ import {
 import { resolveMediaUrl } from "@/lib/media";
 import {
   createAdminBlog,
+  createBlogCategory,
   fetchAdminBlogCategories,
   fetchAdminBlogDetail,
   fetchBlogCtaSubmissions,
@@ -56,6 +83,64 @@ import {
   type TableData,
 } from "@/lib/api/blogs";
 import { ApiError } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
+
+function stripHtmlToText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function countWords(text: string): number {
+  const t = text.trim();
+  if (!t) return 0;
+  return t.split(/\s+/).filter(Boolean).length;
+}
+
+function FieldCount({
+  value,
+  target,
+  unit = "chars",
+  warnOver,
+  warnUnder,
+}: {
+  value: number;
+  target?: number;
+  unit?: "chars" | "words";
+  warnOver?: boolean;
+  warnUnder?: boolean;
+}) {
+  const warn = Boolean(warnOver || warnUnder);
+  return (
+    <span
+      className={cn(
+        "shrink-0 text-[11px] font-medium tabular-nums",
+        warn ? "text-amber-700" : "text-black/40",
+      )}
+    >
+      {target != null ? `${value}/${target}` : value} {unit}
+    </span>
+  );
+}
+
+function LabelWithCount({
+  children,
+  count,
+}: {
+  children: ReactNode;
+  count?: ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <Label className="mb-0">{children}</Label>
+      {count}
+    </div>
+  );
+}
 
 function emptyBlock(order: number): ContentBlockPayload {
   return {
@@ -156,11 +241,17 @@ type Props = { blogId?: string };
 export function BlogEditorView({ blogId }: Props) {
   const navigate = useNavigate();
   const isNew = !blogId || blogId === "new";
-  const numericId = !isNew ? Number(blogId) : null;
+  /** Opaque UUID (or legacy numeric id) from the route. */
+  const routeBlogId = !isNew ? String(blogId) : null;
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const [categorySelectOpen, setCategorySelectOpen] = useState(false);
+  const [addCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryDesc, setNewCategoryDesc] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const [slugManual, setSlugManual] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -188,6 +279,7 @@ export function BlogEditorView({ blogId }: Props) {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const pendingLeaveRef = useRef<(() => void) | null>(null);
   const allowLeaveRef = useRef(false);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     void (async () => {
@@ -204,11 +296,11 @@ export function BlogEditorView({ blogId }: Props) {
   }, []);
 
   useEffect(() => {
-    if (isNew || !numericId) return;
+    if (isNew || !routeBlogId) return;
     void (async () => {
       setLoading(true);
       try {
-        const blog = await fetchAdminBlogDetail(numericId);
+        const blog = await fetchAdminBlogDetail(routeBlogId);
         setTitle(blog.title);
         setSlug(blog.slug);
         setSlugManual(true);
@@ -261,7 +353,7 @@ export function BlogEditorView({ blogId }: Props) {
         setLoading(false);
       }
     })();
-  }, [isNew, numericId, navigate]);
+  }, [isNew, routeBlogId, navigate]);
 
   useEffect(() => {
     if (!isNew || loading || baseline !== null) return;
@@ -412,19 +504,138 @@ export function BlogEditorView({ blogId }: Props) {
   );
 
   const dirty = baseline !== null && draftSnapshot !== baseline;
+  dirtyRef.current = dirty;
+  const wasDirtyRef = useRef(false);
+  useEffect(() => {
+    if (dirty && !wasDirtyRef.current) {
+      allowLeaveRef.current = false;
+    }
+    wasDirtyRef.current = dirty;
+  }, [dirty]);
 
-  const markClean = useCallback(() => {
-    setBaseline(draftSnapshot);
-  }, [draftSnapshot]);
+  const applyDraft = useCallback((draft: BlogDraftSnapshot) => {
+    setTitle(draft.title);
+    setSlug(draft.slug);
+    setSlugManual(true);
+    setCategoryId(draft.categoryId);
+    setExcerpt(draft.excerpt);
+    setThumbnail(draft.thumbnail);
+    setThumbnailAlt(draft.thumbnailAlt);
+    setPublished(draft.published);
+    setFeatured(draft.featured);
+    setMetaTitle(draft.metaTitle);
+    setMetaDescription(draft.metaDescription);
+    setFocusKeyword(draft.focusKeyword);
+    setCanonicalUrl(draft.canonicalUrl);
+    setOgImageUrl(draft.ogImageUrl);
+    setRobots(draft.robots);
+    setBlocks(draft.blocks);
+    setFaqs(draft.faqs);
+    setLeadPopup(draft.leadPopup);
+  }, []);
 
-  const requestLeave = useCallback((action: () => void) => {
-    if (allowLeaveRef.current || !dirty) {
-      action();
+  const { canUndo, canRedo, undo, redo } = useBlogDraftHistory(
+    draftSnapshot,
+    applyDraft,
+    !loading && baseline !== null,
+  );
+
+  const markClean = useCallback(
+    (overrides?: { published?: boolean }) => {
+      if (overrides && Object.keys(overrides).length > 0) {
+        try {
+          const parsed = JSON.parse(draftSnapshot) as Record<string, unknown>;
+          setBaseline(JSON.stringify({ ...parsed, ...overrides }));
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      setBaseline(draftSnapshot);
+    },
+    [draftSnapshot],
+  );
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => {
+      if (allowLeaveRef.current) return false;
+      return dirtyRef.current;
+    },
+    withResolver: true,
+    enableBeforeUnload: () => dirtyRef.current && !allowLeaveRef.current,
+    disabled: loading || baseline === null,
+  });
+
+  useEffect(() => {
+    if (blocker.status !== "blocked") return;
+    pendingLeaveRef.current = () => blocker.proceed?.();
+    setLeaveOpen(true);
+  }, [blocker.status, blocker.proceed]);
+
+  const closeLeaveDialog = useCallback(() => {
+    setLeaveOpen(false);
+    pendingLeaveRef.current = null;
+    if (blocker.status === "blocked") {
+      blocker.reset?.();
+    }
+  }, [blocker]);
+
+  const confirmLeave = useCallback(() => {
+    pendingLeaveRef.current = null;
+    setLeaveOpen(false);
+    allowLeaveRef.current = true;
+    if (blocker.status === "blocked") {
+      blocker.proceed?.();
       return;
     }
-    pendingLeaveRef.current = action;
-    setLeaveOpen(true);
-  }, [dirty]);
+  }, [blocker]);
+
+  // Grade as if publishing so fail count is stable (toggle can't hide fails).
+  const seoGrade = useMemo(
+    () =>
+      gradeBlogSeo({
+        title,
+        slug,
+        categoryId,
+        excerpt,
+        thumbnail,
+        thumbnailAlt,
+        published: true,
+        metaTitle,
+        metaDescription,
+        focusKeyword,
+        canonicalUrl,
+        ogImageUrl,
+        robots,
+        blocks,
+        faqs,
+      }),
+    [
+      title,
+      slug,
+      categoryId,
+      excerpt,
+      thumbnail,
+      thumbnailAlt,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      canonicalUrl,
+      ogImageUrl,
+      robots,
+      blocks,
+      faqs,
+    ],
+  );
+
+  const canPublish = seoGrade.failCount === 0;
+
+  // Never leave the Published switch on while SEO fails are open.
+  useEffect(() => {
+    if (published && !canPublish) {
+      setPublished(false);
+    }
+  }, [published, canPublish]);
 
   const save = async (): Promise<boolean> => {
     if (!title.trim()) {
@@ -435,23 +646,52 @@ export function BlogEditorView({ blogId }: Props) {
       toast.error("Select a category");
       return false;
     }
+
+    // Drafts always save. Publish only when the grader has zero fails.
+    const wantedPublish = published;
+    const willPublish = wantedPublish && canPublish;
+    const blockedPublish = wantedPublish && !canPublish;
+
+    if (blockedPublish) {
+      toast.warning(
+        `Saved as draft — fix ${seoGrade.failCount} SEO fail${seoGrade.failCount === 1 ? "" : "s"} before publishing`,
+      );
+      setPublished(false);
+    } else if (willPublish && seoGrade.score < 75) {
+      toast.warning(
+        `SEO score ${seoGrade.score}/100 — published, but rankings/CTR stay weak until warnings improve`,
+      );
+    }
+
     setSaving(true);
     try {
-      const payload = buildPayload();
+      const payload = { ...buildPayload(), published: willPublish };
       if (isNew) {
         const created = await createAdminBlog(payload);
-        toast.success("Blog created");
-        markClean();
+        toast.success(
+          willPublish
+            ? "Blog published — SEO automation queued"
+            : blockedPublish
+              ? "Draft saved (publish blocked by SEO fails)"
+              : "Blog draft created",
+        );
+        markClean({ published: willPublish });
         allowLeaveRef.current = true;
         navigate({
           to: "/super-admin/blogs/$blogId",
-          params: { blogId: String(created.id) },
+          params: { blogId: created.publicId || String(created.id) },
           replace: true,
         });
-      } else if (numericId) {
-        await updateAdminBlog(numericId, payload);
-        toast.success("Changes saved");
-        markClean();
+      } else if (routeBlogId) {
+        await updateAdminBlog(routeBlogId, payload);
+        if (!blockedPublish) {
+          toast.success(
+            willPublish
+              ? "Saved — publish SEO checks will run automatically"
+              : "Changes saved",
+          );
+        }
+        markClean({ published: willPublish });
       }
       return true;
     } catch (err) {
@@ -462,23 +702,42 @@ export function BlogEditorView({ blogId }: Props) {
     }
   };
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  const saveNewCategory = async () => {
+    const name = newCategoryName.trim();
+    if (!name) {
+      toast.error("Category name is required");
+      return;
+    }
+    setCategoryBusy(true);
+    try {
+      const cat = await createBlogCategory({
+        name,
+        description: newCategoryDesc.trim() || undefined,
+      });
+      setCategories((prev) =>
+        [...prev.filter((c) => c.id !== cat.id), cat].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
+      );
+      setCategoryId(String(cat.id));
+      setAddCategoryOpen(false);
+      setNewCategoryName("");
+      setNewCategoryDesc("");
+      toast.success("Category created");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not create category");
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
 
   const loadSubmissions = async () => {
-    if (!numericId) return;
+    if (!routeBlogId) return;
     setLeadsLoading(true);
     try {
       const [leads, ctas] = await Promise.all([
-        fetchBlogLeadSubmissions(numericId),
-        fetchBlogCtaSubmissions(numericId),
+        fetchBlogLeadSubmissions(routeBlogId),
+        fetchBlogCtaSubmissions(routeBlogId),
       ]);
       setLeadRows(leads.results || []);
       setCtaRows(ctas.results || []);
@@ -492,28 +751,33 @@ export function BlogEditorView({ blogId }: Props) {
 
   const metaTitleLen = (metaTitle || title).length;
   const metaDescLen = (metaDescription || excerpt).length;
-
-  const previewTitle = useMemo(
-    () => (metaTitle.trim() || title.trim() || "Untitled") + " | Feezo",
-    [metaTitle, title],
-  );
+  const previewTitle = seoGrade.previewTitle;
+  const titleLen = title.length;
+  const slugLen = slug.length;
+  const excerptLen = excerpt.length;
+  const thumbAltLen = thumbnailAlt.length;
+  const keywordWords = countWords(focusKeyword);
+  const keywordIdx = focusKeyword.trim()
+    ? title.toLowerCase().indexOf(focusKeyword.trim().toLowerCase())
+    : -1;
+  const completeFaqCount = faqs.filter(
+    (f) => f.question.trim() && f.answer.trim(),
+  ).length;
 
   if (loading) {
     return <BlogEditorSkeleton />;
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl min-w-0 space-y-6 overflow-x-clip pb-28">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col pb-28 xl:h-[calc(100dvh-7.25rem)] xl:min-h-0 xl:pb-0">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="rounded-full"
-            onClick={() =>
-              requestLeave(() => navigate({ to: "/super-admin/blogs" }))
-            }
+            onClick={() => navigate({ to: "/super-admin/blogs" })}
           >
             <ArrowLeft className="mr-1.5 h-4 w-4" />
             Back to Blogs
@@ -528,6 +792,21 @@ export function BlogEditorView({ blogId }: Props) {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          {slug.trim() ? (
+            <Button type="button" variant="outline" className="rounded-full" asChild>
+              <a
+                href={
+                  published && canPublish
+                    ? `/blog/${slug.trim()}`
+                    : `/blog/${slug.trim()}?preview=1`
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                Preview
+              </a>
+            </Button>
+          ) : null}
           {!isNew && (
             <Button
               type="button"
@@ -547,25 +826,66 @@ export function BlogEditorView({ blogId }: Props) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E5E5E5] bg-[#F8FAFC] p-4 text-sm text-black/65">
-        <p className="font-semibold text-black/80">Before you publish</p>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Every blog needs at least one content block (title, body, image, or video).</li>
-          <li>Slugs auto-fill from the title — edit for a custom SEO URL.</li>
-          <li>Upload media with the buttons (not manual URLs) when possible.</li>
-          <li>Leave Published off to save as a draft.</li>
-          <li>Fill the SEO panel for meta title, description, and focus keyword.</li>
+      <div className="mt-6 grid min-h-0 flex-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
+      <div className="min-w-0 space-y-6 overflow-x-clip pb-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pb-28 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      <div className="rounded-[1.5rem] border border-[#E8E8E8] bg-white/70 px-4 py-3.5 text-[13px] text-black/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-black/35">
+          Before you publish
+        </p>
+        <ul className="mt-2 space-y-1.5 leading-relaxed">
+          <li className="flex gap-2">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#0F766E]" />
+            Drafts always save. Fails block publish; warnings still soften CTR after go-live.
+          </li>
+          <li className="flex gap-2">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#0F766E]" />
+            One focus keyword; related queries belong in H2s and FAQs.
+          </li>
+          <li className="flex gap-2">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#0F766E]" />
+            After publish, automation verifies HTTP, sitemap, IndexNow, and GSC.
+          </li>
         </ul>
       </div>
 
-      <section className="space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5">
-        <h2 className="text-lg font-semibold text-black">Blog Details</h2>
+      <section
+        id="blog-details"
+        className="scroll-mt-4 space-y-4 rounded-[1.75rem] border border-[#E8E8E8] bg-white p-5 shadow-[0_18px_40px_-32px_rgba(15,23,42,0.35)] transition-shadow"
+      >
+        <h2 className="text-[17px] font-semibold tracking-tight text-black">Blog Details</h2>
         <div className="space-y-1.5">
-          <Label>Title</Label>
+          <LabelWithCount
+            count={
+              <FieldCount
+                value={titleLen}
+                target={60}
+                warnOver={titleLen > 70}
+                warnUnder={Boolean(focusKeyword.trim()) && (keywordIdx < 0 || keywordIdx > 40)}
+              />
+            }
+          >
+            Title
+          </LabelWithCount>
           <Input value={title} onChange={(e) => onTitleChange(e.target.value)} />
+          {focusKeyword.trim() ? (
+            <p className="text-[11px] text-black/45">
+              Keyword position:{" "}
+              {keywordIdx < 0
+                ? "not in title"
+                : keywordIdx <= 40
+                  ? `char ${keywordIdx + 1} (near front ✓)`
+                  : `char ${keywordIdx + 1} (move earlier · aim ≤40)`}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label>Slug</Label>
+          <LabelWithCount
+            count={
+              <FieldCount value={slugLen} target={75} warnOver={slugLen > 75} />
+            }
+          >
+            Slug
+          </LabelWithCount>
           <Input
             value={slug}
             onChange={(e) => {
@@ -576,7 +896,12 @@ export function BlogEditorView({ blogId }: Props) {
         </div>
         <div className="space-y-1.5">
           <Label>Category</Label>
-          <Select value={categoryId} onValueChange={setCategoryId}>
+          <Select
+            value={categoryId}
+            open={categorySelectOpen}
+            onOpenChange={setCategorySelectOpen}
+            onValueChange={setCategoryId}
+          >
             <SelectTrigger>
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
@@ -589,6 +914,22 @@ export function BlogEditorView({ blogId }: Props) {
                     {!c.active ? " (deactivated)" : ""}
                   </SelectItem>
                 ))}
+              <div className="sticky bottom-0 mt-1 border-t border-[#E5E5E5] bg-popover p-1">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium text-[#0F766E] hover:bg-[#0F766E]/8"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setCategorySelectOpen(false);
+                    setNewCategoryName("");
+                    setNewCategoryDesc("");
+                    setAddCategoryOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Category
+                </button>
+              </div>
             </SelectContent>
           </Select>
           {categories.some((c) => String(c.id) === categoryId && !c.active) ? (
@@ -597,22 +938,141 @@ export function BlogEditorView({ blogId }: Props) {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-6">
-          <div className="flex items-center gap-3">
-            <Switch checked={published} onCheckedChange={setPublished} id="published" />
-            <Label htmlFor="published" className="font-normal">
-              Published — visible to readers
-            </Label>
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-6">
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={published && canPublish}
+                disabled={!canPublish}
+                onCheckedChange={(next) => {
+                  if (next && !canPublish) {
+                    toast.error(
+                      `Fix ${seoGrade.failCount} SEO fail${seoGrade.failCount === 1 ? "" : "s"} before publishing — you can still save a draft`,
+                    );
+                    return;
+                  }
+                  setPublished(next);
+                }}
+                id="published"
+              />
+              <Label
+                htmlFor="published"
+                className={cn(
+                  "font-normal",
+                  !canPublish && "text-black/45",
+                )}
+              >
+                Published — visible to readers
+                {!canPublish ? " (locked)" : ""}
+              </Label>
+            </div>
+            <div className="flex items-center gap-3">
+              <Switch checked={featured} onCheckedChange={setFeatured} id="featured" />
+              <Label htmlFor="featured" className="font-normal">
+                Featured — highlight in featured sections
+              </Label>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Switch checked={featured} onCheckedChange={setFeatured} id="featured" />
-            <Label htmlFor="featured" className="font-normal">
-              Featured — highlight in featured sections
-            </Label>
-          </div>
+          {!canPublish ? (
+            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[12px] font-semibold text-amber-950">
+                  {seoGrade.failCount} SEO fail
+                  {seoGrade.failCount === 1 ? "" : "s"} · how & where to fix
+                </p>
+                <p className="text-[11px] text-amber-900/65">
+                  Drafts still save · publish unlocks at 0 fails
+                </p>
+              </div>
+              <ol className="mt-2.5 space-y-2.5">
+                {seoGrade.checks
+                  .filter((c) => c.status === "fail")
+                  .map((item, idx) => {
+                    const where = SEO_FIX_WHERE[item.id];
+                    return (
+                      <li
+                        key={item.id}
+                        className="rounded-xl border border-amber-200/70 bg-white/80 px-3 py-2.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-semibold text-amber-950">
+                              <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-200/90 text-[10px] font-bold text-amber-950">
+                                {idx + 1}
+                              </span>
+                              {item.label}
+                            </p>
+                            {where ? (
+                              <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
+                                Where: {where.section} → {where.field}
+                              </p>
+                            ) : null}
+                            <p className="mt-1 text-[12px] leading-snug text-amber-950/75">
+                              How: {item.fix || item.message}
+                            </p>
+                            {item.id === "word_count" ? (
+                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
+                                Now: {seoGrade.wordCount}/600 words
+                              </p>
+                            ) : null}
+                            {item.id === "internal_links" ? (
+                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
+                                Now: {seoGrade.internalLinkCount} internal link
+                                {seoGrade.internalLinkCount === 1 ? "" : "s"}
+                              </p>
+                            ) : null}
+                            {item.id === "title_keyword" && focusKeyword.trim() ? (
+                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
+                                Now:{" "}
+                                {keywordIdx < 0
+                                  ? "keyword missing from title"
+                                  : `at char ${keywordIdx + 1} (need ≤40)`}
+                              </p>
+                            ) : null}
+                            {item.id === "headings" ? (
+                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
+                                Now: {seoGrade.h2Count} H2 / block titles
+                              </p>
+                            ) : null}
+                            {item.id === "faqs" ? (
+                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
+                                Now: {completeFaqCount} complete FAQ
+                                {completeFaqCount === 1 ? "" : "s"}
+                              </p>
+                            ) : null}
+                          </div>
+                          {where ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 shrink-0 rounded-full border-amber-300/80 bg-white px-2.5 text-[11px] text-amber-950 hover:bg-amber-50"
+                              onClick={() => scrollToSeoFix(where.anchor)}
+                            >
+                              Go there
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+              </ol>
+            </div>
+          ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label>Excerpt</Label>
+          <LabelWithCount
+            count={
+              <FieldCount
+                value={excerptLen}
+                target={160}
+                warnUnder={excerptLen > 0 && excerptLen < 120}
+                warnOver={excerptLen > 180}
+              />
+            }
+          >
+            Excerpt
+          </LabelWithCount>
           <Textarea
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
@@ -634,56 +1094,141 @@ export function BlogEditorView({ blogId }: Props) {
               className="mt-2 max-h-40 rounded-xl border border-[#E5E5E5] object-cover"
             />
           ) : null}
+          <LabelWithCount
+            count={<FieldCount value={thumbAltLen} />}
+          >
+            Thumbnail alt text
+          </LabelWithCount>
           <Input
-            className="mt-2"
+            className="mt-1"
             value={thumbnailAlt}
             onChange={(e) => setThumbnailAlt(e.target.value)}
-            placeholder="Thumbnail alt text (SEO)"
+            placeholder="Describe the image (include focus keyword once)"
           />
         </div>
       </section>
 
-      <section className="space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5">
-        <div>
-          <h2 className="text-lg font-semibold text-black">SEO</h2>
-          <p className="text-sm text-black/50">
-            Expert controls for search snippets and social previews.
-          </p>
+      <section
+        id="blog-seo"
+        className="scroll-mt-4 space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5 transition-shadow"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-black">SEO</h2>
+            <p className="text-sm text-black/50">
+              Expert on-page grader + snippet controls. Anyone can follow the
+              checklist; automation handles post-publish monitoring.
+            </p>
+          </div>
+          <div
+            className={cn(
+              "rounded-full px-3 py-1 text-[12px] font-semibold xl:hidden",
+              seoGrade.tone === "excellent" && "bg-emerald-50 text-emerald-800",
+              seoGrade.tone === "good" && "bg-teal-50 text-teal-800",
+              seoGrade.tone === "needs_work" && "bg-amber-50 text-amber-900",
+              seoGrade.tone === "critical" && "bg-red-50 text-red-800",
+            )}
+          >
+            Score {seoGrade.score}/100
+          </div>
         </div>
+
+        <div className="xl:hidden">
+          <BlogOnPageSeoPanel
+            grade={seoGrade}
+            published={published}
+            variant="sidebar"
+          />
+        </div>
+
         <div className="rounded-xl border border-[#E5E5E5] bg-[#F8FAFC] p-3 text-sm">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-black/40">
+            Search preview
+          </p>
           <div className="text-[#1a0dab]">{previewTitle}</div>
-          <div className="text-[#006621]">
+          <div className="break-all text-[#006621]">
             https://www.feezo.app/blog/{slug || "your-slug"}
           </div>
           <div className="text-black/60">
             {(metaDescription || excerpt || "Meta description preview…").slice(0, 160)}
           </div>
         </div>
+
         <div className="space-y-1.5">
-          <Label>Meta title ({metaTitleLen}/60)</Label>
+          <LabelWithCount
+            count={
+              <FieldCount
+                value={keywordWords}
+                unit="words"
+                warnUnder={keywordWords === 0}
+                warnOver={keywordWords > 6}
+              />
+            }
+          >
+            Focus keyword
+          </LabelWithCount>
+          <Input
+            value={focusKeyword}
+            onChange={(e) => setFocusKeyword(e.target.value)}
+            placeholder="e.g. fee reminder sms to parents"
+          />
+          <p className="text-[12px] text-black/45">
+            One primary phrase from GSC (impressions, low clicks). Related
+            phrases belong in H2s and FAQs.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <LabelWithCount
+            count={
+              <span className="inline-flex items-baseline gap-1">
+                <FieldCount
+                  value={metaTitleLen}
+                  target={60}
+                  warnOver={metaTitleLen > 60}
+                  warnUnder={metaTitleLen > 0 && metaTitleLen < 30}
+                />
+                {metaTitleLen > 60 ? (
+                  <span className="text-[11px] text-amber-700">· truncates</span>
+                ) : null}
+              </span>
+            }
+          >
+            Meta title
+          </LabelWithCount>
           <Input
             value={metaTitle}
             onChange={(e) => setMetaTitle(e.target.value)}
-            placeholder="Defaults to post title"
+            placeholder="Fee Reminder SMS to Parents | Templates + Feezo"
             maxLength={70}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Meta description ({metaDescLen}/160)</Label>
+          <LabelWithCount
+            count={
+              <span className="inline-flex items-baseline gap-1">
+                <FieldCount
+                  value={metaDescLen}
+                  target={160}
+                  warnOver={metaDescLen > 160}
+                  warnUnder={metaDescLen > 0 && metaDescLen < 120}
+                />
+                {metaDescLen > 0 && metaDescLen < 120 ? (
+                  <span className="text-[11px] text-amber-700">· aim 140–160</span>
+                ) : null}
+                {metaDescLen > 160 ? (
+                  <span className="text-[11px] text-amber-700">· truncates</span>
+                ) : null}
+              </span>
+            }
+          >
+            Meta description
+          </LabelWithCount>
           <Textarea
             value={metaDescription}
             onChange={(e) => setMetaDescription(e.target.value)}
             rows={3}
             maxLength={180}
-            placeholder="Defaults to excerpt"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Focus keyword</Label>
-          <Input
-            value={focusKeyword}
-            onChange={(e) => setFocusKeyword(e.target.value)}
-            placeholder="e.g. school fee management software"
+            placeholder="Send clear fee reminder messages to parents by SMS/WhatsApp. Copy templates and track dues in one place with Feezo."
           />
         </div>
         <div className="space-y-1.5">
@@ -691,7 +1236,7 @@ export function BlogEditorView({ blogId }: Props) {
           <Input
             value={canonicalUrl}
             onChange={(e) => setCanonicalUrl(e.target.value)}
-            placeholder="https://www.feezo.app/blog/…"
+            placeholder="Leave blank unless reprinted elsewhere"
           />
         </div>
         <div className="space-y-1.5">
@@ -699,7 +1244,7 @@ export function BlogEditorView({ blogId }: Props) {
           <Input
             value={ogImageUrl}
             onChange={(e) => setOgImageUrl(e.target.value)}
-            placeholder="Defaults to thumbnail"
+            placeholder="Defaults to thumbnail (ideal 1200×630)"
           />
         </div>
         <div className="space-y-1.5">
@@ -717,9 +1262,24 @@ export function BlogEditorView({ blogId }: Props) {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-black">Content Blocks</h2>
+      <section id="blog-content" className="scroll-mt-4 space-y-4 transition-shadow">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-black">Content Blocks</h2>
+            <p className="mt-0.5 text-[12px] tabular-nums text-black/45">
+              {blocks.length} block{blocks.length === 1 ? "" : "s"} ·{" "}
+              <span
+                className={cn(
+                  seoGrade.wordCount < 600 ? "text-amber-700" : "text-[#0F766E]",
+                )}
+              >
+                {seoGrade.wordCount}/600 words
+              </span>
+              {" · "}
+              {seoGrade.h2Count} H2s · {seoGrade.internalLinkCount} internal link
+              {seoGrade.internalLinkCount === 1 ? "" : "s"}
+            </p>
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -773,7 +1333,11 @@ export function BlogEditorView({ blogId }: Props) {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Title</Label>
+              <LabelWithCount
+                count={<FieldCount value={(block.title || "").length} />}
+              >
+                Title
+              </LabelWithCount>
               <Input
                 value={block.title || ""}
                 onChange={(e) => updateBlock(bi, { title: e.target.value })}
@@ -781,14 +1345,29 @@ export function BlogEditorView({ blogId }: Props) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Content</Label>
+              <LabelWithCount
+                count={
+                  <FieldCount
+                    value={countWords(stripHtmlToText(block.content || ""))}
+                    unit="words"
+                  />
+                }
+              >
+                Content
+              </LabelWithCount>
               <RichTextEditor
                 value={block.content || ""}
                 onChange={(html) => updateBlock(bi, { content: html })}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Highlighted text (optional)</Label>
+              <LabelWithCount
+                count={
+                  <FieldCount value={(block.highlightedText || "").length} />
+                }
+              >
+                Highlighted text (optional)
+              </LabelWithCount>
               <Input
                 value={block.highlightedText || ""}
                 onChange={(e) => updateBlock(bi, { highlightedText: e.target.value })}
@@ -825,7 +1404,16 @@ export function BlogEditorView({ blogId }: Props) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Images</Label>
+                <LabelWithCount
+                  count={
+                    <span className="text-[11px] font-medium tabular-nums text-black/40">
+                      {(block.images || []).length} image
+                      {(block.images || []).length === 1 ? "" : "s"}
+                    </span>
+                  }
+                >
+                  Images
+                </LabelWithCount>
                 <Input
                   type="file"
                   accept="image/*"
@@ -867,7 +1455,16 @@ export function BlogEditorView({ blogId }: Props) {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Videos</Label>
+                <LabelWithCount
+                  count={
+                    <span className="text-[11px] font-medium tabular-nums text-black/40">
+                      {(block.videos || []).length} video
+                      {(block.videos || []).length === 1 ? "" : "s"}
+                    </span>
+                  }
+                >
+                  Videos
+                </LabelWithCount>
                 <Input
                   type="file"
                   accept="video/mp4,video/webm,video/quicktime"
@@ -1341,9 +1938,18 @@ export function BlogEditorView({ blogId }: Props) {
         ) : null}
       </section>
 
-      <section className="space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-black">FAQ Section</h2>
+      <section
+        id="blog-faqs"
+        className="scroll-mt-4 space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5 transition-shadow"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-black">FAQ Section</h2>
+            <p className="mt-0.5 text-[12px] tabular-nums text-black/45">
+              {completeFaqCount}/{Math.max(faqs.length, completeFaqCount)} complete
+              {completeFaqCount < 2 ? " · aim for 2–3" : ""}
+            </p>
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -1404,7 +2010,11 @@ export function BlogEditorView({ blogId }: Props) {
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Question</Label>
+              <LabelWithCount
+                count={<FieldCount value={faq.question.length} />}
+              >
+                Question
+              </LabelWithCount>
               <Input
                 value={faq.question}
                 onChange={(e) =>
@@ -1415,7 +2025,17 @@ export function BlogEditorView({ blogId }: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label>Answer</Label>
+              <LabelWithCount
+                count={
+                  <FieldCount
+                    value={countWords(faq.answer)}
+                    unit="words"
+                    warnUnder={faq.answer.trim().length > 0 && countWords(faq.answer) < 20}
+                  />
+                }
+              >
+                Answer
+              </LabelWithCount>
               <Textarea
                 value={faq.answer}
                 onChange={(e) =>
@@ -1469,38 +2089,172 @@ export function BlogEditorView({ blogId }: Props) {
           </div>
         </section>
       ) : null}
+      </div>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#E5E5E5] bg-white/95 px-2 py-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur-md">
+      <aside className="hidden min-h-0 min-w-0 xl:block xl:overflow-hidden">
+        <div className="h-full max-h-full overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <BlogOnPageSeoPanel
+            grade={seoGrade}
+            published={published}
+            variant="sidebar"
+          />
+        </div>
+      </aside>
+      </div>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1.1rem,env(safe-area-inset-bottom))] pt-4">
+        <div
+          className={cn(
+            "pointer-events-auto flex items-center gap-1 rounded-[1.65rem] border border-white/70 bg-[#0B1220]/92 px-1.5 py-1.5 text-white shadow-[0_22px_60px_-24px_rgba(11,18,32,0.72)] backdrop-blur-xl",
+            "ring-1 ring-black/5",
+          )}
+        >
+          <div className="flex items-center gap-0.5 pl-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 rounded-full text-white/70 hover:bg-white/10 hover:text-white disabled:text-white/25"
+              disabled={!canUndo}
+              onClick={() => undo()}
+              aria-label="Undo"
+              title="Undo (Ctrl/⌘ Z)"
+            >
+              <Undo2 className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 rounded-full text-white/70 hover:bg-white/10 hover:text-white disabled:text-white/25"
+              disabled={!canRedo}
+              onClick={() => redo()}
+              aria-label="Redo"
+              title="Redo (Ctrl/⌘ Shift Z)"
+            >
+              <Redo2 className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" aria-hidden />
+
+          <div
+            className="hidden items-center gap-2 rounded-full bg-white/8 px-2.5 py-1.5 sm:flex"
+            title={seoGrade.label}
+          >
+            <span
+              className={cn(
+                "relative flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                seoGrade.tone === "excellent" && "bg-emerald-400/20 text-emerald-200",
+                seoGrade.tone === "good" && "bg-teal-400/20 text-teal-100",
+                seoGrade.tone === "needs_work" && "bg-amber-400/20 text-amber-100",
+                seoGrade.tone === "critical" && "bg-red-400/20 text-red-100",
+              )}
+            >
+              {seoGrade.score}
+            </span>
+            <div className="min-w-0 pr-1">
+              <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/40">
+                SEO
+              </p>
+              <p className="truncate text-[11px] font-medium text-white/75">
+                {canPublish
+                  ? seoGrade.warnCount > 0
+                    ? `${seoGrade.warnCount} warn`
+                    : "Ready"
+                  : `${seoGrade.failCount} fail`}
+              </p>
+            </div>
+          </div>
+
           <Button
             type="button"
-            variant="outline"
-            className="rounded-full"
-            onClick={() =>
-              requestLeave(() => navigate({ to: "/super-admin/blogs" }))
-            }
+            variant="ghost"
+            className="h-9 rounded-full px-3.5 text-[13px] font-medium text-white/70 hover:bg-white/10 hover:text-white"
+            onClick={() => navigate({ to: "/super-admin/blogs" })}
           >
             Cancel
           </Button>
           <Button
             type="button"
-            className="rounded-full bg-[#0F766E] px-5 hover:bg-[#0d6560]"
+            className={cn(
+              "h-9 rounded-full px-5 text-[13px] font-semibold shadow-none transition-colors",
+              dirty
+                ? "bg-[#8fca4a] text-[#0B1220] hover:bg-[#9fd65c]"
+                : "bg-white/12 text-white/70 hover:bg-white/12",
+            )}
             disabled={saving || !dirty}
             onClick={() => void save()}
           >
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {dirty ? "Save Changes" : "Saved"}
+            {dirty ? "Save draft" : "Saved"}
           </Button>
         </div>
       </div>
 
+      <Dialog
+        open={addCategoryOpen}
+        onOpenChange={(open) => {
+          if (categoryBusy) return;
+          setAddCategoryOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Category</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="editor-cat-name">Name</Label>
+              <Input
+                id="editor-cat-name"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="e.g. Fee Collection"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void saveNewCategory();
+                  }
+                }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="editor-cat-desc">Description (optional)</Label>
+              <Textarea
+                id="editor-cat-desc"
+                value={newCategoryDesc}
+                onChange={(e) => setNewCategoryDesc(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={categoryBusy}
+              onClick={() => setAddCategoryOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="bg-[#0F766E] hover:bg-[#0d6560]"
+              disabled={categoryBusy}
+              onClick={() => void saveNewCategory()}
+            >
+              {categoryBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={leaveOpen}
         onOpenChange={(open) => {
-          if (!open && !saving) {
-            setLeaveOpen(false);
-            pendingLeaveRef.current = null;
-          }
+          if (!open && !saving) closeLeaveDialog();
         }}
       >
         <AlertDialogContent className="rounded-2xl border border-[#E5E5E5] bg-white p-6 sm:max-w-md">
@@ -1517,6 +2271,7 @@ export function BlogEditorView({ blogId }: Props) {
             <AlertDialogCancel
               disabled={saving}
               className="mt-0 w-full rounded-full sm:w-auto"
+              onClick={closeLeaveDialog}
             >
               Keep editing
             </AlertDialogCancel>
@@ -1525,13 +2280,7 @@ export function BlogEditorView({ blogId }: Props) {
               variant="outline"
               disabled={saving}
               className="w-full rounded-full sm:w-auto"
-              onClick={() => {
-                const action = pendingLeaveRef.current;
-                pendingLeaveRef.current = null;
-                setLeaveOpen(false);
-                allowLeaveRef.current = true;
-                action?.();
-              }}
+              onClick={confirmLeave}
             >
               Discard changes
             </Button>
@@ -1543,11 +2292,7 @@ export function BlogEditorView({ blogId }: Props) {
                 void (async () => {
                   const ok = await save();
                   if (!ok) return;
-                  const action = pendingLeaveRef.current;
-                  pendingLeaveRef.current = null;
-                  setLeaveOpen(false);
-                  allowLeaveRef.current = true;
-                  action?.();
+                  confirmLeave();
                 })();
               }}
             >

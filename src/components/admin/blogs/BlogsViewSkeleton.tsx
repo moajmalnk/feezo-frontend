@@ -1,3 +1,4 @@
+import { BlogOnPageSeoPanelSkeleton } from "@/components/admin/blogs/BlogOnPageSeoPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function BlogsViewSkeleton() {
@@ -102,7 +103,7 @@ export function BlogsTableSkeleton({ rows = 5 }: { rows?: number }) {
 export function BlogEditorSkeleton() {
   return (
     <div
-      className="mx-auto max-w-3xl space-y-6 pb-16"
+      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col pb-16 xl:h-[calc(100dvh-7.25rem)] xl:pb-0"
       aria-busy="true"
       aria-label="Loading blog editor"
     >
@@ -111,34 +112,39 @@ export function BlogEditorSkeleton() {
           <Skeleton className="h-9 w-32 rounded-full bg-black/[0.06]" />
           <Skeleton className="h-7 w-36 bg-black/[0.07]" />
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-10 w-24 rounded-full bg-black/[0.06]" />
-          <Skeleton className="h-10 w-32 rounded-full bg-black/[0.06]" />
-        </div>
+        <Skeleton className="h-10 w-28 rounded-full bg-black/[0.06]" />
       </div>
 
-      <Skeleton className="h-28 w-full rounded-2xl bg-black/[0.05]" />
+      <div className="mt-6 grid min-h-0 flex-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
+        <div className="min-w-0 space-y-6 xl:min-h-0 xl:overflow-y-auto xl:pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <Skeleton className="h-24 w-full rounded-[1.5rem] bg-black/[0.05]" />
 
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div
-          key={i}
-          className="space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5"
-        >
-          <Skeleton className="h-6 w-32 bg-black/[0.07]" />
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-16 bg-black/[0.05]" />
-            <Skeleton className="h-10 w-full rounded-xl bg-black/[0.06]" />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-20 bg-black/[0.05]" />
-            <Skeleton className="h-10 w-full rounded-xl bg-black/[0.06]" />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-24 bg-black/[0.05]" />
-            <Skeleton className="h-24 w-full rounded-xl bg-black/[0.05]" />
-          </div>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="space-y-4 rounded-[1.75rem] border border-[#E8E8E8] bg-white p-5"
+            >
+              <Skeleton className="h-6 w-32 bg-black/[0.07]" />
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-16 bg-black/[0.05]" />
+                <Skeleton className="h-10 w-full rounded-xl bg-black/[0.06]" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-20 bg-black/[0.05]" />
+                <Skeleton className="h-10 w-full rounded-xl bg-black/[0.06]" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-24 bg-black/[0.05]" />
+                <Skeleton className="h-24 w-full rounded-xl bg-black/[0.05]" />
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+
+        <aside className="hidden min-h-0 xl:block">
+          <BlogOnPageSeoPanelSkeleton />
+        </aside>
+      </div>
     </div>
   );
 }

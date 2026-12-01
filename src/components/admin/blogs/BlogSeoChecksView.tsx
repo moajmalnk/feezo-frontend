@@ -3,7 +3,9 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Download,
+  ExternalLink,
   Loader2,
+  Pencil,
   RefreshCcw,
   Settings2,
   ShieldCheck,
@@ -34,17 +36,22 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/client";
+import { BlogDomainAuthorityCard } from "@/components/admin/blogs/BlogDomainAuthorityCard";
+import { BlogSeoCheckStatusLabel } from "@/components/admin/blogs/BlogSeoCheckStatusLabel";
 import {
   SEO_CHECK_KEYS,
   SEO_CHECK_LABELS,
   fetchBlogSeoDashboard,
   fetchBlogSeoRun,
   rerunBlogSeoChecks,
+  runBlogSeoAlertDigest,
+  sendTestBlogSeoAlert,
   updateBlogSeoSettings,
   type BlogSeoDashboardRow,
   type BlogSeoRunDetail,
   type BlogSeoSettings,
 } from "@/lib/api/blog-seo";
+import { blogAdminPathId } from "@/lib/api/blogs";
 import { saveFile } from "@/lib/native-download";
 import { cn } from "@/lib/utils";
 
@@ -105,6 +112,7 @@ export function BlogSeoChecksView() {
   const [runLoading, setRunLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [alertBusy, setAlertBusy] = useState(false);
   const [csvConfirmOpen, setCsvConfirmOpen] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
   const [form, setForm] = useState({
@@ -118,6 +126,15 @@ export function BlogSeoChecksView() {
     approvedPhones: "",
     approvedWhatsapp: "",
     alertEmails: "",
+    domainHost: "feezo.app",
+    domainAuthority: "7",
+    domainAuthorityTarget: "20",
+    linkingRootDomains: "8",
+    rankingKeywords: "2",
+    spamScore: "",
+    topPagesJson: "[]",
+    topLinkingDomainsJson: "[]",
+    linkingDiscoveriesJson: "[]",
   });
 
   const load = useCallback(async () => {
@@ -151,6 +168,32 @@ export function BlogSeoChecksView() {
       approvedPhones: settings.approvedPhones.join("\n"),
       approvedWhatsapp: settings.approvedWhatsapp.join("\n"),
       alertEmails: settings.alertEmails.join("\n"),
+      domainHost: settings.domainHost || "feezo.app",
+      domainAuthority:
+        settings.domainAuthority === null || settings.domainAuthority === undefined
+          ? ""
+          : String(settings.domainAuthority),
+      domainAuthorityTarget:
+        settings.domainAuthorityTarget === null ||
+        settings.domainAuthorityTarget === undefined
+          ? "20"
+          : String(settings.domainAuthorityTarget),
+      linkingRootDomains:
+        settings.linkingRootDomains === null ||
+        settings.linkingRootDomains === undefined
+          ? ""
+          : String(settings.linkingRootDomains),
+      rankingKeywords:
+        settings.rankingKeywords === null || settings.rankingKeywords === undefined
+          ? ""
+          : String(settings.rankingKeywords),
+      spamScore:
+        settings.spamScore === null || settings.spamScore === undefined
+          ? ""
+          : String(settings.spamScore),
+      topPagesJson: JSON.stringify(settings.topPages ?? [], null, 2),
+      topLinkingDomainsJson: JSON.stringify(settings.topLinkingDomains ?? [], null, 2),
+      linkingDiscoveriesJson: JSON.stringify(settings.linkingDiscoveries ?? [], null, 2),
     });
   }, [settings]);
 
@@ -237,6 +280,18 @@ export function BlogSeoChecksView() {
   const saveSettings = async () => {
     setSettingsBusy(true);
     try {
+      let topPages: unknown = [];
+      let topLinkingDomains: unknown = [];
+      let linkingDiscoveries: unknown = [];
+      try {
+        topPages = JSON.parse(form.topPagesJson || "[]");
+        topLinkingDomains = JSON.parse(form.topLinkingDomainsJson || "[]");
+        linkingDiscoveries = JSON.parse(form.linkingDiscoveriesJson || "[]");
+      } catch {
+        toast.error("Domain detail JSON is invalid — check top pages / linkers / discoveries");
+        setSettingsBusy(false);
+        return;
+      }
       const res = await updateBlogSeoSettings({
         siteOrigin: form.siteOrigin.trim(),
         stripTrailingSlash: form.stripTrailingSlash,
@@ -248,6 +303,22 @@ export function BlogSeoChecksView() {
         approvedPhones: linesToList(form.approvedPhones),
         approvedWhatsapp: linesToList(form.approvedWhatsapp),
         alertEmails: linesToList(form.alertEmails),
+        domainHost: form.domainHost.trim() || "feezo.app",
+        domainAuthority: form.domainAuthority.trim() === "" ? null : Number(form.domainAuthority),
+        domainAuthorityTarget:
+          form.domainAuthorityTarget.trim() === ""
+            ? 20
+            : Number(form.domainAuthorityTarget),
+        linkingRootDomains:
+          form.linkingRootDomains.trim() === ""
+            ? null
+            : Number(form.linkingRootDomains),
+        rankingKeywords:
+          form.rankingKeywords.trim() === "" ? null : Number(form.rankingKeywords),
+        spamScore: form.spamScore.trim() === "" ? null : Number(form.spamScore),
+        topPages: topPages as BlogSeoSettings["topPages"],
+        topLinkingDomains: topLinkingDomains as BlogSeoSettings["topLinkingDomains"],
+        linkingDiscoveries: linkingDiscoveries as BlogSeoSettings["linkingDiscoveries"],
       });
       setSettings(res.settings);
       setSettingsOpen(false);
@@ -330,6 +401,12 @@ export function BlogSeoChecksView() {
         </div>
       </div>
 
+      <BlogDomainAuthorityCard />
+
+      <p className="mb-2 text-[12px] text-black/45">
+        Click any status pill for <span className="font-medium text-black/65">Where</span>,{" "}
+        <span className="font-medium text-black/65">How</span>, and expert guidance.
+      </p>
       <div className="overflow-x-auto rounded-2xl border border-[#E5E5E5] bg-white shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]">
         <table className="min-w-[1100px] w-full text-left text-sm">
           <thead className="border-b border-[#EFEFEF] bg-[#FAFAFA] text-[11px] uppercase tracking-wide text-black/45">
@@ -387,15 +464,16 @@ export function BlogSeoChecksView() {
                     const check = row.checks[k];
                     return (
                       <td key={k} className="px-2 py-3">
-                        <span
-                          title={check?.message || "Not run yet"}
-                          className={cn(
-                            "inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
-                            statusTone(check?.status || "pending"),
-                          )}
-                        >
-                          {check?.status || "—"}
-                        </span>
+                        <BlogSeoCheckStatusLabel
+                          checkKey={k}
+                          status={check?.status}
+                          message={check?.message}
+                          updateBlogId={blogAdminPathId({
+                            id: row.blogId,
+                            publicId: row.publicId,
+                          })}
+                          liveUrl={row.url}
+                        />
                       </td>
                     );
                   })}
@@ -422,6 +500,42 @@ export function BlogSeoChecksView() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-1.5">
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-full"
+                      >
+                        <a
+                          href={row.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Open live blog"
+                        >
+                          <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                          View blog
+                        </a>
+                      </Button>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-full"
+                      >
+                        <Link
+                          to="/super-admin/blogs/$blogId"
+                          params={{
+                            blogId: blogAdminPathId({
+                              id: row.blogId,
+                              publicId: row.publicId,
+                            }),
+                          }}
+                          title="Update blog"
+                        >
+                          <Pencil className="mr-1 h-3.5 w-3.5" />
+                          Update
+                        </Link>
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
@@ -479,7 +593,9 @@ export function BlogSeoChecksView() {
                 </div>
               </div>
               <ul className="space-y-2">
-                {runDetail.results.map((r, i) => (
+                {runDetail.results.map((r, i) => {
+                  const guideKey = r.checkKey;
+                  return (
                   <li
                     key={`${r.checkKey}-${i}`}
                     className="rounded-xl border border-[#EFEFEF] bg-[#FAFAFA] px-3 py-2"
@@ -488,19 +604,25 @@ export function BlogSeoChecksView() {
                       <span className="font-medium">
                         {SEO_CHECK_LABELS[r.checkKey] || r.checkKey}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={cn("rounded-full capitalize", statusTone(r.status))}
-                      >
-                        {r.status}
-                      </Badge>
+                      <BlogSeoCheckStatusLabel
+                        checkKey={guideKey}
+                        status={r.status}
+                        message={r.message}
+                        variant="badge"
+                        updateBlogId={blogAdminPathId({
+                          id: runDetail.blogId,
+                          publicId: null,
+                        })}
+                        liveUrl={runDetail.url}
+                      />
                     </div>
                     <p className="mt-1 text-xs text-black/55">{r.message}</p>
                     <p className="mt-1 text-[10px] text-black/35">
                       {formatSeoTime(r.checkedAt)}
                     </p>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           ) : null}
@@ -508,7 +630,7 @@ export function BlogSeoChecksView() {
       </Dialog>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[90vh] w-[min(96vw,56rem)] max-w-4xl overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>SEO check settings</DialogTitle>
           </DialogHeader>
@@ -520,6 +642,132 @@ export function BlogSeoChecksView() {
                 value={form.siteOrigin}
                 onChange={(e) => setForm((f) => ({ ...f, siteOrigin: e.target.value }))}
               />
+            </div>
+            <div className="rounded-xl border border-[#E5E5E5] bg-[#F8FAFC] p-3 space-y-3">
+              <p className="text-[12px] font-semibold text-black/70">
+                Domain authority (for SEO writers)
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5 col-span-2">
+                  <Label>Domain</Label>
+                  <Input
+                    value={form.domainHost}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, domainHost: e.target.value }))
+                    }
+                    placeholder="feezo.app"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Current DA (Moz)</Label>
+                  <Input
+                    type="number"
+                    value={form.domainAuthority}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, domainAuthority: e.target.value }))
+                    }
+                    placeholder="7"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Target DA</Label>
+                  <Input
+                    type="number"
+                    value={form.domainAuthorityTarget}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        domainAuthorityTarget: e.target.value,
+                      }))
+                    }
+                    placeholder="20"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Linking root domains</Label>
+                  <Input
+                    type="number"
+                    value={form.linkingRootDomains}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        linkingRootDomains: e.target.value,
+                      }))
+                    }
+                    placeholder="8"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Ranking keywords</Label>
+                  <Input
+                    type="number"
+                    value={form.rankingKeywords}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        rankingKeywords: e.target.value,
+                      }))
+                    }
+                    placeholder="2"
+                  />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label>Spam score (optional)</Label>
+                  <Input
+                    type="number"
+                    value={form.spamScore}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, spamScore: e.target.value }))
+                    }
+                    placeholder="—"
+                  />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label>Top pages by links (JSON)</Label>
+                  <Textarea
+                    className="min-h-[96px] font-mono text-[11px]"
+                    value={form.topPagesJson}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, topPagesJson: e.target.value }))
+                    }
+                    placeholder='[{"url":"feezo.app/","pageAuthority":15}]'
+                  />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label>Top linking domains (JSON)</Label>
+                  <Textarea
+                    className="min-h-[120px] font-mono text-[11px]"
+                    value={form.topLinkingDomainsJson}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        topLinkingDomainsJson: e.target.value,
+                      }))
+                    }
+                    placeholder='[{"domain":"theminee.com","domainAuthority":61}]'
+                  />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label>Discovered / lost linking domains (JSON)</Label>
+                  <Textarea
+                    className="min-h-[96px] font-mono text-[11px]"
+                    value={form.linkingDiscoveriesJson}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        linkingDiscoveriesJson: e.target.value,
+                      }))
+                    }
+                    placeholder='[{"date":"2026-11-25","discovered":3,"lost":0}]'
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-black/45">
+                Paste Moz Domain Analysis here (overview + top pages, linking
+                domains, discoveries). Writer panels show the same details.
+                Refresh also tries free public Adnave (+ Open PageRank if
+                OPEN_PAGE_RANK_API_KEY is set).
+              </p>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -604,9 +852,104 @@ export function BlogSeoChecksView() {
                 value={form.alertEmails}
                 onChange={(e) => setForm((f) => ({ ...f, alertEmails: e.target.value }))}
               />
+              <p className="text-[11px] leading-relaxed text-black/45">
+                Alerts send automatically on new SEO{" "}
+                <span className="font-medium">fails and warnings</span> after checks run
+                (and via cron). Each issue is emailed once per day. Saving this list does
+                not send mail — use <span className="font-medium">Send test email</span> to
+                verify delivery.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  disabled={alertBusy || settingsBusy}
+                  onClick={() => {
+                    void (async () => {
+                      setAlertBusy(true);
+                      try {
+                        // Persist recipients first so the test uses the latest list.
+                        await updateBlogSeoSettings({
+                          alertEmails: linesToList(form.alertEmails),
+                        });
+                        const res = await sendTestBlogSeoAlert();
+                        toast.success(
+                          `Test sent to ${res.alert.recipients.join(", ") || "recipients"}`,
+                        );
+                      } catch (err) {
+                        toast.error(
+                          err instanceof ApiError
+                            ? err.message
+                            : "Could not send test alert",
+                        );
+                      } finally {
+                        setAlertBusy(false);
+                      }
+                    })();
+                  }}
+                >
+                  {alertBusy ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Send test email
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  disabled={alertBusy || settingsBusy}
+                  onClick={() => {
+                    void (async () => {
+                      setAlertBusy(true);
+                      try {
+                        const res = await runBlogSeoAlertDigest();
+                        const d = res.digest;
+                        if (d.sent > 0) {
+                          const parts = [];
+                          if (d.failures) {
+                            parts.push(
+                              `${d.failures} fail${d.failures === 1 ? "" : "s"}`,
+                            );
+                          }
+                          if (d.warnings) {
+                            parts.push(
+                              `${d.warnings} warning${d.warnings === 1 ? "" : "s"}`,
+                            );
+                          }
+                          toast.success(
+                            `Alert mailed (${parts.join(", ") || `${d.issues} issues`})`,
+                          );
+                        } else if (d.skipped === "none") {
+                          toast.message("No new SEO fails/warnings to email right now");
+                        } else if (d.skipped === "no_recipients") {
+                          toast.error("Add alert emails and Save first");
+                        } else {
+                          toast.error(
+                            "Alert not sent — check MAIL_PASSWORD / SMTP on the server",
+                          );
+                        }
+                      } catch (err) {
+                        toast.error(
+                          err instanceof ApiError
+                            ? err.message
+                            : "Could not run alert digest",
+                        );
+                      } finally {
+                        setAlertBusy(false);
+                      }
+                    })();
+                  }}
+                >
+                  Run fail digest now
+                </Button>
+              </div>
             </div>
             <p className="text-xs text-black/45">
-              Secrets stay in server env: INDEXNOW_KEY, GSC_PROPERTY, GSC_SERVICE_ACCOUNT_JSON.
+              Secrets stay in server env: INDEXNOW_KEY, GSC_PROPERTY,
+              GSC_SERVICE_ACCOUNT_JSON, MAIL_PASSWORD (SMTP), optional OPEN_PAGE_RANK_API_KEY.
             </p>
           </div>
           <DialogFooter>

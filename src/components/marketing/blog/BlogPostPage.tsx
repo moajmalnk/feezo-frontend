@@ -113,11 +113,18 @@ function LeadFormFields({
   );
 }
 
-export function BlogPostPage({ slug }: { slug: string }) {
+export function BlogPostPage({
+  slug,
+  preview = false,
+}: {
+  slug: string;
+  preview?: boolean;
+}) {
   const [blog, setBlog] = useState<BlogAdminDetail | null>(null);
   const [related, setRelated] = useState<BlogAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [isDraftPreview, setIsDraftPreview] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
   const [popupValues, setPopupValues] = useState<Record<string, string>>({});
   const [popupDone, setPopupDone] = useState<string | null>(null);
@@ -131,33 +138,47 @@ export function BlogPostPage({ slug }: { slug: string }) {
     void (async () => {
       setLoading(true);
       setNotFound(false);
+      setIsDraftPreview(false);
       try {
-        const detail = await fetchPublicBlogDetail(slug);
+        const { blog: detail, preview: draftPreview } = await fetchPublicBlogDetail(
+          slug,
+          { preview },
+        );
         if (cancelled) return;
         setBlog(detail);
+        setIsDraftPreview(draftPreview || (preview && !detail.published));
         const meta = buildBlogPostMeta(detail, slug);
         applyDocumentSeo({
           path: `/blog/${slug}`,
           canonical: meta.canonical,
-          title: meta.title,
+          title: draftPreview ? `[Draft] ${meta.title}` : meta.title,
           description: meta.description,
           ogTitle: meta.ogTitle,
           ogDescription: meta.ogDescription,
           ogUrl: meta.ogUrl,
           ogImage: meta.ogImage,
-          noindex: meta.robots.toLowerCase().includes("noindex"),
+          noindex:
+            draftPreview ||
+            preview ||
+            meta.robots.toLowerCase().includes("noindex"),
           jsonLd: [],
         });
-        // Inject JSON-LD for clients
+        // Inject JSON-LD for clients (skip structured data on draft previews)
         const existing = document.getElementById("feezo-blog-jsonld");
         if (existing) existing.remove();
-        const holder = document.createElement("div");
-        holder.id = "feezo-blog-jsonld";
-        holder.innerHTML = buildBlogBotJsonLdScripts(detail, slug);
-        document.head.appendChild(holder);
+        if (!draftPreview && detail.published) {
+          const holder = document.createElement("div");
+          holder.id = "feezo-blog-jsonld";
+          holder.innerHTML = buildBlogBotJsonLdScripts(detail, slug);
+          document.head.appendChild(holder);
+        }
 
-        const rel = await fetchRelatedBlogs(slug);
-        if (!cancelled) setRelated(rel);
+        if (detail.published) {
+          const rel = await fetchRelatedBlogs(slug);
+          if (!cancelled) setRelated(rel);
+        } else if (!cancelled) {
+          setRelated([]);
+        }
       } catch {
         if (!cancelled) {
           setNotFound(true);
@@ -171,7 +192,7 @@ export function BlogPostPage({ slug }: { slug: string }) {
       cancelled = true;
       document.getElementById("feezo-blog-jsonld")?.remove();
     };
-  }, [slug]);
+  }, [slug, preview]);
 
   useEffect(() => {
     if (!blog?.leadPopup?.enabled || !blog.leadPopup.showOnLoad) return;
@@ -254,7 +275,11 @@ export function BlogPostPage({ slug }: { slug: string }) {
     return (
       <main className="mx-auto max-w-xl px-4 pb-20 pt-28 text-center">
         <h1 className="text-2xl font-bold text-[var(--mkt-ink)]">Article not found</h1>
-        <p className="mt-2 text-black/55">This blog post is unavailable or unpublished.</p>
+        <p className="mt-2 text-black/55">
+          {preview
+            ? "Draft preview needs a signed-in super-admin session, or this slug doesn’t exist."
+            : "This blog post is unavailable or unpublished."}
+        </p>
         <Link to="/blog" className="mt-6 inline-block text-[var(--mkt-green-deep)] underline">
           Back to blog
         </Link>
@@ -267,6 +292,14 @@ export function BlogPostPage({ slug }: { slug: string }) {
       id="main"
       className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-28 sm:px-6"
     >
+      {isDraftPreview ? (
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="font-semibold">Draft preview</p>
+          <p className="mt-0.5 text-amber-900/75">
+            Only staff can see this. Visitors won’t find it until you publish.
+          </p>
+        </div>
+      ) : null}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_18.5rem]">
         <div className="min-w-0">
           <nav aria-label="Breadcrumb" className="text-sm text-black/45">

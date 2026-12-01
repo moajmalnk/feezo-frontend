@@ -210,7 +210,7 @@ export function BlogsView() {
     if (!deleting) return;
     setDeleteBusy(true);
     try {
-      await deleteAdminBlog(deleting.id);
+      await deleteAdminBlog(deleting.publicId || deleting.id);
       toast.success("Blog deleted");
       setDeleting(null);
       await load();
@@ -488,10 +488,19 @@ export function BlogsView() {
                       <div className="flex items-center gap-1">
                         <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="View live">
                           <a
-                            href={`/blog/${blog.slug}`}
+                            href={
+                              blog.published
+                                ? `/blog/${blog.slug}`
+                                : `/blog/${blog.slug}?preview=1`
+                            }
                             target="_blank"
                             rel="noreferrer"
-                            aria-label="Preview"
+                            aria-label={
+                              blog.published ? "View published blog" : "Preview draft"
+                            }
+                            title={
+                              blog.published ? "View live blog" : "Preview draft"
+                            }
                           >
                             <Eye className="h-4 w-4" />
                           </a>
@@ -499,7 +508,7 @@ export function BlogsView() {
                         <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="Edit">
                           <Link
                             to="/super-admin/blogs/$blogId"
-                            params={{ blogId: String(blog.id) }}
+                            params={{ blogId: blog.publicId || String(blog.id) }}
                             aria-label="Edit"
                           >
                             <Pencil className="h-4 w-4" />

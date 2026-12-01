@@ -10,6 +10,7 @@ export type BlogSeoCheckResult = {
 
 export type BlogSeoDashboardRow = {
   blogId: number;
+  publicId?: string | null;
   title: string;
   slug: string;
   url: string;
@@ -49,6 +50,71 @@ export type BlogSeoSettings = {
   alertEmails: string[];
   indexNowConfigured: boolean;
   gscConfigured: boolean;
+  domainHost?: string;
+  domainAuthority?: number | null;
+  domainAuthorityTarget?: number | null;
+  linkingRootDomains?: number | null;
+  rankingKeywords?: number | null;
+  spamScore?: number | null;
+  domainMetricsSource?: string;
+  domainMetricsCheckedAt?: string | null;
+  openPageRankConfigured?: boolean;
+  topPages?: BlogSeoTopPage[];
+  topLinkingDomains?: BlogSeoTopLinker[];
+  linkingDiscoveries?: BlogSeoLinkingDiscovery[];
+};
+
+export type BlogSeoTopPage = {
+  url: string;
+  pageAuthority: number | null;
+};
+
+export type BlogSeoTopLinker = {
+  domain: string;
+  domainAuthority: number | null;
+};
+
+export type BlogSeoLinkingDiscovery = {
+  date: string;
+  discovered: number;
+  lost: number;
+};
+
+export type BlogSeoDomainMetrics = {
+  domain: string;
+  domainAuthority: number | null;
+  domainAuthorityTarget: number;
+  progressToTarget: number;
+  linkingRootDomains: number | null;
+  rankingKeywords: number | null;
+  spamScore: number | null;
+  openPageRank: number | null;
+  source: string;
+  checkedAt: string | null;
+  stage: { key: string; label: string; hint: string };
+  growth: {
+    previousAuthority: number | null;
+    authorityDelta: number | null;
+    comparedAt: string | null;
+    linkingRootDomainsPrevious: number | null;
+    rankingKeywordsPrevious: number | null;
+  };
+  history: Array<{
+    domainAuthority: number | null;
+    linkingRootDomains: number | null;
+    rankingKeywords: number | null;
+    source: string;
+    checkedAt: string;
+  }>;
+  topPages?: BlogSeoTopPage[];
+  topLinkingDomains?: BlogSeoTopLinker[];
+  linkingDiscoveries?: BlogSeoLinkingDiscovery[];
+  providers: {
+    mozManual: boolean;
+    adnavePublic: boolean;
+    openPageRank: boolean;
+  };
+  note?: string;
 };
 
 export type BlogSeoRunDetail = {
@@ -97,8 +163,27 @@ export const SEO_CHECK_LABELS: Record<string, string> = {
 };
 
 export async function fetchBlogSeoDashboard() {
-  return apiRequest<{ data: BlogSeoDashboardRow[]; settings: BlogSeoSettings }>(
-    "/api/super-admin/blog-seo.php?action=list",
+  return apiRequest<{
+    data: BlogSeoDashboardRow[];
+    settings: BlogSeoSettings;
+    domain?: BlogSeoDomainMetrics;
+  }>("/api/super-admin/blog-seo.php?action=list");
+}
+
+export async function fetchBlogSeoDomainMetrics(refresh = false) {
+  const q = refresh ? "&refresh=1" : "";
+  return apiRequest<{ domain: BlogSeoDomainMetrics }>(
+    `/api/super-admin/blog-seo.php?action=domain${q}`,
+  );
+}
+
+export async function refreshBlogSeoDomainMetrics() {
+  return apiRequest<{ domain: BlogSeoDomainMetrics }>(
+    "/api/super-admin/blog-seo.php",
+    {
+      method: "POST",
+      body: { action: "refreshDomain" },
+    },
   );
 }
 
@@ -122,5 +207,40 @@ export async function updateBlogSeoSettings(settings: Partial<BlogSeoSettings>) 
   return apiRequest<{ settings: BlogSeoSettings }>("/api/super-admin/blog-seo.php", {
     method: "POST",
     body: { action: "updateSettings", settings },
+  });
+}
+
+export async function sendTestBlogSeoAlert(email?: string) {
+  return apiRequest<{
+    ok: boolean;
+    alert: {
+      sent: number;
+      recipients: string[];
+      skipped: string | null;
+      mailErrors: number;
+    };
+  }>("/api/super-admin/blog-seo.php", {
+    method: "POST",
+    body: {
+      action: "testAlert",
+      ...(email?.trim() ? { email: email.trim() } : {}),
+    },
+  });
+}
+
+export async function runBlogSeoAlertDigest() {
+  return apiRequest<{
+    ok: boolean;
+    digest: {
+      sent: number;
+      failures: number;
+      warnings: number;
+      issues: number;
+      skipped: string | null;
+      mailErrors?: number;
+    };
+  }>("/api/super-admin/blog-seo.php", {
+    method: "POST",
+    body: { action: "sendDigest" },
   });
 }

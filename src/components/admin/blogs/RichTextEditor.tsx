@@ -16,6 +16,8 @@ import {
   RemoveFormatting,
   Heading2,
   Heading3,
+  Redo2,
+  Undo2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,11 @@ export function RichTextEditor({ value, onChange, className }: Props) {
         heading: { levels: [2, 3] },
         bulletList: { keepMarks: true, keepAttributes: false },
         orderedList: { keepMarks: true, keepAttributes: false },
+        undoRedo: { depth: 120 },
+        // TipTap v3 ships link + underline inside StarterKit — disable so our
+        // configured copies below are the only ones registered.
+        link: false,
+        underline: false,
       }),
       Underline,
       Link.configure({
@@ -145,6 +152,19 @@ export function RichTextEditor({ value, onChange, className }: Props) {
   return (
     <div className={cn("overflow-hidden rounded-xl border border-[#E5E5E5] bg-white", className)}>
       <div className="flex flex-wrap items-center gap-0.5 border-b border-[#E5E5E5] bg-[#F8FAFC] px-1.5 py-1">
+        <Tool
+          label="Undo (Ctrl/⌘ Z)"
+          onClick={() => editor.chain().focus().undo().run()}
+        >
+          <Undo2 className="h-4 w-4" />
+        </Tool>
+        <Tool
+          label="Redo (Ctrl/⌘ Shift Z)"
+          onClick={() => editor.chain().focus().redo().run()}
+        >
+          <Redo2 className="h-4 w-4" />
+        </Tool>
+        <span className="mx-0.5 h-5 w-px bg-black/10" aria-hidden />
         <Tool
           label="Heading 2"
           active={editor.isActive("heading", { level: 2 })}
