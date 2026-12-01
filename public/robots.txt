@@ -3,6 +3,7 @@ Allow: /
 Allow: /assets/
 Allow: /og/
 Allow: /blog
+Allow: /llms.txt
 Disallow: /super-admin
 Disallow: /tenant
 Disallow: /family
@@ -14,8 +15,10 @@ Allow: /
 Allow: /assets/
 Allow: /og/
 Allow: /blog
+Allow: /llms.txt
 Disallow: /super-admin
 
 Sitemap: https://www.feezo.app/sitemap.xml
 
+# LLM / answer-engine context (llms.txt convention)
 # https://www.feezo.app/llms.txt
