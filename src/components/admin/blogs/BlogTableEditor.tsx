@@ -126,9 +126,9 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#F8FAFC]">
+    <div className="max-w-full overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#F8FAFC]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] bg-white px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -157,7 +157,7 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
           type="button"
           variant="ghost"
           size="sm"
-          className="h-8 rounded-full text-red-600 hover:bg-red-50 hover:text-red-700"
+          className="h-8 shrink-0 rounded-full text-red-600 hover:bg-red-50 hover:text-red-700"
           onClick={onRemove}
         >
           <Trash2 className="mr-1.5 h-3.5 w-3.5" />
@@ -165,7 +165,7 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
         </Button>
       </div>
 
-      <div className="space-y-3 p-3">
+      <div className="min-w-0 space-y-3 p-3">
         <div className="space-y-1.5">
           <Label className="text-[11px] uppercase tracking-wide text-black/45">
             Caption
@@ -195,15 +195,15 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
           </label>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[#E5E5E5] bg-white">
-          <table className="w-full min-w-[520px] border-collapse text-sm">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-[#E5E5E5] bg-white [-webkit-overflow-scrolling:touch]">
+          <table className="w-full min-w-[min(100%,520px)] border-collapse text-sm">
             <thead>
               <tr className="bg-[#F8FAFC]">
-                <th className="w-10 border-b border-[#EFEFEF] px-2 py-1.5" />
+                <th className="sticky left-0 z-[1] w-10 border-b border-[#EFEFEF] bg-[#F8FAFC] px-2 py-1.5" />
                 {Array.from({ length: colCount }, (_, ci) => (
                   <th
                     key={ci}
-                    className="border-b border-l border-[#EFEFEF] px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-black/40"
+                    className="min-w-[7.5rem] border-b border-l border-[#EFEFEF] px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-black/40"
                   >
                     <div className="flex items-center justify-center gap-1">
                       <span>{colLabel(ci)}</span>
@@ -220,13 +220,13 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
                     </div>
                   </th>
                 ))}
-                <th className="w-10 border-b border-l border-[#EFEFEF]" />
+                <th className="sticky right-0 z-[1] w-10 border-b border-l border-[#EFEFEF] bg-[#F8FAFC]" />
               </tr>
             </thead>
             <tbody>
               {value.rows.map((row, ri) => (
                 <tr key={ri} className="align-top">
-                  <td className="border-b border-[#F1F1F1] px-2 py-1.5 text-center text-[11px] font-semibold text-black/35">
+                  <td className="sticky left-0 z-[1] border-b border-[#F1F1F1] bg-white px-2 py-1.5 text-center text-[11px] font-semibold text-black/35">
                     {ri + 1}
                   </td>
                   {row.cells.map((cell, ci) => {
@@ -235,7 +235,7 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
                       <td
                         key={ci}
                         className={cn(
-                          "border-b border-l border-[#F1F1F1] p-1.5",
+                          "min-w-[7.5rem] max-w-[14rem] border-b border-l border-[#F1F1F1] p-1.5",
                           isHeader && "bg-[#F4F5F7]",
                         )}
                       >
@@ -250,14 +250,14 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
                               : "Cell"
                           }
                           className={cn(
-                            "h-9 rounded-lg border-black/10 bg-white text-[13px]",
+                            "h-9 w-full min-w-0 rounded-lg border-black/10 bg-white text-[13px]",
                             isHeader && "font-semibold",
                           )}
                         />
                       </td>
                     );
                   })}
-                  <td className="border-b border-l border-[#F1F1F1] px-1 py-1.5 text-center">
+                  <td className="sticky right-0 z-[1] border-b border-l border-[#F1F1F1] bg-white px-1 py-1.5 text-center">
                     <button
                       type="button"
                       className="rounded p-1 text-black/25 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
@@ -275,11 +275,11 @@ export function BlogTableEditor({ value, onChange, onRemove }: Props) {
           </table>
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
             Preview
           </p>
-          <figure className="feezo-blog-table !mt-0">
+          <figure className="feezo-blog-table !mt-0 max-w-full">
             {value.caption?.trim() ? (
               <figcaption className="feezo-blog-table__caption">
                 {value.caption}

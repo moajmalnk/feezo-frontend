@@ -503,7 +503,7 @@ export function BlogEditorView({ blogId }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-28">
+    <div className="mx-auto w-full max-w-3xl min-w-0 space-y-6 overflow-x-clip pb-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button
@@ -732,7 +732,7 @@ export function BlogEditorView({ blogId }: Props) {
           </Button>
         </div>
         {blocks.map((block, bi) => (
-          <div key={bi} className="space-y-3 rounded-3xl border border-[#E5E5E5] bg-white p-5">
+          <div key={bi} className="min-w-0 space-y-3 overflow-hidden rounded-3xl border border-[#E5E5E5] bg-white p-5">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold text-black/55">Block {bi + 1}</div>
               <div className="flex gap-1">
@@ -795,7 +795,7 @@ export function BlogEditorView({ blogId }: Props) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="min-w-0 max-w-full space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label>Table</Label>
                 {!block.table ? (

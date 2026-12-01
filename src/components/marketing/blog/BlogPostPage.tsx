@@ -321,7 +321,7 @@ export function BlogPostPage({ slug }: { slug: string }) {
             {blocks.map((block, i) => (
               <section
                 key={i}
-                className="rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
+                className="min-w-0 overflow-hidden rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
               >
                 {block.title ? (
                   <h2 className="flex items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]">

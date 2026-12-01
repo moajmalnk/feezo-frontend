@@ -2013,6 +2013,9 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
 
 /* Public blog content tables — editorial, neutral, brand accent */
 .feezo-blog-table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   margin: 1.75rem 0 0.35rem;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 9%, transparent);
@@ -2030,19 +2033,36 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
   font-weight: 600;
   letter-spacing: 0.02em;
   text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .feezo-blog-table__scroll {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
 }
 
 .feezo-blog-table table {
   width: 100%;
-  min-width: 20rem;
+  max-width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: 0.9rem;
   line-height: 1.45;
+}
+
+.feezo-blog-table thead th,
+.feezo-blog-table tbody th,
+.feezo-blog-table tbody td {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
 }
 
 .feezo-blog-table thead th {
@@ -2062,7 +2082,7 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
   text-align: left;
   text-transform: uppercase;
   vertical-align: bottom;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .feezo-blog-table tbody th,
@@ -2096,6 +2116,46 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
 .feezo-blog-table tbody tr:hover th,
 .feezo-blog-table tbody tr:hover td {
   background: color-mix(in srgb, var(--mkt-green, #8fca4a) 6%, white);
+}
+
+@media (max-width: 640px) {
+  .feezo-blog-table {
+    border-radius: 0.95rem;
+  }
+
+  .feezo-blog-table__caption {
+    padding: 0.6rem 0.8rem;
+  }
+
+  .feezo-blog-table thead th,
+  .feezo-blog-table tbody th,
+  .feezo-blog-table tbody td {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .feezo-blog-table table {
+    font-size: 0.84rem;
+  }
+
+  .feezo-blog-table thead th {
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+/* Wide tables: allow horizontal scroll without blowing page width */
+@media (max-width: 900px) {
+  .feezo-blog-table table {
+    table-layout: auto;
+    width: max(100%, 28rem);
+  }
+
+  .feezo-blog-table thead th,
+  .feezo-blog-table tbody th,
+  .feezo-blog-table tbody td {
+    min-width: 7.5rem;
+    max-width: 16rem;
+  }
 }
 
 /* Admin TipTap editor — restore list/link visuals Tailwind preflight removes */
