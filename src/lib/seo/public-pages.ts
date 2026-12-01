@@ -239,7 +239,22 @@ function escapeHtml(value: string): string {
 
 function seoMain(inner: string): string {
   return `
-<main id="seo-content" style="max-width:40rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5">
+<div id="seo-content">
+<header style="max-width:40rem;margin:0 auto;padding:1.25rem 1.25rem 0;font-family:system-ui,sans-serif">
+  <nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0.75rem 1rem;align-items:center;font-size:0.9rem;line-height:1.4">
+    <a href="/" style="font-weight:700;color:#1a1c2c;text-decoration:none">Feezo</a>
+    <a href="/why-feezo">Why Feezo</a>
+    <a href="/who-is-feezo-for">Who It's For</a>
+    <a href="/product">Product</a>
+    <a href="/features">Features</a>
+    <a href="/setup">Setup</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/blog">Blog</a>
+    <a href="/contact">Contact</a>
+    <a href="/signup/school" style="font-weight:600">Start free trial</a>
+  </nav>
+</header>
+<main style="max-width:40rem;margin:0 auto;padding:2rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5">
 ${inner}
   <p style="margin:2rem 0 0">
     <a href="/">Feezo home</a> ·
@@ -247,7 +262,8 @@ ${inner}
     <a href="/contact">Contact</a> ·
     <a href="/download">Download the app</a>
   </p>
-</main>`.trim();
+</main>
+</div>`.trim();
 }
 
 export function homePrerenderBodyHtml(): string {

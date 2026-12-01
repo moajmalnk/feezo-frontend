@@ -125,7 +125,7 @@ function softwareLd() {
     operatingSystem: "Android, iOS, Web",
     url: `${SITE}/`,
     description:
-      "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
+      "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts.",
     offers: {
       "@type": "Offer",
       price: "0",
@@ -153,24 +153,24 @@ function faqPageLd(items) {
 
 const HOME_FAQ = [
   {
-    q: "What is a school management system?",
-    a: "A school management system is software that helps a school run daily administration in one place, such as fees, student records, receipts and accounts. Feezo focuses first on fee collection and school accounts, the work that takes most office time.",
+    q: "What is school fee management software?",
+    a: "School fee management software helps a school office collect fees, issue receipts, track dues and keep school accounts in one place. Feezo focuses first on fee collection and school accounts — the work that takes most office time in India schools and academies.",
   },
   {
     q: "How does Feezo help track pending fees?",
-    a: "Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.",
+    a: "Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Online receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.",
   },
   {
     q: "Can fees be managed without an accountant?",
     a: "Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries. Schools that already have an accountant can use the reports to save time.",
   },
   {
-    q: "How much does Feezo cost?",
-    a: "Every new school can start with a free 14-day trial before choosing a plan.",
+    q: "Is Feezo for schools in Kerala and the Gulf?",
+    a: "Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.",
   },
   {
     q: "Is there a free trial?",
-    a: "Yes. You can start a 14-day free trial from the Feezo website. Create a school account, add your fee details and try the system with your own data before you decide.",
+    a: "Yes. You can start a 14-day free trial from feezo.app with no card required. Create a school account, add your fee details and try the system with your own data before you decide.",
   },
 ];
 
@@ -244,7 +244,7 @@ function contactPageLd() {
     name: "Contact Feezo",
     url: `${SITE}/contact`,
     description:
-      "Talk to the Feezo team in Malappuram, Kerala. Book a demo of our school management system or ask about fee collection software and setup.",
+      "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
     mainEntity: {
       "@type": "Organization",
       name: BRAND.name,
@@ -265,11 +265,13 @@ function headTags({ title, description, canonical, ogTitle, ogDescription, ogUrl
         `<script type="application/ld+json">${JSON.stringify(block).replace(/</g, "\\u003c")}</script>`,
     )
     .join("\n    ");
-  return `
-    <title>${esc(title)}</title>
+  // Keep SEO meta near the top of <head> so view-source matches crawler-first pages (Albedo-style).
+  return `<title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     ${robots}
     <link rel="canonical" href="${esc(canonical)}" />
+    <meta property="og:site_name" content="Feezo" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:title" content="${esc(ogTitle)}" />
     <meta property="og:description" content="${esc(ogDescription)}" />
     <meta property="og:type" content="website" />
@@ -281,12 +283,12 @@ function headTags({ title, description, canonical, ogTitle, ogDescription, ogUrl
     <meta name="twitter:title" content="${esc(ogTitle)}" />
     <meta name="twitter:description" content="${esc(ogDescription)}" />
     <meta name="twitter:image" content="${esc(OG_IMAGE)}" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    ${ld}`.trim();
+    ${ld}`;
 }
 
 function patchHead(html, tags) {
   let out = html;
+  out = out.replace(/<html\s+lang=["'][^"']*["']/i, '<html lang="en-IN"');
   out = out.replace(/<title>[^<]*<\/title>/i, "");
   out = out.replace(/<meta\s+name="description"[^>]*>/gi, "");
   out = out.replace(/<meta\s+property="og:[^"]+"[^>]*>/gi, "");
@@ -295,13 +297,35 @@ function patchHead(html, tags) {
   out = out.replace(/<meta\s+name="robots"[^>]*>/gi, "");
   // Drop any prior JSON-LD so re-prerender / Vite-injected blocks cannot duplicate.
   out = out.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
-  out = out.replace(/<\/head>/i, `    ${tags}\n  </head>`);
+  // Collapse blank lines left by stripped tags.
+  out = out.replace(/(?:\n[ \t]*){3,}/g, "\n\n");
+  // Inject after viewport so title/description appear first in view-source (not after JS).
+  if (/<meta\s+name=["']viewport["'][^>]*>/i.test(out)) {
+    out = out.replace(/(<meta\s+name=["']viewport["'][^>]*>)/i, `$1\n    ${tags}`);
+  } else {
+    out = out.replace(/<\/head>/i, `    ${tags}\n  </head>`);
+  }
   return out;
 }
 
 function seoShell(inner) {
   return `
-<main id="seo-content" style="max-width:40rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5">
+<div id="seo-content">
+<header style="max-width:40rem;margin:0 auto;padding:1.25rem 1.25rem 0;font-family:system-ui,sans-serif">
+  <nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:0.75rem 1rem;align-items:center;font-size:0.9rem;line-height:1.4">
+    <a href="/" style="font-weight:700;color:#1a1c2c;text-decoration:none">Feezo</a>
+    <a href="/why-feezo">Why Feezo</a>
+    <a href="/who-is-feezo-for">Who It's For</a>
+    <a href="/product">Product</a>
+    <a href="/features">Features</a>
+    <a href="/setup">Setup</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/blog">Blog</a>
+    <a href="/contact">Contact</a>
+    <a href="/signup/school" style="font-weight:600">Start free trial</a>
+  </nav>
+</header>
+<main style="max-width:40rem;margin:0 auto;padding:2rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5">
 ${inner}
   <p style="margin:2rem 0 0">
     <a href="/">Feezo home</a> ·
@@ -309,62 +333,65 @@ ${inner}
     <a href="/contact">Contact</a> ·
     <a href="/download">Download the app</a>
   </p>
-</main>`;
+</main>
+</div>`;
 }
 
 function homeBody() {
   // Real H1 here (boot-shell uses a visual-only heading to avoid duplicate H1 on blog bots).
   return seoShell(`
-  <h1 style="margin:0;font-size:1.75rem;line-height:1.2">School Management System for Fees, Receipts &amp; Accounts</h1>
-  <p style="margin:0.75rem 0 0;font-weight:600;color:#3f7a1f">School accounts simplified</p>
+  <p style="margin:0;font-size:0.875rem;font-weight:600;color:#64748b">School fee software · Kerala &amp; India</p>
+  <h1 style="margin:0.75rem 0 0;font-size:1.75rem;line-height:1.2">School Fee Management Software for Fees, Receipts &amp; Accounts</h1>
+  <p style="margin:0.75rem 0 0;font-weight:600;color:#3f7a1f">Collect fees. Issue receipts. Run school accounts — without an accountant.</p>
+  <p style="margin:1rem 0 0;color:#3f3f46">Feezo is school fee management software and a mini ERP for schools, tuition centres and academies. Collect fees, issue online fee receipts, send parent follow-ups and track dues and cash position in one workspace — built for school offices in Kerala, across India and for Indian communities in the Gulf.</p>
   <p style="margin:1rem 0 0">
     <a href="/signup/school">Start free 14-day trial</a> ·
     <a href="/contact">Book a demo</a> ·
     <a href="/download">Download the app</a>
   </p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Collection Problems Schools Face Every Month</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Late payments, handwritten receipts and scattered records make fee collection a monthly struggle. Staff chase parents one by one, and accounts are matched by hand at the month end. Feezo replaces this routine with one simple system for fees, receipts and follow-ups, so nothing slips through.</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Late payments, handwritten receipts and scattered Excel registers make fee collection a monthly struggle. Staff chase parents one by one, and accounts are matched by hand at month end. Feezo replaces this routine with one fee management system for fees, online receipts and follow-ups, so nothing slips through.</p>
   <p style="margin:0.5rem 0 0"><a href="/why-feezo">See why schools choose Feezo</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Management Software Built for Academies and Institutes</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges use Feezo to collect fees, send reminders and issue online receipts — without depending on an accountant.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Management Software for Academies, Coaching &amp; Schools</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges in Kerala, India and the Gulf use Feezo to collect fees, send reminders and issue online receipts — without depending on an accountant.</p>
   <p style="margin:0.5rem 0 0"><a href="/who-is-feezo-for">See who Feezo is for</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo: ERP for Schools That Runs Fees and Accounts</h2>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">School ERP Focused on Fees and Accounts</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is a mini ERP for schools. It brings fee collection, online receipts, reports and day-to-day school accounts into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software. Management sees income, expenses and cash position on one dashboard.</p>
   <p style="margin:0.5rem 0 0"><a href="/product">Explore the Feezo product overview</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">School Management Software Features: Fees, Receipts, Reminders &amp; Reports</h2>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">School Fee Software Features: Receipts, Reminders &amp; Reports</h2>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Online Fee Receipts</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Issue a digital receipt as soon as a payment is recorded and find it in seconds.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Issue a digital fee receipt as soon as a payment is recorded and find it in seconds.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Fee Reminder Messages for Students and Parents</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Send follow-ups for pending fees without calling each parent.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Send fee due and reminder follow-ups without calling each parent.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Fee Due Tracking</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">See who has paid and who has pending fees at a glance.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Reports and School Accounts</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Track income, expenses and cash position on one dashboard.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Track income, expenses and cash position on one school accounts dashboard.</p>
   <p style="margin:0.75rem 0 0"><a href="/features">See all features</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Set Up Your School Management System in Minutes</h2>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Set Up School Fee Management in Minutes</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Create your school account, add your students, set up your fee structure and start collecting. Most schools can finish setup in a single sitting, and you do not need accounting knowledge to begin.</p>
   <p style="margin:0.5rem 0 0"><a href="/setup">See the four setup steps</a></p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo Pricing: Start a 14-Day Free Trial</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Try Feezo free for 14 days with your own school data, then choose the plan that fits your school. Compare plans, see what is included and start your free trial today.</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Try school fee management software free for 14 days with your own school data, then choose the plan that fits your school or academy. Compare INR plans, see what is included and start your free trial today.</p>
   <p style="margin:0.5rem 0 0"><a href="/pricing">Compare Feezo plans</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently Asked Questions About School Management Software</h2>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">What is a school management system?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">A school management system is software that helps a school run daily administration in one place, such as fees, student records, receipts and accounts. Feezo focuses first on fee collection and school accounts, the work that takes most office time.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently Asked Questions About School Fee Management Software</h2>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">What is school fee management software?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">School fee management software helps a school office collect fees, issue receipts, track dues and keep school accounts in one place. Feezo focuses first on fee collection and school accounts — the work that takes most office time in India schools and academies.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">How does Feezo help track pending fees?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Online receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Can fees be managed without an accountant?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries. Schools that already have an accountant can use the reports to save time.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">How much does Feezo cost?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Every new school can start with a free 14-day trial before choosing a plan.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo for schools in Kerala and the Gulf?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Is there a free trial?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can start a 14-day free trial from the Feezo website. Create a school account, add your fee details and try the system with your own data before you decide.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can start a 14-day free trial from feezo.app with no card required. Create a school account, add your fee details and try the system with your own data before you decide.</p>
 `);
 }
 
 function whyFeezoBody() {
   return seoShell(`
   <h1 style="margin:0;font-size:2rem">Why Schools Choose Feezo for Fee Collection and Accounts</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Collecting fees should not take over your school office. Feezo gives schools one simple system for fee collection, receipts, follow-ups and accounts, so staff spend less time on paperwork and management always knows where the money stands.</p>
+  <p style="margin:1rem 0 0;color:#3f3f46">Collecting fees should not take over your school office. Feezo gives schools one fee management system for fee collection, online receipts, parent follow-ups and school accounts, so staff spend less time on paperwork and management always knows where the money stands.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">The Monthly Fee Problem</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Every month, school offices repeat the same work. Parents pay late or forget the due date. Receipts are written by hand and sometimes lost. Payment records sit in registers, spreadsheets and phone messages, so nobody can say quickly which student has paid and which has not.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">How Feezo Fixes It</h2>
@@ -392,8 +419,8 @@ function whyFeezoBody() {
 
 function whoItsForBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Fee Management Software Built for Academies and Institutes</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Chasing parents for pending fees, writing receipts by hand and reconciling registers every month? Feezo handles fees collection, reminders and receipts in one place, so your team can focus on teaching instead of accounts.</p>
+  <h1 style="margin:0;font-size:2rem">Fee Management Software for Academies, Coaching &amp; Schools</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">Chasing parents for pending fees, writing receipts by hand and reconciling registers every month? Feezo is fee management software that handles fee collection, reminders and online receipts in one place, so your team in Kerala, India or the Gulf can focus on teaching instead of accounts.</p>
   <p style="margin:1.25rem 0 0">
     <a href="/signup/school">Start free trial</a> ·
     <a href="/contact">Book a demo</a>
@@ -486,7 +513,7 @@ function whoItsForBody() {
 
 function productBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Feezo: Mini ERP for School Fees and Accounts</h1>
+  <h1 style="margin:0;font-size:2rem">School ERP for Fees, Online Receipts and Accounts</h1>
   <p style="margin:1rem 0 0;color:#3f3f46">Feezo is a mini ERP for schools. It brings fee collection, online receipts, reports and day-to-day school accounts into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">What You Can Do With Feezo</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
@@ -509,7 +536,7 @@ function productBody() {
 
 function featuresBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Feezo Features for School Fee Management</h1>
+  <h1 style="margin:0;font-size:2rem">School Fee Software Features: Receipts, Reminders &amp; Accounts</h1>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Online Fee Receipts</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Issue a digital receipt as soon as a payment is recorded. Receipts are saved against each student, so you can find, reprint or share them in seconds.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Reminder Messages</h2>
@@ -523,7 +550,7 @@ function featuresBody() {
 
 function setupBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Set Up Feezo for Your School in Minutes</h1>
+  <h1 style="margin:0;font-size:2rem">Set Up School Fee Management Software in Minutes</h1>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Four Steps to Start</h2>
   <ol style="margin:0.75rem 0 0;padding-left:1.25rem">
     <li style="margin:0.5rem 0"><strong>Create your school account.</strong> Sign up and start the 14-day free trial.</li>
@@ -551,7 +578,7 @@ function pricingBody() {
   ).join("\n");
 
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Feezo Pricing: Start with a 14-Day Free Trial</h1>
+  <h1 style="margin:0;font-size:2rem">School Fee Software Pricing: Start with a 14-Day Free Trial</h1>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Choose a Plan</h2>
   ${planHtml}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Your 14-Day Free Trial</h2>
@@ -570,19 +597,18 @@ function pricingBody() {
 
 function blogBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">School fee management insights</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Practical guides for schools and academies collecting fees, issuing receipts, and running accounts with Feezo.</p>
+  <h1 style="margin:0;font-size:2rem">School Fee Management Blog: Receipts, Reminders &amp; Accounts</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">Practical guides for schools and academies in Kerala, India and the Gulf collecting fees, issuing online receipts, and running school accounts with Feezo.</p>
   <p style="margin:1.25rem 0 0"><a href="/blog">Browse the Feezo blog</a> · <a href="/pricing">Pricing</a> · <a href="/contact">Contact</a></p>
 `);
 }
 
 function contactBody() {
   const wa = `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(WA_PREFILL)}`;
-  return `
-<main id="seo-content" style="max-width:40rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5">
-  <h1 style="margin:0;font-size:2rem">Contact Feezo</h1>
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem">Contact Feezo — School Fee Software Demo &amp; Sales</h1>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Book a Demo of Feezo</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Want to see how Feezo handles fee collection, receipts and school accounts? Book a demo, ask a question or get help with setup. Our team is based in Malappuram, Kerala.</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Want to see how Feezo handles fee collection, online receipts and school accounts? Book a demo, ask a question or get help with setup. Our team is based in Malappuram, Kerala and supports schools across India and the Gulf.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Contact Details</h2>
   <address style="margin:1rem 0 0;font-style:normal">
     <strong>${esc(BRAND.operator)}</strong><br />
@@ -618,18 +644,13 @@ function contactBody() {
     </p>
     <button type="submit">Send message</button>
   </form>
-  <p style="margin:2rem 0 0">
-    <a href="/">Feezo home</a> ·
-    <a href="/signup/school">Start a 14-day trial</a> ·
-    <a href="/download">Download the app</a>
-  </p>
-</main>`;
+`);
 }
 
 function supportBody() {
   const wa = `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent("Hi Feezo support, I need help with my school workspace.")}`;
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Feezo Support</h1>
+  <h1 style="margin:0;font-size:2rem">Feezo Support for School Fee Software</h1>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Need help with your school workspace, login, billing, or day-to-day Feezo use? Reach the support team directly — we reply within one business day.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Ways to reach support</h2>
   <ul style="margin:1rem 0 0;padding:0;list-style:none">
@@ -664,7 +685,7 @@ function supportBody() {
 function downloadBody() {
   return `
 <main id="seo-content" style="max-width:28rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#0B1B33;text-align:center;line-height:1.5">
-  <h1 style="margin:0;font-size:1.75rem">Download the Feezo App for Schools and Parents</h1>
+  <h1 style="margin:0;font-size:1.75rem">Download the Feezo School Fee App</h1>
   <p style="margin:0.75rem 0 0;color:#64748B">Get the Feezo app on your phone to check fee dues, view receipts and stay updated. Download it from the App Store or Google Play and log in with your school details.</p>
   <h2 style="margin:1.5rem 0 0;font-size:1.15rem">What You Can Do in the Feezo App</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem;text-align:left">
@@ -744,7 +765,7 @@ function pageHtml(base, seo, bodyHtml, { stripBoot = true } = {}) {
   if (stripBoot) html = stripBootShell(html);
   if (bodyHtml) html = injectSeoBody(html, bodyHtml);
   if (stripBoot) {
-    html = html.replace('<html lang="en">', '<html lang="en" class="no-boot">');
+    html = html.replace(/<html\s+lang=["'][^"']*["']/i, '<html lang="en-IN" class="no-boot"');
   }
   return html;
 }
@@ -770,77 +791,79 @@ function pageSeo(pathName, title, description, crumbName, extraLd = []) {
 
 const pages = {
   home: {
-    title: "Feezo | School Management System with Fees Collection",
+    title:
+      "School Fee Management Software for Kerala & India | Online Receipts | Feezo",
     description:
-      "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
+      "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     canonical: `${SITE}/`,
-    ogTitle: "Feezo | School Management System with Fees Collection",
+    ogTitle:
+      "School Fee Management Software for Kerala & India | Online Receipts | Feezo",
     ogDescription:
-      "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
+      "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
     jsonLd: [corporationLd(), websiteLd(), softwareLd(), faqPageLd(HOME_FAQ)],
   },
   whyFeezo: pageSeo(
     "/why-feezo",
-    "Why Choose Feezo | Fee Collection & School Accounts",
-    "See why schools choose Feezo to replace paper receipts, spreadsheets and manual follow-ups with one simple system for fees and school accounts.",
+    "Why Schools Choose Feezo | Fee Collection Software & School Accounts",
+    "See why schools in Kerala and India choose Feezo fee collection software to replace paper receipts, Excel registers and manual parent follow-ups with one system for fees and school accounts.",
     "Why Feezo",
   ),
   whoItsFor: pageSeo(
     "/who-is-feezo-for",
-    "Fee Management Software for Academies | Feezo",
-    "Feezo helps academies and institutes in Kerala and the GCC collect fees on time, send reminders and issue online receipts, without an accountant.",
+    "Fee Management Software for Academies in Kerala & the Gulf | Feezo",
+    "Fee management software for tuition centres, coaching institutes and schools in Kerala, India and the GCC. Collect fees on time, send reminders and issue online receipts — without an accountant.",
     "Who It's For",
     [faqPageLd(WHO_ITS_FOR_FAQ)],
   ),
   product: pageSeo(
     "/product",
-    "Feezo Product Overview | Mini ERP for Schools",
-    "Feezo is a mini ERP for schools. See what is inside: fee collection, online receipts, reminders, reports and school accounts in one system.",
+    "School ERP for Fees & Accounts | Feezo Product Overview",
+    "See inside Feezo school ERP: fee collection software, online fee receipts, parent reminders, dues tracking, reports and school accounts in one system for India schools and academies.",
     "Product",
   ),
   features: pageSeo(
     "/features",
-    "Fee Management Features for Schools | Feezo",
-    "Explore Feezo features: online fee receipts, fee reminder messages, fee due tracking, reports and school accounts, all in one place.",
+    "School Fee Software Features | Online Receipts, Reminders & Reports",
+    "Explore Feezo school fee software features: online fee receipts, WhatsApp fee reminders, dues tracking, income and expense reports and school accounts — all in one workspace.",
     "Features",
   ),
   setup: pageSeo(
     "/setup",
-    "How to Set Up Feezo for Your School | Feezo",
-    "Set up Feezo in four simple steps: create your account, add students, set fees and start collecting. Free for 14 days.",
+    "Set Up School Fee Management in Minutes | Feezo Setup Guide",
+    "Set up Feezo school fee management in four steps: create your school account, add students, configure fee structures and start collecting. Free 14-day trial, no card required.",
     "Setup",
   ),
   pricing: pageSeo(
     "/pricing",
-    "Feezo Pricing | Plans for Schools & Academies",
-    "See Feezo plans for schools and academies and start with a free 14-day trial. Pick the plan that fits your school when you are ready.",
+    "School Fee Software Pricing India (INR) | Feezo Plans & Free Trial",
+    "Compare Feezo school fee software plans for schools and academies in India. INR monthly and annual pricing, with a free 14-day trial and no card required to start.",
     "Pricing",
     [faqPageLd(PRICING_FAQ)],
   ),
   blog: pageSeo(
     "/blog",
-    "Feezo Blog | School Fee Management Insights",
-    "Guides and insights on school fee collection, receipts, reminders, and accounts from the Feezo team.",
+    "School Fee Management Blog | Receipts, Reminders & Accounts | Feezo",
+    "Guides on school fee collection, online receipts, parent reminders and school accounts for offices in Kerala, India and the Gulf — from the Feezo team.",
     "Blog",
   ),
   download: pageSeo(
     "/download",
-    "Feezo App Download | Student App for Schools & Parents",
-    "Download the Feezo app, a student app for schools and parents. Check fee dues, get receipts and stay updated from your phone.",
+    "Download Feezo App | School Fees, Receipts & Dues on Mobile",
+    "Download the Feezo school fee app for Android and iOS. Check fee dues, view online receipts and stay updated on payments — for school staff and parents in India.",
     "Download",
   ),
   contact: pageSeo(
     "/contact",
-    "Contact Feezo | School ERP Demo & Support in Kerala",
-    "Talk to the Feezo team in Malappuram, Kerala. Book a demo of our school management system or ask about fee collection software and setup.",
+    "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
+    "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
     "Contact",
     [contactPageLd()],
   ),
   support: pageSeo(
     "/support",
-    "Feezo Support | Help with School Accounts, Login & Billing",
-    "Get help with Feezo school accounts, sign-in, billing, and product support. Email support@feezo.app, WhatsApp, or call the Malappuram team.",
+    "Feezo Support | School Fee Software Help, Login & Billing",
+    "Get help with Feezo school fee software: login, billing, receipts and school accounts. Email support@feezo.app, WhatsApp, or call the Malappuram, Kerala support team.",
     "Support",
   ),
 };
