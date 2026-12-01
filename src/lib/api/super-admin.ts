@@ -604,19 +604,31 @@ export async function fetchSuperAdminAudits(): Promise<AuditsBundle> {
   };
 }
 
-export async function postIncomingWebhook(body: {
-  provider: string;
-  event: string;
-  tenantName?: string;
-  tenantId?: string;
-  amount?: number;
-  currency?: string;
-  status?: number;
-}): Promise<void> {
+/**
+ * Billing webhook simulation. Requires server-side `WEBHOOK_INCOMING_SECRET`
+ * via `X-Feezo-Webhook-Secret` — never call this from the browser without that secret.
+ * Prefer provider dashboards / server cron for real events.
+ */
+export async function postIncomingWebhook(
+  body: {
+    provider: string;
+    event: string;
+    tenantName?: string;
+    tenantId?: string;
+    amount?: number;
+    currency?: string;
+    status?: number;
+  },
+  webhookSecret: string,
+): Promise<void> {
+  if (!webhookSecret.trim()) {
+    throw new Error("Webhook secret required");
+  }
   await apiRequest("/api/webhooks/incoming.php", {
     method: "POST",
     body,
     auth: false,
+    headers: { "X-Feezo-Webhook-Secret": webhookSecret },
   });
 }
 

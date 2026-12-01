@@ -391,6 +391,8 @@ type RequestOptions = {
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
+  /** Extra request headers (e.g. webhook secrets). Never put secrets in client bundles for production callers. */
+  headers?: Record<string, string>;
   /** Logout / one-shot calls: do not trigger a global sign-out. */
   skipUnauthorized?: boolean;
   retried?: boolean;
@@ -432,6 +434,7 @@ async function apiRequestOnce<T>(path: string, options: RequestOptions = {}): Pr
     body,
     auth = true,
     signal,
+    headers: extraHeaders,
     skipUnauthorized = false,
     retried = false,
     timeoutMs = API_REQUEST_TIMEOUT_MS,
@@ -470,6 +473,7 @@ async function apiRequestOnce<T>(path: string, options: RequestOptions = {}): Pr
 
   const headers: Record<string, string> = {
     Accept: "application/json",
+    ...(extraHeaders ?? {}),
   };
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isForm) {
