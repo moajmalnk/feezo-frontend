@@ -2011,6 +2011,93 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
   border-top: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 8%, transparent);
 }
 
+/* Public blog content tables — editorial, neutral, brand accent */
+.feezo-blog-table {
+  margin: 1.75rem 0 0.35rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 9%, transparent);
+  border-radius: 1.15rem;
+  background: #fff;
+  box-shadow: 0 14px 36px -30px rgba(26, 28, 44, 0.4);
+}
+
+.feezo-blog-table__caption {
+  padding: 0.7rem 1.05rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 8%, transparent);
+  background: color-mix(in srgb, var(--mkt-ink, #1a1c2c) 2.5%, white);
+  color: color-mix(in srgb, var(--mkt-ink, #1a1c2c) 58%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.feezo-blog-table__scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.feezo-blog-table table {
+  width: 100%;
+  min-width: 20rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.feezo-blog-table thead th {
+  padding: 0.85rem 1.05rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 10%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--mkt-green, #8fca4a) 10%, white) 0%,
+      color-mix(in srgb, var(--mkt-ink, #1a1c2c) 2.5%, white) 100%
+    );
+  box-shadow: inset 0 2px 0 0 var(--mkt-green, #8fca4a);
+  color: var(--mkt-ink, #1a1c2c);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.feezo-blog-table tbody th,
+.feezo-blog-table tbody td {
+  padding: 0.8rem 1.05rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 6%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.feezo-blog-table tbody tr:last-child th,
+.feezo-blog-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.feezo-blog-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--mkt-ink, #1a1c2c) 1.8%, white);
+}
+
+.feezo-blog-table tbody th {
+  color: var(--mkt-ink, #1a1c2c);
+  font-weight: 600;
+  background: transparent;
+}
+
+.feezo-blog-table tbody td {
+  color: color-mix(in srgb, var(--mkt-ink, #1a1c2c) 78%, transparent);
+  font-weight: 400;
+}
+
+.feezo-blog-table tbody tr:hover th,
+.feezo-blog-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--mkt-green, #8fca4a) 6%, white);
+}
+
 /* Admin TipTap editor — restore list/link visuals Tailwind preflight removes */
 .feezo-rte-content {
   color: rgba(0, 0, 0, 0.85);

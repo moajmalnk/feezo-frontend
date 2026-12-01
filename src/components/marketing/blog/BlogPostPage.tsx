@@ -349,36 +349,58 @@ export function BlogPostPage({ slug }: { slug: string }) {
                   />
                 ) : null}
                 {block.table?.rows?.length ? (
-                  <div className="mt-6 overflow-x-auto rounded-xl border border-black/[0.06]">
-                    <table className="w-full border-collapse text-sm">
-                      {block.table.caption ? (
-                        <caption className="border-b border-black/[0.06] bg-[var(--mkt-soft)] px-3 py-2 text-left text-[12px] text-black/55">
-                          {block.table.caption}
-                        </caption>
-                      ) : null}
-                      <tbody>
-                        {block.table.rows.map((row, ri) => (
-                          <tr key={ri} className="border-b border-black/[0.06] last:border-0">
-                            {row.cells.map((cell, ci) => {
-                              const Tag = cell.isHeader ? "th" : "td";
-                              return (
-                                <Tag
-                                  key={ci}
-                                  className={cn(
-                                    "px-3 py-2.5 text-left align-top",
-                                    cell.isHeader &&
-                                      "bg-[var(--mkt-soft)] font-semibold text-[var(--mkt-ink)]",
-                                  )}
-                                >
-                                  {cell.content}
-                                </Tag>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <figure className="feezo-blog-table mt-7">
+                    {block.table.caption?.trim() ? (
+                      <figcaption className="feezo-blog-table__caption">
+                        {block.table.caption}
+                      </figcaption>
+                    ) : null}
+                    <div className="feezo-blog-table__scroll">
+                      <table>
+                        {(() => {
+                          const rows = block.table!.rows;
+                          const headerRowOn =
+                            rows[0]?.cells.every((c) => c.isHeader) ?? false;
+                          const bodyRows = headerRowOn ? rows.slice(1) : rows;
+
+                          return (
+                            <>
+                              {headerRowOn ? (
+                                <thead>
+                                  <tr>
+                                    {rows[0].cells.map((cell, ci) => (
+                                      <th key={ci} scope="col">
+                                        {cell.content}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                              ) : null}
+                              <tbody>
+                                {bodyRows.map((row, ri) => (
+                                  <tr key={ri}>
+                                    {row.cells.map((cell, ci) => {
+                                      const Tag = cell.isHeader ? "th" : "td";
+                                      return (
+                                        <Tag
+                                          key={ci}
+                                          scope={
+                                            cell.isHeader ? "row" : undefined
+                                          }
+                                        >
+                                          {cell.content}
+                                        </Tag>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </>
+                          );
+                        })()}
+                      </table>
+                    </div>
+                  </figure>
                 ) : null}
                 {(block.images || []).map((img, ii) => (
                   <img

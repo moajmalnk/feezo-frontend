@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 
 import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
+import { BlogTableEditor } from "@/components/admin/blogs/BlogTableEditor";
 import { RichTextEditor } from "@/components/admin/blogs/RichTextEditor";
 import {
   AlertDialog,
@@ -795,137 +796,30 @@ export function BlogEditorView({ blogId }: Props) {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <Label>Table</Label>
-                {block.table ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-500"
-                    onClick={() => updateBlock(bi, { table: null })}
-                  >
-                    Remove Table
-                  </Button>
-                ) : (
+                {!block.table ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     onClick={() => updateBlock(bi, { table: emptyTable() })}
                   >
-                    + Add Table
+                    + Add table
                   </Button>
-                )}
+                ) : null}
               </div>
               {block.table ? (
-                <div className="space-y-2 rounded-xl border border-[#E5E5E5] p-3">
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const table = block.table!;
-                        const cols = table.rows[0]?.cells.length || 2;
-                        updateBlock(bi, {
-                          table: {
-                            ...table,
-                            rows: [
-                              ...table.rows,
-                              {
-                                cells: Array.from({ length: cols }, () => ({
-                                  content: "",
-                                  isHeader: false,
-                                })),
-                              },
-                            ],
-                          },
-                        });
-                      }}
-                    >
-                      + Row
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const table = block.table!;
-                        updateBlock(bi, {
-                          table: {
-                            ...table,
-                            rows: table.rows.map((row) => ({
-                              cells: [...row.cells, { content: "", isHeader: false }],
-                            })),
-                          },
-                        });
-                      }}
-                    >
-                      + Column
-                    </Button>
-                  </div>
-                  <Input
-                    value={block.table.caption || ""}
-                    onChange={(e) =>
-                      updateBlock(bi, {
-                        table: { ...block.table!, caption: e.target.value },
-                      })
-                    }
-                    placeholder="Optional caption"
-                  />
-                  <div className="space-y-2">
-                    {block.table.rows.map((row, ri) => (
-                      <div key={ri} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${row.cells.length}, minmax(0, 1fr))` }}>
-                        {row.cells.map((cell, ci) => (
-                          <div key={ci} className="space-y-1">
-                            <Input
-                              value={cell.content}
-                              onChange={(e) => {
-                                const rows = block.table!.rows.map((r, rIdx) =>
-                                  rIdx !== ri
-                                    ? r
-                                    : {
-                                        cells: r.cells.map((c, cIdx) =>
-                                          cIdx === ci ? { ...c, content: e.target.value } : c,
-                                        ),
-                                      },
-                                );
-                                updateBlock(bi, { table: { ...block.table!, rows } });
-                              }}
-                            />
-                            <label className="flex items-center gap-1.5 text-[11px] text-black/50">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(cell.isHeader)}
-                                onChange={(e) => {
-                                  const rows = block.table!.rows.map((r, rIdx) =>
-                                    rIdx !== ri
-                                      ? r
-                                      : {
-                                          cells: r.cells.map((c, cIdx) =>
-                                            cIdx === ci
-                                              ? { ...c, isHeader: e.target.checked }
-                                              : c,
-                                          ),
-                                        },
-                                  );
-                                  updateBlock(bi, { table: { ...block.table!, rows } });
-                                }}
-                              />
-                              Header
-                            </label>
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-black/45">
-                    Tip: Check Header to make cells appear as table headers with bold styling.
-                  </p>
-                </div>
+                <BlogTableEditor
+                  value={block.table}
+                  onChange={(table) => updateBlock(bi, { table })}
+                  onRemove={() => updateBlock(bi, { table: null })}
+                />
               ) : (
-                <p className="text-sm text-black/40">No table added yet</p>
+                <p className="rounded-xl border border-dashed border-[#E5E5E5] bg-[#FAFAFA] px-3 py-4 text-sm text-black/40">
+                  No table yet. Add one for fee plans, comparisons, or feature grids.
+                </p>
               )}
             </div>
 
