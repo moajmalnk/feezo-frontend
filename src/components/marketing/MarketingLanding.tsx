@@ -91,14 +91,15 @@ export function MarketingLanding() {
       setShowVisuals(true);
     };
     const arm = () => {
-      timer = window.setTimeout(reveal, 700);
+      // Short beat so first SPA paint lands before shell removal (LCP/SI).
+      timer = window.setTimeout(reveal, 120);
     };
     if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(() => window.requestAnimationFrame(arm));
     } else {
       arm();
     }
-    const safety = window.setTimeout(reveal, 2500);
+    const safety = window.setTimeout(reveal, 1800);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);

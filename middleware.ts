@@ -267,12 +267,14 @@ async function buildSitemapTxt(): Promise<string> {
   return lines.join("\n");
 }
 
+/**
+ * Keep middleware OFF the marketing homepage and other static prerenders.
+ * A catch-all matcher cold-starts Edge on every `/` hit and can add multi-second
+ * TTFB in Lighthouse (document latency), which tanks LCP / Speed Index.
+ * Soft 404s for unknown paths fall through to the Vite SPA rewrite.
+ */
 export const config = {
-  matcher: [
-    "/((?!assets/|og/|home/|api/|sw\\.js|workbox-|.*\\..*).*)",
-    "/sitemap.xml",
-    "/sitemap.txt",
-  ],
+  matcher: ["/blog/:path*", "/sitemap.xml", "/sitemap.txt"],
 };
 
 export default async function middleware(request: Request): Promise<Response> {

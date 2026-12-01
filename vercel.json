@@ -20,59 +20,129 @@
   "headers": [
     {
       "source": "/index.html",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/why-feezo",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/who-is-feezo-for",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/product",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/features",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/setup",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/pricing",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/contact",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/support",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/download",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/blog",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/blog/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/not-found.html",
-      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=60, stale-while-revalidate=86400"
+        }
+      ]
     },
     {
       "source": "/sw.js",
