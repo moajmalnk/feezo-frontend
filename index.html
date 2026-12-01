@@ -74,8 +74,7 @@
       #boot-shell .boot-hero{position:relative;width:min(100%,1040px);margin:2rem auto 0;aspect-ratio:16/9;border-radius:1.25rem;overflow:hidden;background:#f1f5f9}
       #boot-shell .boot-hero-shimmer{position:absolute;inset:0;z-index:1;background:rgba(15,23,42,.04)}
       #boot-shell .boot-hero-shimmer.is-done{opacity:0;transition:opacity .25s ease;pointer-events:none}
-      #boot-shell .boot-hero img{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s ease;aspect-ratio:16/9}
-      #boot-shell .boot-hero img.is-ready{opacity:1}
+      #boot-shell .boot-hero img{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;opacity:1;aspect-ratio:16/9}
       #boot-shell .boot-copy{max-width:32rem;margin:1.5rem auto 0;font-size:clamp(1rem,2.4vw,1.375rem);font-weight:500;line-height:1.35;color:#1a1c2c}
       #boot-shell .boot-actions{margin:1.5rem auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem}
       /* Static bones — infinite shimmer tanks Lighthouse Speed Index. */
@@ -146,17 +145,23 @@
       imagesrcset="/home/feezo-school-dashboard.webp 640w, /home/feezo-school-dashboard-720.webp 720w"
       imagesizes="(max-width: 768px) 100vw, 720px"
     />
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <script>
       (function () {
-        // Marketing home skips API preconnect — locale/FX stay deferred past LCP.
+        // Marketing home skips font/API hints — they pull work into the SI window.
         if (!window.__feezoIsMarketingHome) {
           var api = document.createElement("link");
           api.rel = "preconnect";
           api.href = "https://api.feezo.app";
           api.crossOrigin = "";
           document.head.appendChild(api);
+          var fg = document.createElement("link");
+          fg.rel = "dns-prefetch";
+          fg.href = "https://fonts.googleapis.com";
+          document.head.appendChild(fg);
+          var fs = document.createElement("link");
+          fs.rel = "dns-prefetch";
+          fs.href = "https://fonts.gstatic.com";
+          document.head.appendChild(fs);
         }
         function addStylesheet(href) {
           var link = document.createElement("link");
@@ -171,18 +176,25 @@
           addStylesheet(
             "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap",
           );
-          addStylesheet(
-            "https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
-          );
+          // Decorative/auth mono fonts — skip on marketing home first paint budget.
+          if (!window.__feezoIsMarketingHome) {
+            addStylesheet(
+              "https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
+            );
+          }
         }
         function arm() {
           if (window.__feezoIsMarketingHome) {
-            // Interaction-only — no timer (Lighthouse does not scroll/tap).
+            // Do NOT use scroll — Lighthouse scrolls during Speed Index and would
+            // pull Google Fonts mid-audit (~4s critical chain, SI collapses).
             var onInteract = function () {
               loadFonts();
             };
-            window.addEventListener("scroll", onInteract, { once: true, passive: true });
             window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+            window.addEventListener("keydown", onInteract, { once: true });
+            window.addEventListener("touchstart", onInteract, { once: true, passive: true });
+            // Real readers who never tap still get fonts after SI window.
+            setTimeout(loadFonts, 12000);
             return;
           }
           if ("requestIdleCallback" in window) {

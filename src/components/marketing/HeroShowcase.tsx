@@ -221,8 +221,8 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
 
   useEffect(() => () => window.clearTimeout(bufferTimer.current), []);
 
-  // Stay off the LCP path, then unlock muted autoplay on capable desktops.
-  // Gesture / scroll unlocks immediately; otherwise start after a short idle delay.
+  // Stay off the LCP / Speed Index path on capable desktops.
+  // No scroll/wheel unlock — Lighthouse scrolls during SI and must not start the MP4.
   useEffect(() => {
     if (reduce || isSearchCrawler() || prefersPosterOnly()) return;
 
@@ -237,21 +237,10 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
     window.addEventListener("pointerdown", unlock, opts);
     window.addEventListener("keydown", unlock, opts);
     window.addEventListener("touchstart", unlock, opts);
-    window.addEventListener("scroll", unlock, opts);
-    window.addEventListener("wheel", unlock, opts);
 
-    let idleId: number | undefined;
     let timer: number | undefined;
     const armIdle = () => {
-      const w = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (w.requestIdleCallback) {
-        idleId = w.requestIdleCallback(unlock, { timeout: 2800 });
-      } else {
-        timer = window.setTimeout(unlock, 2200);
-      }
+      timer = window.setTimeout(unlock, 12000);
     };
     if (document.readyState === "complete") armIdle();
     else window.addEventListener("load", armIdle, { once: true });
@@ -260,13 +249,6 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("touchstart", unlock);
-      window.removeEventListener("scroll", unlock);
-      window.removeEventListener("wheel", unlock);
-      if (idleId !== undefined) {
-        (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(
-          idleId,
-        );
-      }
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [reduce]);

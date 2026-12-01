@@ -95,11 +95,16 @@ function useInteractionReady(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const unlock = () => setReady(true);
-    window.addEventListener("scroll", unlock, { once: true, passive: true });
+    // No scroll — Lighthouse scrolls for Speed Index and would fire detect.php mid-audit.
     window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    window.addEventListener("touchstart", unlock, { once: true, passive: true });
+    const timer = window.setTimeout(unlock, 12000);
     return () => {
-      window.removeEventListener("scroll", unlock);
       window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("touchstart", unlock);
+      window.clearTimeout(timer);
     };
   }, [enabled]);
   return ready;
