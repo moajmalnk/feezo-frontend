@@ -1,0 +1,32 @@
+# Feezo public URL list (plain-text sitemap)
+# Canonical host: https://www.feezo.app
+# Generated: 2026-12-02
+# Prefer https://www.feezo.app (apex redirects here).
+# Also see: https://www.feezo.app/sitemap.xml and https://www.feezo.app/llms.txt
+
+https://www.feezo.app/
+https://www.feezo.app/why-feezo
+https://www.feezo.app/who-is-feezo-for
+https://www.feezo.app/product
+https://www.feezo.app/features
+https://www.feezo.app/setup
+https://www.feezo.app/pricing
+https://www.feezo.app/download
+https://www.feezo.app/contact
+https://www.feezo.app/support
+https://www.feezo.app/blog
+https://www.feezo.app/signup
+https://www.feezo.app/terms
+https://www.feezo.app/privacy
+https://www.feezo.app/refund-policy
+https://www.feezo.app/payment-policy
+https://www.feezo.app/data-deletion
+https://www.feezo.app/blog/stop-chasing-school-fee-payments
+https://www.feezo.app/blog/online-fee-receipts-vs-handwritten
+https://www.feezo.app/blog/fee-reminder-messages-that-get-parents-to-pay
+https://www.feezo.app/blog/fee-management-software-for-tuition-centres
+https://www.feezo.app/blog/track-fee-dues-without-excel
+https://www.feezo.app/blog/mini-erp-for-schools-fees-expenses-cash
+https://www.feezo.app/blog/multi-branch-fee-collection-academies
+https://www.feezo.app/blog/what-parents-expect-from-school-fee-systems
+https://www.feezo.app/blog/setup-feezo-in-one-day

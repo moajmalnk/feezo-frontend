@@ -41,6 +41,7 @@ const NAVIGATION_DENYLIST: RegExp[] = [
   /^\/workbox-.*\.js$/,
   /^\/robots\.txt$/,
   /^\/sitemap\.xml$/,
+  /^\/sitemap\.txt$/,
   /^\/llms\.txt$/,
   /^\/llm\.txt$/,
   /^\/not-found\.html$/,

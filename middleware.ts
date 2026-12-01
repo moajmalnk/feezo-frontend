@@ -81,6 +81,11 @@ const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = 
   { loc: "/support", changefreq: "monthly", priority: "0.7" },
   { loc: "/blog", changefreq: "daily", priority: "0.8" },
   { loc: "/signup", changefreq: "monthly", priority: "0.6" },
+  { loc: "/terms", changefreq: "yearly", priority: "0.4" },
+  { loc: "/privacy", changefreq: "yearly", priority: "0.4" },
+  { loc: "/refund-policy", changefreq: "yearly", priority: "0.3" },
+  { loc: "/payment-policy", changefreq: "yearly", priority: "0.3" },
+  { loc: "/data-deletion", changefreq: "yearly", priority: "0.3" },
 ];
 
 function isSpaPath(pathname: string): boolean {
@@ -204,36 +209,70 @@ function injectArticleIntoRoot(html: string, articleHtml: string): string {
   return next.replace("</body>", `${articleHtml}\n</body>`);
 }
 
-async function buildSitemapXml(): Promise<string> {
+async function collectSitemapEntries(): Promise<
+  { loc: string; lastmod: string; changefreq: string; priority: string }[]
+> {
   const today = new Date().toISOString().slice(0, 10);
+  const entries = STATIC_SITEMAP.map((route) => ({
+    loc: `${BLOG_SITE_ORIGIN}${route.loc === "/" ? "/" : route.loc}`,
+    lastmod: today,
+    changefreq: route.changefreq,
+    priority: route.priority,
+  }));
+  const blogs = await fetchBlogSitemapForBot();
+  for (const blog of blogs) {
+    const lastmod = (blog.updatedAt || today).slice(0, 10);
+    entries.push({
+      loc: `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(blog.slug).replace(/%2F/g, "/")}`,
+      lastmod,
+      changefreq: "weekly",
+      priority: "0.7",
+    });
+  }
+  return entries;
+}
+
+async function buildSitemapXml(): Promise<string> {
+  const entries = await collectSitemapEntries();
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   ];
-  for (const route of STATIC_SITEMAP) {
+  for (const entry of entries) {
     lines.push(`  <url>
-    <loc>${BLOG_SITE_ORIGIN}${route.loc}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${route.changefreq}</changefreq>
-    <priority>${route.priority}</priority>
-  </url>`);
-  }
-  const blogs = await fetchBlogSitemapForBot();
-  for (const blog of blogs) {
-    const lastmod = (blog.updatedAt || today).slice(0, 10);
-    lines.push(`  <url>
-    <loc>${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(blog.slug).replace(/%2F/g, "/")}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <loc>${entry.loc}</loc>
+    <lastmod>${entry.lastmod}</lastmod>
+    <changefreq>${entry.changefreq}</changefreq>
+    <priority>${entry.priority}</priority>
   </url>`);
   }
   lines.push("</urlset>");
   return lines.join("\n");
 }
 
+async function buildSitemapTxt(): Promise<string> {
+  const entries = await collectSitemapEntries();
+  const lines = [
+    "# Feezo public URL list (plain-text sitemap)",
+    `# Canonical host: ${BLOG_SITE_ORIGIN}`,
+    `# Generated: ${new Date().toISOString().slice(0, 10)}`,
+    "# Prefer https://www.feezo.app (apex redirects here).",
+    `# Also see: ${BLOG_SITE_ORIGIN}/sitemap.xml and ${BLOG_SITE_ORIGIN}/llms.txt`,
+    "",
+  ];
+  for (const entry of entries) {
+    lines.push(entry.loc);
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
 export const config = {
-  matcher: ["/((?!assets/|og/|home/|api/|sw\\.js|workbox-|.*\\..*).*)", "/sitemap.xml"],
+  matcher: [
+    "/((?!assets/|og/|home/|api/|sw\\.js|workbox-|.*\\..*).*)",
+    "/sitemap.xml",
+    "/sitemap.txt",
+  ],
 };
 
 export default async function middleware(request: Request): Promise<Response> {
@@ -246,6 +285,17 @@ export default async function middleware(request: Request): Promise<Response> {
       status: 200,
       headers: {
         "content-type": "application/xml; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  }
+
+  if (pathname === "/sitemap.txt") {
+    const txt = await buildSitemapTxt();
+    return new Response(txt, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
         "cache-control": "public, max-age=3600",
       },
     });

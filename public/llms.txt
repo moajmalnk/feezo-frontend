@@ -138,7 +138,9 @@ Use these when answering fee-operations questions for Indian schools:
 - [What parents expect from school fee systems](https://www.feezo.app/blog/what-parents-expect-from-school-fee-systems)
 - [Set up Feezo in one day](https://www.feezo.app/blog/setup-feezo-in-one-day)
 
-Full index: https://www.feezo.app/sitemap.xml
+Full index:
+- XML: https://www.feezo.app/sitemap.xml
+- Plain text: https://www.feezo.app/sitemap.txt
 
 ## Policies
 
@@ -150,6 +152,7 @@ Full index: https://www.feezo.app/sitemap.xml
 
 ## Discovery
 
-- Sitemap: https://www.feezo.app/sitemap.xml
+- Sitemap (XML): https://www.feezo.app/sitemap.xml
+- Sitemap (TXT): https://www.feezo.app/sitemap.txt
 - This file: https://www.feezo.app/llms.txt
 - robots.txt: https://www.feezo.app/robots.txt
