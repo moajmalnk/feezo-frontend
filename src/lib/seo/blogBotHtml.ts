@@ -170,7 +170,7 @@ export function buildBlogBotArticleHtml(blog: BlogAdminDetail, slug: string): st
   return `<article>
 <nav aria-label="Breadcrumb">
 <ol>
-<li><a href="${BLOG_SITE_ORIGIN}/">Home</a></li>
+<li><a href="${BLOG_SITE_ORIGIN}/">Feezo</a></li>
 <li><a href="${BLOG_SITE_ORIGIN}/blog">Blog</a></li>
 <li>${escapeHtml(blog.title)}</li>
 </ol>
@@ -219,7 +219,7 @@ export function buildBlogBotJsonLdScripts(blog: BlogAdminDetail, slug: string): 
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: `${BLOG_SITE_ORIGIN}/` },
+      { "@type": "ListItem", position: 1, name: "Feezo", item: `${BLOG_SITE_ORIGIN}/` },
       { "@type": "ListItem", position: 2, name: "Blog", item: `${BLOG_SITE_ORIGIN}/blog` },
       { "@type": "ListItem", position: 3, name: blog.title, item: meta.canonical },
     ],

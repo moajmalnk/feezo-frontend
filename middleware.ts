@@ -22,6 +22,7 @@ const PRERENDERED = new Set([
   "/features",
   "/setup",
   "/pricing",
+  "/blog",
   "/contact",
   "/support",
   "/download",
@@ -169,15 +170,38 @@ function injectHeadScripts(html: string, scripts: string): string {
   return html.replace("</head>", `${scripts}\n</head>`);
 }
 
+/** Remove homepage boot markup so bot HTML has exactly one H1 (the article). */
+function stripBootShells(html: string): string {
+  let next = html.replace(/<!--feezo-boot-start-->[\s\S]*?<!--feezo-boot-end-->\s*/gi, "");
+  // Fallback if markers were stripped from the built HTML
+  if (/id=["']boot-shell["']/i.test(next)) {
+    next = next.replace(
+      /<div\s+id=["']boot-shell["'][\s\S]*?(?=<div\s+id=["'](?:app-boot-shell|root)["'])/i,
+      "",
+    );
+  }
+  if (/id=["']app-boot-shell["']/i.test(next)) {
+    next = next.replace(
+      /<div\s+id=["']app-boot-shell["'][\s\S]*?(?=<div\s+id=["']root["'])/i,
+      "",
+    );
+  }
+  if (!/\bclass=["'][^"']*\bno-boot\b/i.test(next)) {
+    next = next.replace(/<html([^>]*)>/i, '<html$1 class="no-boot">');
+  }
+  return next;
+}
+
 function injectArticleIntoRoot(html: string, articleHtml: string): string {
   if (!articleHtml) return html;
-  if (/<div\s+id=["']root["']\s*>\s*<\/div>/i.test(html)) {
-    return html.replace(
+  let next = stripBootShells(html);
+  if (/<div\s+id=["']root["']\s*>\s*<\/div>/i.test(next)) {
+    return next.replace(
       /<div\s+id=["']root["']\s*>\s*<\/div>/i,
       `<div id="root">${articleHtml}</div>`,
     );
   }
-  return html.replace("</body>", `${articleHtml}\n</body>`);
+  return next.replace("</body>", `${articleHtml}\n</body>`);
 }
 
 async function buildSitemapXml(): Promise<string> {

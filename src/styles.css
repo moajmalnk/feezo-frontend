@@ -1833,3 +1833,257 @@ html.dark.school-brand [data-feezo-global-search] [cmdk-item][data-selected="tru
     radial-gradient(ellipse 50% 50% at 78% 72%, rgba(30, 41, 59, 0.4), transparent 55%),
     radial-gradient(ellipse 45% 40% at 18% 85%, rgba(15, 118, 110, 0.12), transparent 50%);
 }
+
+/* Public blog article body — clear heading / paragraph hierarchy */
+.feezo-blog-prose {
+  color: color-mix(in srgb, var(--mkt-ink, #1a1c2c) 88%, transparent);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.feezo-blog-prose > *:first-child {
+  margin-top: 0;
+}
+
+.feezo-blog-prose > *:last-child {
+  margin-bottom: 0;
+}
+
+.feezo-blog-prose p {
+  margin: 0 0 1.15rem;
+}
+
+.feezo-blog-prose h2,
+.feezo-blog-prose h3,
+.feezo-blog-prose h4 {
+  color: var(--mkt-ink, #1a1c2c);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  scroll-margin-top: 7rem;
+}
+
+.feezo-blog-prose h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 2.25rem 0 1rem;
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+}
+
+.feezo-blog-prose h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 0.625rem;
+  margin-top: 0.4rem;
+  border-radius: 999px;
+  background: var(--mkt-green, #8fca4a);
+}
+
+.feezo-blog-prose h3 {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 1.125rem;
+  padding-left: 0.85rem;
+  border-left: 3px solid color-mix(in srgb, var(--mkt-green, #8fca4a) 75%, transparent);
+}
+
+.feezo-blog-prose h4 {
+  margin: 1.35rem 0 0.55rem;
+  font-size: 1.02rem;
+}
+
+/* Lead-in bold lines become their own heading row (paragraphs only, not list items) */
+.feezo-blog-prose > p > strong:first-child,
+.feezo-blog-prose p:not(li p) > strong:first-child {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--mkt-ink, #1a1c2c);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.feezo-blog-prose li p > strong:first-child {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+
+.feezo-blog-prose a {
+  color: var(--mkt-green-deep, #3f7a1f);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  word-break: break-word;
+}
+
+.feezo-blog-prose a:hover {
+  color: var(--mkt-ink, #1a1c2c);
+}
+
+/* TipTap lists — Tailwind preflight strips markers unless we restore them */
+.feezo-blog-prose ul,
+.feezo-blog-prose ol {
+  margin: 0.35rem 0 1.35rem;
+  padding-left: 1.55rem;
+  list-style-position: outside;
+}
+
+.feezo-blog-prose ul {
+  list-style-type: disc;
+}
+
+.feezo-blog-prose ol {
+  list-style-type: decimal;
+}
+
+.feezo-blog-prose ul ul {
+  list-style-type: circle;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.feezo-blog-prose ol ol {
+  list-style-type: lower-alpha;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.feezo-blog-prose li {
+  margin: 0.45rem 0;
+  padding-left: 0.35rem;
+}
+
+.feezo-blog-prose li::marker {
+  color: var(--mkt-green-deep, #3f7a1f);
+  font-weight: 700;
+}
+
+.feezo-blog-prose li > p {
+  margin: 0;
+}
+
+.feezo-blog-prose li > p + p {
+  margin-top: 0.45rem;
+}
+
+.feezo-blog-prose s,
+.feezo-blog-prose del {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.feezo-blog-prose u {
+  text-underline-offset: 0.15em;
+}
+
+.feezo-blog-prose em {
+  font-style: italic;
+}
+
+.feezo-blog-prose strong {
+  font-weight: 700;
+  color: var(--mkt-ink, #1a1c2c);
+}
+
+.feezo-blog-prose blockquote {
+  margin: 1.35rem 0;
+  padding: 0.9rem 1.1rem;
+  border-left: 3px solid var(--mkt-green, #8fca4a);
+  border-radius: 0 1rem 1rem 0;
+  background: color-mix(in srgb, var(--mkt-green, #8fca4a) 8%, white);
+  color: var(--mkt-ink, #1a1c2c);
+  font-weight: 500;
+}
+
+.feezo-blog-prose img {
+  display: block;
+  width: 100%;
+  margin: 1.35rem 0;
+  border-radius: 1rem;
+}
+
+.feezo-blog-prose hr {
+  margin: 2rem 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--mkt-ink, #1a1c2c) 8%, transparent);
+}
+
+/* Admin TipTap editor — restore list/link visuals Tailwind preflight removes */
+.feezo-rte-content {
+  color: rgba(0, 0, 0, 0.85);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.feezo-rte-content p {
+  margin: 0 0 0.75rem;
+}
+
+.feezo-rte-content h2 {
+  margin: 1.1rem 0 0.55rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.feezo-rte-content h3 {
+  margin: 0.95rem 0 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0f172a;
+}
+
+.feezo-rte-content ul,
+.feezo-rte-content ol {
+  margin: 0 0 0.85rem;
+  padding-left: 1.4rem;
+  list-style-position: outside;
+}
+
+.feezo-rte-content ul {
+  list-style-type: disc;
+}
+
+.feezo-rte-content ol {
+  list-style-type: decimal;
+}
+
+.feezo-rte-content li {
+  margin: 0.3rem 0;
+  padding-left: 0.15rem;
+}
+
+.feezo-rte-content li p {
+  margin: 0;
+}
+
+.feezo-rte-content a,
+.feezo-rte-content .feezo-rte-link {
+  color: #0f766e;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.feezo-rte-content blockquote {
+  margin: 0.85rem 0;
+  padding: 0.55rem 0.85rem;
+  border-left: 3px solid #0f766e;
+  border-radius: 0 0.65rem 0.65rem 0;
+  background: rgba(15, 118, 110, 0.06);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+.feezo-rte-content strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ProseMirror-focused {
+  outline: none;
+}

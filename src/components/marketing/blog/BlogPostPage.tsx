@@ -263,162 +263,285 @@ export function BlogPostPage({ slug }: { slug: string }) {
   }
 
   return (
-    <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-28 sm:px-6">
-      <nav aria-label="Breadcrumb" className="text-sm text-black/45">
-        <Link to="/" className="hover:text-black">
-          Home
-        </Link>
-        <span className="mx-1.5">/</span>
-        <Link to="/blog" className="hover:text-black">
-          Blog
-        </Link>
-        <span className="mx-1.5">/</span>
-        <span className="text-black/70">{blog.title}</span>
-      </nav>
+    <main
+      id="main"
+      className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-28 sm:px-6"
+    >
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_18.5rem]">
+        <div className="min-w-0">
+          <nav aria-label="Breadcrumb" className="text-sm text-black/45">
+            <Link to="/" className="hover:text-black">
+              Feezo
+            </Link>
+            <span className="mx-1.5">/</span>
+            <Link to="/blog" className="hover:text-black">
+              Blog
+            </Link>
+            <span className="mx-1.5">/</span>
+            <span className="text-black/70">{blog.title}</span>
+          </nav>
 
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--mkt-green-deep)]">
-        <Link to="/blog">{blog.category?.name}</Link>
-      </p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--mkt-ink)] sm:text-4xl">
-        {blog.title}
-      </h1>
-      {blog.excerpt ? (
-        <p className="mt-3 text-lg text-[var(--mkt-ink)]/65">{blog.excerpt}</p>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-3 text-sm text-black/45">
-        <span>By {blog.author?.fullName || "Feezo Team"}</span>
-        {blog.readTime ? <span>· {blog.readTime}</span> : null}
-        <span>· Updated {new Date(blog.updatedAt).toLocaleDateString("en-GB")}</span>
-      </div>
-
-      {blog.thumbnail ? (
-        <img
-          src={resolveMediaUrl(blog.thumbnail)}
-          alt={blog.thumbnailAlt || blog.title}
-          className="mt-8 w-full rounded-2xl object-cover"
-        />
-      ) : null}
-
-      <article className="prose prose-neutral mt-10 max-w-none prose-headings:scroll-mt-28 prose-a:text-[var(--mkt-green-deep)]">
-        {blocks.map((block, i) => (
-          <section key={i} className="mb-10">
-            {block.title ? <h2>{block.title}</h2> : null}
-            {block.highlightedText ? (
-              <p className="rounded-xl border border-[var(--mkt-green)]/20 bg-[var(--mkt-green)]/5 px-4 py-3 font-medium not-prose">
-                {block.highlightedText}
+          <header className="mt-5 rounded-[1.75rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_18px_50px_-36px_rgba(26,28,44,0.35)] sm:px-8 sm:py-9">
+            {blog.category?.name ? (
+              <p className="inline-flex rounded-full bg-[var(--mkt-green)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+                <Link to="/blog">{blog.category.name}</Link>
               </p>
             ) : null}
-            {block.content ? (
-              <div dangerouslySetInnerHTML={{ __html: block.content }} />
+            <h1 className="mt-4 max-w-3xl text-[1.85rem] font-bold leading-[1.15] tracking-tight text-[var(--mkt-ink)] sm:text-[2.35rem]">
+              {blog.title}
+            </h1>
+            {blog.excerpt ? (
+              <p className="mt-4 max-w-2xl text-[1.05rem] leading-relaxed text-[var(--mkt-ink)]/65 sm:text-[1.125rem]">
+                {blog.excerpt}
+              </p>
             ) : null}
-            {block.table?.rows?.length ? (
-              <div className="not-prose my-4 overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
-                  {block.table.caption ? <caption className="mb-2 text-left text-black/55">{block.table.caption}</caption> : null}
-                  <tbody>
-                    {block.table.rows.map((row, ri) => (
-                      <tr key={ri} className="border-b border-black/10">
-                        {row.cells.map((cell, ci) => {
-                          const Tag = cell.isHeader ? "th" : "td";
-                          return (
-                            <Tag
-                              key={ci}
-                              className={cn(
-                                "px-3 py-2 text-left",
-                                cell.isHeader && "bg-black/[0.03] font-semibold",
-                              )}
-                            >
-                              {cell.content}
-                            </Tag>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-            {(block.images || []).map((img, ii) => (
-              <img
-                key={ii}
-                src={resolveMediaUrl(img.url)}
-                alt={img.alt || block.title || blog.title}
-                className="my-4 w-full rounded-xl"
-                loading="lazy"
-              />
-            ))}
-            {(block.videos || []).map((url, vi) => (
-              <video
-                key={vi}
-                src={resolveMediaUrl(url)}
-                controls
-                className="my-4 w-full rounded-xl"
-              />
-            ))}
-            {(block.ctas || []).length > 0 ? (
-              <div className="not-prose mt-4 flex flex-wrap gap-2">
-                {(block.ctas || []).map((cta, ci) =>
-                  cta.ctaType === "link" && cta.url ? (
-                    <a
-                      key={ci}
-                      href={cta.url}
-                      className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2 text-sm font-semibold text-white"
-                    >
-                      {cta.buttonText}
-                    </a>
-                  ) : (
-                    <button
-                      key={ci}
-                      type="button"
-                      className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2 text-sm font-semibold text-white"
-                      onClick={() => {
-                        setCtaOpen(cta);
-                        setCtaValues({});
-                        setCtaDone(null);
-                      }}
-                    >
-                      {cta.buttonText}
-                    </button>
-                  ),
-                )}
-              </div>
-            ) : null}
-          </section>
-        ))}
-      </article>
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
+              <span>By {blog.author?.fullName || "Feezo Team"}</span>
+              {blog.readTime ? <span>· {blog.readTime}</span> : null}
+              <span>
+                · Updated{" "}
+                {new Date(blog.updatedAt).toLocaleDateString(undefined, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </span>
+            </div>
+          </header>
 
-      {faqs.length > 0 ? (
-        <section className="mt-12 border-t border-black/10 pt-10" aria-label="FAQ">
-          <h2 className="text-2xl font-bold text-[var(--mkt-ink)]">Frequently Asked Questions</h2>
-          <div className="mt-6 space-y-4">
-            {faqs.map((faq, i) => (
-              <div key={i} className="rounded-2xl border border-black/8 bg-white p-4">
-                <h3 className="font-semibold text-[var(--mkt-ink)]">{faq.question}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-black/65">{faq.answer}</p>
-              </div>
+          {blog.thumbnail ? (
+            <img
+              src={resolveMediaUrl(blog.thumbnail)}
+              alt={blog.thumbnailAlt || blog.title}
+              className="mt-6 aspect-[16/9] w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
+            />
+          ) : null}
+
+          <article className="mt-6 space-y-5">
+            {blocks.map((block, i) => (
+              <section
+                key={i}
+                className="rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
+              >
+                {block.title ? (
+                  <h2 className="flex items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]">
+                    <span
+                      className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                      aria-hidden
+                    />
+                    <span>{block.title}</span>
+                  </h2>
+                ) : null}
+                {block.highlightedText ? (
+                  <p
+                    className={cn(
+                      "rounded-2xl border border-[var(--mkt-green)]/25 bg-[var(--mkt-green)]/[0.07] px-4 py-3.5 text-[15px] font-medium leading-relaxed text-[var(--mkt-ink)]",
+                      block.title && "mt-5",
+                    )}
+                  >
+                    {block.highlightedText}
+                  </p>
+                ) : null}
+                {block.content ? (
+                  <div
+                    className={cn("feezo-blog-prose", (block.title || block.highlightedText) && "mt-5")}
+                    dangerouslySetInnerHTML={{ __html: block.content }}
+                  />
+                ) : null}
+                {block.table?.rows?.length ? (
+                  <div className="mt-6 overflow-x-auto rounded-xl border border-black/[0.06]">
+                    <table className="w-full border-collapse text-sm">
+                      {block.table.caption ? (
+                        <caption className="border-b border-black/[0.06] bg-[var(--mkt-soft)] px-3 py-2 text-left text-[12px] text-black/55">
+                          {block.table.caption}
+                        </caption>
+                      ) : null}
+                      <tbody>
+                        {block.table.rows.map((row, ri) => (
+                          <tr key={ri} className="border-b border-black/[0.06] last:border-0">
+                            {row.cells.map((cell, ci) => {
+                              const Tag = cell.isHeader ? "th" : "td";
+                              return (
+                                <Tag
+                                  key={ci}
+                                  className={cn(
+                                    "px-3 py-2.5 text-left align-top",
+                                    cell.isHeader &&
+                                      "bg-[var(--mkt-soft)] font-semibold text-[var(--mkt-ink)]",
+                                  )}
+                                >
+                                  {cell.content}
+                                </Tag>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+                {(block.images || []).map((img, ii) => (
+                  <img
+                    key={ii}
+                    src={resolveMediaUrl(img.url)}
+                    alt={img.alt || block.title || blog.title}
+                    className="mt-6 w-full rounded-2xl object-cover"
+                    loading="lazy"
+                  />
+                ))}
+                {(block.videos || []).map((url, vi) => (
+                  <video
+                    key={vi}
+                    src={resolveMediaUrl(url)}
+                    controls
+                    className="mt-6 w-full rounded-2xl"
+                  />
+                ))}
+                {(block.ctas || []).length > 0 ? (
+                  <div className="mt-6 flex flex-wrap gap-2 border-t border-black/[0.06] pt-5">
+                    {(block.ctas || []).map((cta, ci) =>
+                      cta.ctaType === "link" && cta.url ? (
+                        <a
+                          key={ci}
+                          href={cta.url}
+                          className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                        >
+                          {cta.buttonText}
+                        </a>
+                      ) : (
+                        <button
+                          key={ci}
+                          type="button"
+                          className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                          onClick={() => {
+                            setCtaOpen(cta);
+                            setCtaValues({});
+                            setCtaDone(null);
+                          }}
+                        >
+                          {cta.buttonText}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                ) : null}
+              </section>
             ))}
+          </article>
+
+          {faqs.length > 0 ? (
+            <section
+              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
+              aria-label="FAQ"
+            >
+              <h2 className="flex items-start gap-3 text-[1.35rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]">
+                <span
+                  className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                  aria-hidden
+                />
+                Frequently Asked Questions
+              </h2>
+              <div className="mt-6 space-y-3">
+                {faqs.map((faq, i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border border-black/[0.06] bg-[var(--mkt-soft)]/60 px-4 py-4"
+                  >
+                    <h3 className="text-[15px] font-semibold text-[var(--mkt-ink)]">
+                      {faq.question}
+                    </h3>
+                    <p className="mt-2 text-[14px] leading-relaxed text-black/65">
+                      {faq.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {related.length > 0 ? (
+            <section className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7">
+              <h2 className="flex items-start gap-3 text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
+                <span
+                  className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                  aria-hidden
+                />
+                Related articles
+              </h2>
+              <ul className="mt-5 space-y-2.5">
+                {related.map((r) => (
+                  <li key={r.id}>
+                    <Link
+                      to="/blog/$slug"
+                      params={{ slug: r.slug }}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[15px] font-medium text-[var(--mkt-green-deep)] transition hover:border-[var(--mkt-line)] hover:bg-[var(--mkt-soft)]"
+                    >
+                      <span className="group-hover:underline">{r.title}</span>
+                      <span aria-hidden className="text-black/25">
+                        →
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-28">
+          <div className="rounded-[1.35rem] border border-[var(--mkt-line)] bg-white p-4 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-black/40">
+              Share this article
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-xl border border-black/10 bg-[var(--mkt-soft)] px-3 py-2.5 text-[13px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40"
+                onClick={() => {
+                  const url =
+                    blog.canonicalUrl?.trim() ||
+                    `${window.location.origin}/blog/${slug}`;
+                  void navigator.clipboard?.writeText(url);
+                }}
+              >
+                Copy link
+              </button>
+              <a
+                href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(`https://www.feezo.app/blog/${slug}`)}&text=${encodeURIComponent(blog.title)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center rounded-xl bg-[var(--mkt-ink)] px-3 py-2.5 text-[13px] font-semibold text-white"
+              >
+                Share on X
+              </a>
+              <a
+                href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`https://www.feezo.app/blog/${slug}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center rounded-xl bg-[#0A66C2] px-3 py-2.5 text-[13px] font-semibold text-white"
+              >
+                Share on LinkedIn
+              </a>
+            </div>
           </div>
-        </section>
-      ) : null}
-
-      {related.length > 0 ? (
-        <section className="mt-12 border-t border-black/10 pt-10">
-          <h2 className="text-xl font-bold text-[var(--mkt-ink)]">Related articles</h2>
-          <ul className="mt-4 space-y-3">
-            {related.map((r) => (
-              <li key={r.id}>
-                <Link
-                  to="/blog/$slug"
-                  params={{ slug: r.slug }}
-                  className="font-medium text-[var(--mkt-green-deep)] hover:underline"
-                >
-                  {r.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+          <div className="rounded-[1.35rem] bg-[var(--mkt-ink)] p-5 text-white shadow-[0_18px_50px_-30px_rgba(26,28,44,0.65)]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/45">
+              Ready to simplify fees?
+            </p>
+            <p className="mt-2 text-[15px] leading-relaxed text-white/80">
+              Collect fees, send reminders, and see cash clearly — without
+              spreadsheet chaos.
+            </p>
+            <Link
+              to="/signup/$step"
+              params={{ step: "school" }}
+              className="mt-4 inline-flex h-10 items-center rounded-lg bg-[var(--mkt-green)] px-4 text-[13px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+            >
+              Start free trial →
+            </Link>
+          </div>
+        </aside>
+      </div>
 
       {popupOpen && blog.leadPopup?.enabled ? (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-4 sm:items-center">

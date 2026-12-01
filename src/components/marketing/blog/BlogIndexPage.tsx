@@ -91,11 +91,22 @@ export function BlogIndexPage() {
       ogImage: `${SITE_ORIGIN}/og/feezo-share.jpg`,
       jsonLd: [
         {
-          "@context": "https://schema.org",
-          "@type": "Blog",
-          name: "Feezo Blog",
-          url: `${SITE_ORIGIN}/blog`,
-          publisher: { "@type": "Organization", name: "Feezo" },
+          "@context": "https://schema.org/",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "Feezo",
+              item: `${SITE_ORIGIN}/`,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: "Blog",
+              item: `${SITE_ORIGIN}/blog`,
+            },
+          ],
         },
       ],
     });

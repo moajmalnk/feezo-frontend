@@ -78,6 +78,24 @@ function linesToList(text: string): string[] {
     .filter(Boolean);
 }
 
+function formatSeoTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export function BlogSeoChecksView() {
   const [rows, setRows] = useState<BlogSeoDashboardRow[]>([]);
   const [settings, setSettings] = useState<BlogSeoSettings | null>(null);
@@ -361,7 +379,7 @@ export function BlogSeoChecksView() {
                     </Badge>
                     {row.lastRunAt ? (
                       <div className="mt-1 text-[10px] text-black/40">
-                        {new Date(row.lastRunAt).toLocaleString("en-GB")}
+                        {formatSeoTime(row.lastRunAt)}
                       </div>
                     ) : null}
                   </td>
@@ -457,7 +475,7 @@ export function BlogSeoChecksView() {
                 </a>
                 <div className="mt-1 text-xs text-black/45">
                   {runDetail.trigger} · {runDetail.overallStatus} ·{" "}
-                  {new Date(runDetail.startedAt).toLocaleString("en-GB")}
+                  {formatSeoTime(runDetail.startedAt)}
                 </div>
               </div>
               <ul className="space-y-2">
@@ -479,7 +497,7 @@ export function BlogSeoChecksView() {
                     </div>
                     <p className="mt-1 text-xs text-black/55">{r.message}</p>
                     <p className="mt-1 text-[10px] text-black/35">
-                      {new Date(r.checkedAt).toLocaleString("en-GB")}
+                      {formatSeoTime(r.checkedAt)}
                     </p>
                   </li>
                 ))}

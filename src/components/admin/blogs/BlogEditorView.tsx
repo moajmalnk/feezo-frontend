@@ -46,7 +46,6 @@ import {
   type TableData,
 } from "@/lib/api/blogs";
 import { ApiError } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 
 function emptyBlock(order: number): ContentBlockPayload {
   return {
@@ -369,7 +368,7 @@ export function BlogEditorView({ blogId }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-16">
+    <div className="mx-auto max-w-3xl space-y-6 pb-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button asChild variant="outline" size="sm" className="rounded-full">
@@ -399,18 +398,6 @@ export function BlogEditorView({ blogId }: Props) {
               Submissions
             </Button>
           )}
-          <Button type="button" variant="outline" className="rounded-full" asChild>
-            <Link to="/super-admin/blogs">Cancel</Link>
-          </Button>
-          <Button
-            type="button"
-            className="rounded-full bg-[#0F766E] hover:bg-[#0d6560]"
-            disabled={saving}
-            onClick={() => void save()}
-          >
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Save Changes
-          </Button>
         </div>
       </div>
 
@@ -1444,19 +1431,21 @@ export function BlogEditorView({ blogId }: Props) {
         </section>
       ) : null}
 
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" className="rounded-full" asChild>
-          <Link to="/super-admin/blogs">Cancel</Link>
-        </Button>
-        <Button
-          type="button"
-          className={cn("rounded-full bg-[#0F766E] hover:bg-[#0d6560]")}
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-          Save Changes
-        </Button>
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#E5E5E5] bg-white/95 px-2 py-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur-md">
+          <Button type="button" variant="outline" className="rounded-full" asChild>
+            <Link to="/super-admin/blogs">Cancel</Link>
+          </Button>
+          <Button
+            type="button"
+            className="rounded-full bg-[#0F766E] px-5 hover:bg-[#0d6560]"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Save Changes
+          </Button>
+        </div>
       </div>
     </div>
   );

@@ -78,25 +78,41 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
-function organizationLd() {
+const POSTAL_ADDRESS = {
+  "@type": "PostalAddress",
+  streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
+  addressLocality: "Malappuram",
+  addressRegion: "Kerala",
+  postalCode: "673641",
+  addressCountry: "IN",
+};
+
+/** Homepage-only Corporation schema (not sitewide). */
+function corporationLd() {
   return {
     "@context": "https://schema.org",
-    "@type": "Organization",
-    name: BRAND.name,
-    legalName: BRAND.operator,
+    "@type": "Corporation",
+    name: "Feezo",
     url: `${SITE}/`,
     logo: `${SITE}${BRAND.mark}`,
-    email: BRAND.email,
-    telephone: BRAND.phoneE164,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
-      addressLocality: "Malappuram",
-      addressRegion: "Kerala",
-      postalCode: "673641",
-      addressCountry: "IN",
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: "+91-94473-39048",
+      email: "info@feezo.app",
+      contactType: "customer service",
+      areaServed: ["IN", "SA", "AE", "QA", "BH", "OM"],
+      availableLanguage: ["English", "Malayalam"],
     },
-    sameAs: [BRAND.playStoreUrl, BRAND.appStoreUrl],
+    sameAs: ["https://www.instagram.com/feezo.app/"],
+  };
+}
+
+function websiteLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Feezo",
+    url: `${SITE}/`,
   };
 }
 
@@ -120,15 +136,103 @@ function softwareLd() {
   };
 }
 
-function breadcrumbLd(items) {
+function faqPageLd(items) {
   return {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+}
+
+const HOME_FAQ = [
+  {
+    q: "What is a school management system?",
+    a: "A school management system is software that helps a school run daily administration in one place, such as fees, student records, receipts and accounts. Feezo focuses first on fee collection and school accounts, the work that takes most office time.",
+  },
+  {
+    q: "How does Feezo help track pending fees?",
+    a: "Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.",
+  },
+  {
+    q: "Can fees be managed without an accountant?",
+    a: "Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries. Schools that already have an accountant can use the reports to save time.",
+  },
+  {
+    q: "How much does Feezo cost?",
+    a: "Every new school can start with a free 14-day trial before choosing a plan.",
+  },
+  {
+    q: "Is there a free trial?",
+    a: "Yes. You can start a 14-day free trial from the Feezo website. Create a school account, add your fee details and try the system with your own data before you decide.",
+  },
+];
+
+const WHO_ITS_FOR_FAQ = [
+  {
+    q: "Is Feezo only for schools?",
+    a: "No. Feezo works for tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges.",
+  },
+  {
+    q: "Can Feezo manage monthly and installment fees?",
+    a: "Yes. You can set up monthly, term or course-based fee structures and track dues for each student.",
+  },
+  {
+    q: "Can parents pay fees online?",
+    a: "Yes. When Parent Pay is enabled, guardians can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter.",
+  },
+  {
+    q: "Does Feezo send fee reminders?",
+    a: "Yes. You can send fee due messages and fee reminder messages for students to parents on WhatsApp without calling each one.",
+  },
+  {
+    q: "Do I need an accountant to use Feezo?",
+    a: "No. Feezo records payments, issues receipts and generates reports, so your regular admin staff can manage fees.",
+  },
+  {
+    q: "Is Feezo available for academies in the GCC?",
+    a: "Yes. Academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain can use Feezo, with support from our team in Malappuram, Kerala.",
+  },
+  {
+    q: "How long does setup take?",
+    a: "Most academies finish setup in a single sitting: create the account, add students, set the fee structure and start collecting. A free 14-day trial is included.",
+  },
+];
+
+const PRICING_FAQ = [
+  {
+    q: "How does billing work?",
+    a: "Plans are billed in INR on a monthly or annual basis. Prices shown in other currencies on the site are approximate for display only.",
+  },
+  {
+    q: "Can I change plans later?",
+    a: "Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching.",
+  },
+  {
+    q: "What is included in every plan?",
+    a: "Every plan includes a full 14-day evaluation period so you can try Feezo with your own students, fees and receipts before you subscribe.",
+  },
+  {
+    q: "Do I need a card for the trial?",
+    a: "No. You can start the 14-day free trial without entering a payment card.",
+  },
+];
+
+function breadcrumbLd(items) {
+  return {
+    "@context": "https://schema.org/",
     "@type": "BreadcrumbList",
     itemListElement: items.map((item, i) => ({
       "@type": "ListItem",
       position: i + 1,
       name: item.name,
-      item: `${SITE}${item.path}`,
+      item: item.path === "/" ? `${SITE}/` : `${SITE}${item.path}`,
     })),
   };
 }
@@ -146,7 +250,7 @@ function contactPageLd() {
       name: BRAND.name,
       telephone: BRAND.phoneE164,
       email: BRAND.email,
-      address: organizationLd().address,
+      address: POSTAL_ADDRESS,
     },
   };
 }
@@ -189,6 +293,8 @@ function patchHead(html, tags) {
   out = out.replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, "");
   out = out.replace(/<link\s+rel="canonical"[^>]*>/gi, "");
   out = out.replace(/<meta\s+name="robots"[^>]*>/gi, "");
+  // Drop any prior JSON-LD so re-prerender / Vite-injected blocks cannot duplicate.
+  out = out.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
   out = out.replace(/<\/head>/i, `    ${tags}\n  </head>`);
   return out;
 }
@@ -207,9 +313,11 @@ ${inner}
 }
 
 function homeBody() {
-  // Hero H1 lives in #boot-shell; this block only adds indexable section copy.
+  // Real H1 here (boot-shell uses a visual-only heading to avoid duplicate H1 on blog bots).
   return seoShell(`
-  <p style="margin:0">
+  <h1 style="margin:0;font-size:1.75rem;line-height:1.2">School Management System for Fees, Receipts &amp; Accounts</h1>
+  <p style="margin:0.75rem 0 0;font-weight:600;color:#3f7a1f">School accounts simplified</p>
+  <p style="margin:1rem 0 0">
     <a href="/signup/school">Start free 14-day trial</a> ·
     <a href="/contact">Book a demo</a> ·
     <a href="/download">Download the app</a>
@@ -245,7 +353,7 @@ function homeBody() {
   <h3 style="margin:1rem 0 0;font-size:1.05rem">How does Feezo help track pending fees?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Feezo keeps a record of every fee, shows which payments are pending and helps send reminders to parents. Receipts are issued from the same system, so the school always has an up-to-date view of what has been collected and what is due.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Can fees be managed without an accountant?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries. Schools that already have an accountant can use the reports to save time.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">How much does Feezo cost?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Every new school can start with a free 14-day trial before choosing a plan.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Is there a free trial?</h3>
@@ -450,11 +558,21 @@ function pricingBody() {
   <p style="margin:0.75rem 0 0;color:#3f3f46">Try Feezo with your own school data before you decide. No card is required to start. When the trial ends, choose a plan to keep your school workspace active.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Pricing Questions</h2>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">How does billing work?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Plans are billed in INR on a monthly or annual basis.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Plans are billed in INR on a monthly or annual basis. Prices shown in other currencies on the site are approximate for display only.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Can I change plans later?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can move between Basic, Premium and Enterprise as your school grows.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">What is included in every plan?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Every plan includes a full 14-day evaluation period so you can try Feezo with your own students, fees and receipts before you subscribe.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Do I need a card for the trial?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">No. You can start the 14-day free trial without entering a payment card.</p>
+`);
+}
+
+function blogBody() {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem">School fee management insights</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">Practical guides for schools and academies collecting fees, issuing receipts, and running accounts with Feezo.</p>
+  <p style="margin:1.25rem 0 0"><a href="/blog">Browse the Feezo blog</a> · <a href="/pricing">Pricing</a> · <a href="/contact">Contact</a></p>
 `);
 }
 
@@ -641,27 +759,27 @@ function pageSeo(pathName, title, description, crumbName, extraLd = []) {
     ogDescription: description,
     ogUrl: canonical,
     jsonLd: [
-      organizationLd(),
-      ...(pathName === "/"
-        ? [softwareLd()]
-        : [
-            breadcrumbLd([
-              { name: "Home", path: "/" },
-              { name: crumbName, path: pathName },
-            ]),
-            ...extraLd,
-          ]),
+      breadcrumbLd([
+        { name: "Feezo", path: "/" },
+        { name: crumbName, path: pathName },
+      ]),
+      ...extraLd,
     ],
   };
 }
 
 const pages = {
-  home: pageSeo(
-    "/",
-    "Feezo | School Management System with Fees Collection",
-    "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
-    "Home",
-  ),
+  home: {
+    title: "Feezo | School Management System with Fees Collection",
+    description:
+      "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
+    canonical: `${SITE}/`,
+    ogTitle: "Feezo | School Management System with Fees Collection",
+    ogDescription:
+      "Feezo is a school management system and mini ERP for schools. Collect fees, issue online receipts and manage accounts. Try it free for 14 days.",
+    ogUrl: `${SITE}/`,
+    jsonLd: [corporationLd(), websiteLd(), softwareLd(), faqPageLd(HOME_FAQ)],
+  },
   whyFeezo: pageSeo(
     "/why-feezo",
     "Why Choose Feezo | Fee Collection & School Accounts",
@@ -673,6 +791,7 @@ const pages = {
     "Fee Management Software for Academies | Feezo",
     "Feezo helps academies and institutes in Kerala and the GCC collect fees on time, send reminders and issue online receipts, without an accountant.",
     "Who It's For",
+    [faqPageLd(WHO_ITS_FOR_FAQ)],
   ),
   product: pageSeo(
     "/product",
@@ -697,6 +816,13 @@ const pages = {
     "Feezo Pricing | Plans for Schools & Academies",
     "See Feezo plans for schools and academies and start with a free 14-day trial. Pick the plan that fits your school when you are ready.",
     "Pricing",
+    [faqPageLd(PRICING_FAQ)],
+  ),
+  blog: pageSeo(
+    "/blog",
+    "Feezo Blog | School Fee Management Insights",
+    "Guides and insights on school fee collection, receipts, reminders, and accounts from the Feezo team.",
+    "Blog",
   ),
   download: pageSeo(
     "/download",
@@ -742,6 +868,7 @@ async function main() {
   await writeRoute(base, "/features", pages.features, featuresBody());
   await writeRoute(base, "/setup", pages.setup, setupBody());
   await writeRoute(base, "/pricing", pages.pricing, pricingBody());
+  await writeRoute(base, "/blog", pages.blog, blogBody());
   await writeRoute(base, "/contact", pages.contact, contactBody());
   await writeRoute(base, "/support", pages.support, supportBody());
   await writeRoute(base, "/download", pages.download, downloadBody());
@@ -768,7 +895,7 @@ async function main() {
   await unlink(path.join(dist, "404.html")).catch(() => undefined);
 
   console.log(
-    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /contact, /support, /download, not-found.html",
+    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /blog, /contact, /support, /download, not-found.html",
   );
 }
 

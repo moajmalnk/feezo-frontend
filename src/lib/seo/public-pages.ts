@@ -44,24 +44,38 @@ export type PublicPageSeo = {
   jsonLd: Record<string, unknown>[];
 };
 
-const organizationLd = {
+const postalAddressLd = {
+  "@type": "PostalAddress",
+  streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
+  addressLocality: "Malappuram",
+  addressRegion: "Kerala",
+  postalCode: "673641",
+  addressCountry: "IN",
+} as const;
+
+/** Homepage-only Organization/Corporation schema (not sitewide). */
+const corporationLd = {
   "@context": "https://schema.org",
-  "@type": "Organization",
-  name: BRAND.name,
-  legalName: BRAND.legal.operator,
+  "@type": "Corporation",
+  name: "Feezo",
   url: `${SITE_ORIGIN}/`,
   logo: `${SITE_ORIGIN}${BRAND.mark}`,
-  email: BRAND.contact.email,
-  telephone: BRAND.contact.phoneE164,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
-    addressLocality: "Malappuram",
-    addressRegion: "Kerala",
-    postalCode: "673641",
-    addressCountry: "IN",
+  contactPoint: {
+    "@type": "ContactPoint",
+    telephone: "+91-94473-39048",
+    email: "info@feezo.app",
+    contactType: "customer service",
+    areaServed: ["IN", "SA", "AE", "QA", "BH", "OM"],
+    availableLanguage: ["English", "Malayalam"],
   },
-  sameAs: [BRAND.playStoreUrl, BRAND.appStoreUrl],
+  sameAs: ["https://www.instagram.com/feezo.app/"],
+};
+
+const websiteLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Feezo",
+  url: `${SITE_ORIGIN}/`,
 };
 
 const softwareApplicationLd = {
@@ -84,15 +98,30 @@ const softwareApplicationLd = {
   },
 };
 
-function breadcrumbLd(items: { name: string; path: string }[]) {
+function faqPageLd(items: readonly { q: string; a: string }[]) {
   return {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+}
+
+function breadcrumbLd(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org/",
     "@type": "BreadcrumbList",
     itemListElement: items.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,
       name: item.name,
-      item: `${SITE_ORIGIN}${item.path}`,
+      item: item.path === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${item.path}`,
     })),
   };
 }
@@ -109,23 +138,8 @@ function contactPageLd() {
       name: BRAND.name,
       telephone: BRAND.contact.phoneE164,
       email: BRAND.contact.email,
-      address: organizationLd.address,
+      address: postalAddressLd,
     },
-  };
-}
-
-function whoItsForFaqLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: WHO_ITS_FOR_PAGE.faq.items.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: item.a,
-      },
-    })),
   };
 }
 
@@ -147,9 +161,8 @@ function pageSeo(
     ogUrl: canonical,
     ogImage: OG_IMAGE_URL,
     jsonLd: [
-      organizationLd,
       breadcrumbLd([
-        { name: "Home", path: "/" },
+        { name: "Feezo", path: "/" },
         { name: crumbName, path },
       ]),
       ...extraLd,
@@ -167,7 +180,12 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     ogDescription: HOME_PAGE.description,
     ogUrl: `${SITE_ORIGIN}/`,
     ogImage: OG_IMAGE_URL,
-    jsonLd: [organizationLd, softwareApplicationLd],
+    jsonLd: [
+      corporationLd,
+      websiteLd,
+      softwareApplicationLd,
+      faqPageLd(HOME_PAGE.sections.faq.items),
+    ],
   },
   whyFeezo: pageSeo("/why-feezo", WHY_FEEZO_PAGE.title, WHY_FEEZO_PAGE.description, "Why Feezo"),
   whoItsFor: pageSeo(
@@ -175,12 +193,14 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     WHO_ITS_FOR_PAGE.title,
     WHO_ITS_FOR_PAGE.description,
     "Who It's For",
-    [whoItsForFaqLd()],
+    [faqPageLd(WHO_ITS_FOR_PAGE.faq.items)],
   ),
   product: pageSeo("/product", PRODUCT_PAGE.title, PRODUCT_PAGE.description, "Product"),
   features: pageSeo("/features", FEATURES_PAGE.title, FEATURES_PAGE.description, "Features"),
   setup: pageSeo("/setup", SETUP_PAGE.title, SETUP_PAGE.description, "Setup"),
-  pricing: pageSeo("/pricing", PRICING_PAGE.title, PRICING_PAGE.description, "Pricing"),
+  pricing: pageSeo("/pricing", PRICING_PAGE.title, PRICING_PAGE.description, "Pricing", [
+    faqPageLd(PRICING_PAGE.questions.items),
+  ]),
   download: pageSeo("/download", DOWNLOAD_PAGE.title, DOWNLOAD_PAGE.description, "Download"),
   contact: {
     ...pageSeo("/contact", CONTACT_PAGE_SEO.title, CONTACT_PAGE_SEO.description, "Contact", [
