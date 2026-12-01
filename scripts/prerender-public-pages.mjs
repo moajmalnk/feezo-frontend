@@ -745,7 +745,7 @@ function injectSeoBody(html, bodyHtml) {
           // Keep crawlable SEO HTML if the SPA never painted — avoids a blank white page.
           if (!spaReady()) return;
           var el = document.getElementById("seo-content");
-          if (el) el.setAttribute("hidden", "");
+          if (el) el.remove();
         }
         // App routes that fall back to this HTML must never flash marketing copy.
         if (document.documentElement.classList.contains("app-boot")) {

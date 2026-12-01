@@ -38,9 +38,9 @@ export function dismissBootShell(opts?: { force?: boolean }) {
   document.documentElement.classList.remove("app-boot");
   const root = document.getElementById("root");
   const seo = document.getElementById("seo-content");
-  // Keep SEO fallback visible until React has painted — prevents blank marketing pages.
+  // SEO block is clipped under html.js (CLS-safe). Remove after SPA paint.
   if (seo && root && root.childElementCount > 0) {
-    seo.setAttribute("hidden", "");
+    seo.remove();
   }
   for (const id of ["boot-shell", "app-boot-shell"] as const) {
     const shell = document.getElementById(id);

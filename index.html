@@ -49,11 +49,17 @@
       html,body{margin:0;background:#fff;color:#1a1c2c;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
       #root{position:relative;z-index:1;min-height:100vh;background:#fff}
       /*
-        Crawlable SEO HTML must stay in the document for view-source / bots, but must NOT
-        participate in normal layout. Otherwise hiding it after SPA paint scores CLS ~1.0.
-        Fixed fullscreen keeps no-JS / slow-network fallback readable until React mounts.
+        Crawlable SEO HTML stays in the DOM for view-source / non-JS crawlers.
+        For JS browsers it must NEVER paint in the viewport — a full-screen fixed
+        block that later gets [hidden] still scores CLS ~1.0 (size → 0).
+        No-JS: omit html.js so #seo-content stays a readable fallback page.
       */
-      #seo-content{position:fixed;inset:0;z-index:30;overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}
+      #seo-content{max-width:40rem;margin:0 auto;padding:2rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#1a1c2c;line-height:1.5}
+      html.js #seo-content{
+        position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;
+        overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+        top:0!important;left:0!important;pointer-events:none!important
+      }
       #seo-content[hidden]{display:none!important}
       #boot-shell{position:fixed;inset:0;z-index:40;overflow:auto;background:#fff;pointer-events:none}
       #boot-shell .boot-bar{position:sticky;top:0;z-index:2;height:2px;overflow:hidden;background:rgba(15,118,110,.08)}
@@ -68,7 +74,7 @@
       #boot-shell .boot-hero{position:relative;width:min(100%,1040px);margin:2rem auto 0;aspect-ratio:16/9;border-radius:1.25rem;overflow:hidden;background:#f1f5f9}
       #boot-shell .boot-hero-shimmer{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(15,23,42,.05) 0%,rgba(15,23,42,.1) 45%,rgba(15,23,42,.05) 100%);background-size:220% 100%;animation:feezo-bone 1.35s ease-in-out infinite}
       #boot-shell .boot-hero-shimmer.is-done{opacity:0;transition:opacity .35s ease;pointer-events:none}
-      #boot-shell .boot-hero img{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s ease}
+      #boot-shell .boot-hero img{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s ease;aspect-ratio:16/9}
       #boot-shell .boot-hero img.is-ready{opacity:1}
       #boot-shell .boot-copy{max-width:32rem;margin:1.5rem auto 0;font-size:clamp(1rem,2.4vw,1.375rem);font-weight:500;line-height:1.35;color:#1a1c2c}
       #boot-shell .boot-actions{margin:1.5rem auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem}
@@ -104,6 +110,8 @@
     </style>
     <script>
       (function () {
+        // Mark JS ASAP (before body) so #seo-content never paints → CLS stays ~0.
+        document.documentElement.classList.add("js");
         var path = (location.pathname || "/").replace(/\/+$/, "") || "/";
         var isHome = path === "/" || path === "/index.html";
         // Public marketing pages keep crawlable HTML; app routes must not flash it.
@@ -402,11 +410,11 @@
           ) {
             return;
           }
-          // Always try to hide SEO once SPA painted (even if shells already dismissed).
+          // Drop SEO fallback once SPA painted (already off-screen under html.js; remove to free memory).
           var root = document.getElementById("root");
           var seo = document.getElementById("seo-content");
           if (seo && root && root.childElementCount > 0) {
-            seo.setAttribute("hidden", "");
+            seo.remove();
           }
           if (dismissed) return;
           dismissed = true;
