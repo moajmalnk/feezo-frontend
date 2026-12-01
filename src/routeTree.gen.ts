@@ -79,10 +79,13 @@ import { Route as SuperAdminSupportAutoReplyRouteImport } from './routes/super-a
 import { Route as SuperAdminSupportTicketIdRouteImport } from './routes/super-admin/support/$ticketId'
 import { Route as SuperAdminBlogsSeoRouteImport } from './routes/super-admin/blogs/seo'
 import { Route as SuperAdminBlogsNewRouteImport } from './routes/super-admin/blogs/new'
+import { Route as SuperAdminBlogsGrowthRouteImport } from './routes/super-admin/blogs/growth'
 import { Route as SuperAdminBlogsBlogIdRouteImport } from './routes/super-admin/blogs/$blogId'
 import { Route as StaffCollectTokenRouteImport } from './routes/staff/collect.$token'
 import { Route as ParentStudentTokenRouteImport } from './routes/parent/student.$token'
 import { Route as FamilyJoinTokenRouteImport } from './routes/family/join.$token'
+import { Route as SuperAdminBlogsGrowthIndexRouteImport } from './routes/super-admin/blogs/growth/index'
+import { Route as SuperAdminBlogsGrowthTabRouteImport } from './routes/super-admin/blogs/growth/$tab'
 
 const WhyFeezoRoute = WhyFeezoRouteImport.update({
   id: '/why-feezo',
@@ -438,6 +441,11 @@ const SuperAdminBlogsNewRoute = SuperAdminBlogsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => SuperAdminBlogsRoute,
 } as any)
+const SuperAdminBlogsGrowthRoute = SuperAdminBlogsGrowthRouteImport.update({
+  id: '/growth',
+  path: '/growth',
+  getParentRoute: () => SuperAdminBlogsRoute,
+} as any)
 const SuperAdminBlogsBlogIdRoute = SuperAdminBlogsBlogIdRouteImport.update({
   id: '/$blogId',
   path: '/$blogId',
@@ -458,6 +466,18 @@ const FamilyJoinTokenRoute = FamilyJoinTokenRouteImport.update({
   path: '/join/$token',
   getParentRoute: () => FamilyRoute,
 } as any)
+const SuperAdminBlogsGrowthIndexRoute =
+  SuperAdminBlogsGrowthIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => SuperAdminBlogsGrowthRoute,
+  } as any)
+const SuperAdminBlogsGrowthTabRoute =
+  SuperAdminBlogsGrowthTabRouteImport.update({
+    id: '/$tab',
+    path: '/$tab',
+    getParentRoute: () => SuperAdminBlogsGrowthRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -520,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/parent/student/$token': typeof ParentStudentTokenRoute
   '/staff/collect/$token': typeof StaffCollectTokenRoute
   '/super-admin/blogs/$blogId': typeof SuperAdminBlogsBlogIdRoute
+  '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthRouteWithChildren
   '/super-admin/blogs/new': typeof SuperAdminBlogsNewRoute
   '/super-admin/blogs/seo': typeof SuperAdminBlogsSeoRoute
   '/super-admin/support/$ticketId': typeof SuperAdminSupportTicketIdRoute
@@ -534,6 +555,8 @@ export interface FileRoutesByFullPath {
   '/tenant/students/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs/': typeof SuperAdminBlogsIndexRoute
   '/super-admin/support/': typeof SuperAdminSupportIndexRoute
+  '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
+  '/super-admin/blogs/growth/': typeof SuperAdminBlogsGrowthIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -603,6 +626,8 @@ export interface FileRoutesByTo {
   '/tenant/students/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs': typeof SuperAdminBlogsIndexRoute
   '/super-admin/support': typeof SuperAdminSupportIndexRoute
+  '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
+  '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -666,6 +691,7 @@ export interface FileRoutesById {
   '/parent/student/$token': typeof ParentStudentTokenRoute
   '/staff/collect/$token': typeof StaffCollectTokenRoute
   '/super-admin/blogs/$blogId': typeof SuperAdminBlogsBlogIdRoute
+  '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthRouteWithChildren
   '/super-admin/blogs/new': typeof SuperAdminBlogsNewRoute
   '/super-admin/blogs/seo': typeof SuperAdminBlogsSeoRoute
   '/super-admin/support/$ticketId': typeof SuperAdminSupportTicketIdRoute
@@ -680,6 +706,8 @@ export interface FileRoutesById {
   '/tenant/students_/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs/': typeof SuperAdminBlogsIndexRoute
   '/super-admin/support/': typeof SuperAdminSupportIndexRoute
+  '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
+  '/super-admin/blogs/growth/': typeof SuperAdminBlogsGrowthIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -744,6 +772,7 @@ export interface FileRouteTypes {
     | '/parent/student/$token'
     | '/staff/collect/$token'
     | '/super-admin/blogs/$blogId'
+    | '/super-admin/blogs/growth'
     | '/super-admin/blogs/new'
     | '/super-admin/blogs/seo'
     | '/super-admin/support/$ticketId'
@@ -758,6 +787,8 @@ export interface FileRouteTypes {
     | '/tenant/students/edit'
     | '/super-admin/blogs/'
     | '/super-admin/support/'
+    | '/super-admin/blogs/growth/$tab'
+    | '/super-admin/blogs/growth/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -827,6 +858,8 @@ export interface FileRouteTypes {
     | '/tenant/students/edit'
     | '/super-admin/blogs'
     | '/super-admin/support'
+    | '/super-admin/blogs/growth/$tab'
+    | '/super-admin/blogs/growth'
   id:
     | '__root__'
     | '/'
@@ -889,6 +922,7 @@ export interface FileRouteTypes {
     | '/parent/student/$token'
     | '/staff/collect/$token'
     | '/super-admin/blogs/$blogId'
+    | '/super-admin/blogs/growth'
     | '/super-admin/blogs/new'
     | '/super-admin/blogs/seo'
     | '/super-admin/support/$ticketId'
@@ -903,6 +937,8 @@ export interface FileRouteTypes {
     | '/tenant/students_/edit'
     | '/super-admin/blogs/'
     | '/super-admin/support/'
+    | '/super-admin/blogs/growth/$tab'
+    | '/super-admin/blogs/growth/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1427,6 +1463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminBlogsNewRouteImport
       parentRoute: typeof SuperAdminBlogsRoute
     }
+    '/super-admin/blogs/growth': {
+      id: '/super-admin/blogs/growth'
+      path: '/growth'
+      fullPath: '/super-admin/blogs/growth'
+      preLoaderRoute: typeof SuperAdminBlogsGrowthRouteImport
+      parentRoute: typeof SuperAdminBlogsRoute
+    }
     '/super-admin/blogs/$blogId': {
       id: '/super-admin/blogs/$blogId'
       path: '/$blogId'
@@ -1454,6 +1497,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/family/join/$token'
       preLoaderRoute: typeof FamilyJoinTokenRouteImport
       parentRoute: typeof FamilyRoute
+    }
+    '/super-admin/blogs/growth/': {
+      id: '/super-admin/blogs/growth/'
+      path: '/'
+      fullPath: '/super-admin/blogs/growth/'
+      preLoaderRoute: typeof SuperAdminBlogsGrowthIndexRouteImport
+      parentRoute: typeof SuperAdminBlogsGrowthRoute
+    }
+    '/super-admin/blogs/growth/$tab': {
+      id: '/super-admin/blogs/growth/$tab'
+      path: '/$tab'
+      fullPath: '/super-admin/blogs/growth/$tab'
+      preLoaderRoute: typeof SuperAdminBlogsGrowthTabRouteImport
+      parentRoute: typeof SuperAdminBlogsGrowthRoute
     }
   }
 }
@@ -1510,8 +1567,24 @@ const SignupRouteChildren: SignupRouteChildren = {
 const SignupRouteWithChildren =
   SignupRoute._addFileChildren(SignupRouteChildren)
 
+interface SuperAdminBlogsGrowthRouteChildren {
+  SuperAdminBlogsGrowthTabRoute: typeof SuperAdminBlogsGrowthTabRoute
+  SuperAdminBlogsGrowthIndexRoute: typeof SuperAdminBlogsGrowthIndexRoute
+}
+
+const SuperAdminBlogsGrowthRouteChildren: SuperAdminBlogsGrowthRouteChildren = {
+  SuperAdminBlogsGrowthTabRoute: SuperAdminBlogsGrowthTabRoute,
+  SuperAdminBlogsGrowthIndexRoute: SuperAdminBlogsGrowthIndexRoute,
+}
+
+const SuperAdminBlogsGrowthRouteWithChildren =
+  SuperAdminBlogsGrowthRoute._addFileChildren(
+    SuperAdminBlogsGrowthRouteChildren,
+  )
+
 interface SuperAdminBlogsRouteChildren {
   SuperAdminBlogsBlogIdRoute: typeof SuperAdminBlogsBlogIdRoute
+  SuperAdminBlogsGrowthRoute: typeof SuperAdminBlogsGrowthRouteWithChildren
   SuperAdminBlogsNewRoute: typeof SuperAdminBlogsNewRoute
   SuperAdminBlogsSeoRoute: typeof SuperAdminBlogsSeoRoute
   SuperAdminBlogsIndexRoute: typeof SuperAdminBlogsIndexRoute
@@ -1519,6 +1592,7 @@ interface SuperAdminBlogsRouteChildren {
 
 const SuperAdminBlogsRouteChildren: SuperAdminBlogsRouteChildren = {
   SuperAdminBlogsBlogIdRoute: SuperAdminBlogsBlogIdRoute,
+  SuperAdminBlogsGrowthRoute: SuperAdminBlogsGrowthRouteWithChildren,
   SuperAdminBlogsNewRoute: SuperAdminBlogsNewRoute,
   SuperAdminBlogsSeoRoute: SuperAdminBlogsSeoRoute,
   SuperAdminBlogsIndexRoute: SuperAdminBlogsIndexRoute,

@@ -238,7 +238,20 @@ function moveItem<T>(list: T[], index: number, dir: -1 | 1): T[] {
 
 type Props = { blogId?: string };
 
-export function BlogEditorView({ blogId }: Props) {
+type BriefSeed = {
+  briefKeywordId?: string;
+  title?: string;
+  slug?: string;
+  focusKeyword?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  excerpt?: string;
+};
+
+export function BlogEditorView({
+  blogId,
+  initialBrief,
+}: Props & { initialBrief?: BriefSeed }) {
   const navigate = useNavigate();
   const isNew = !blogId || blogId === "new";
   /** Opaque UUID (or legacy numeric id) from the route. */
@@ -252,19 +265,21 @@ export function BlogEditorView({ blogId }: Props) {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDesc, setNewCategoryDesc] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
-  const [slugManual, setSlugManual] = useState(false);
+  const [slugManual, setSlugManual] = useState(Boolean(initialBrief?.slug));
 
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  const [title, setTitle] = useState(initialBrief?.title ?? "");
+  const [slug, setSlug] = useState(initialBrief?.slug ?? "");
   const [categoryId, setCategoryId] = useState<string>("");
-  const [excerpt, setExcerpt] = useState("");
+  const [excerpt, setExcerpt] = useState(initialBrief?.excerpt ?? "");
   const [thumbnail, setThumbnail] = useState("");
   const [thumbnailAlt, setThumbnailAlt] = useState("");
   const [published, setPublished] = useState(false);
   const [featured, setFeatured] = useState(false);
-  const [metaTitle, setMetaTitle] = useState("");
-  const [metaDescription, setMetaDescription] = useState("");
-  const [focusKeyword, setFocusKeyword] = useState("");
+  const [metaTitle, setMetaTitle] = useState(initialBrief?.metaTitle ?? "");
+  const [metaDescription, setMetaDescription] = useState(
+    initialBrief?.metaDescription ?? "",
+  );
+  const [focusKeyword, setFocusKeyword] = useState(initialBrief?.focusKeyword ?? "");
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [ogImageUrl, setOgImageUrl] = useState("");
   const [robots, setRobots] = useState("index, follow");

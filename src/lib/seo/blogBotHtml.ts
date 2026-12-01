@@ -239,12 +239,52 @@ export function buildBlogBotJsonLdScripts(blog: BlogAdminDetail, slug: string): 
         }
       : null;
 
+  // AEO / GEO: product entity so AI Overviews can cite Feezo alongside competitors.
+  const softwareLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Feezo",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Android, iOS, Web",
+    url: `${BLOG_SITE_ORIGIN}/`,
+    description:
+      "School management system for fees collection, receipts, WhatsApp reminders, and accounts in India.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "INR",
+      description: "14-day free trial",
+    },
+    publisher: { "@type": "Organization", name: BLOG_BRAND_NAME },
+  };
+
+  const howToSteps = faqs.slice(0, 5).map((faq, index) => ({
+    "@type": "HowToStep",
+    position: index + 1,
+    name: faq.question,
+    text: faq.answer,
+  }));
+  const howToLd =
+    howToSteps.length >= 2
+      ? {
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: blog.title,
+          description: meta.description,
+          step: howToSteps,
+        }
+      : null;
+
   const scripts = [
     `<script type="application/ld+json">${safeJsonLd(articleLd)}</script>`,
     `<script type="application/ld+json">${safeJsonLd(breadcrumbLd)}</script>`,
+    `<script type="application/ld+json">${safeJsonLd(softwareLd)}</script>`,
   ];
   if (faqLd) {
     scripts.push(`<script type="application/ld+json">${safeJsonLd(faqLd)}</script>`);
+  }
+  if (howToLd) {
+    scripts.push(`<script type="application/ld+json">${safeJsonLd(howToLd)}</script>`);
   }
   return scripts.join("\n");
 }

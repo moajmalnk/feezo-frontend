@@ -1,3 +1,4 @@
+import "@/file-routes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -370,6 +371,10 @@ export function BlogSeoChecksView() {
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className="rounded-full" asChild>
+            {/* as never: routeTree.gen.ts is @ts-nocheck — typed `to` lags on nested growth tabs */}
+            <Link to={"/super-admin/blogs/growth/overview" as never}>SEO Growth</Link>
+          </Button>
           <Button
             type="button"
             variant="outline"

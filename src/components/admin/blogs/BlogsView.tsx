@@ -1,3 +1,4 @@
+import "@/file-routes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -53,7 +54,6 @@ import {
 import { ApiError } from "@/lib/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import "@/file-routes";
 
 function formatDate(value: string) {
   try {
@@ -250,6 +250,12 @@ export function BlogsView() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className="rounded-full" asChild>
+            {/* as never: routeTree.gen.ts is @ts-nocheck — typed `to` lags on nested growth tabs */}
+            <Link to={"/super-admin/blogs/growth/overview" as never}>
+              SEO Growth
+            </Link>
+          </Button>
           <Button type="button" variant="outline" className="rounded-full" asChild>
             <Link to="/super-admin/blogs/seo">
               <ShieldCheck className="mr-1.5 h-4 w-4" />

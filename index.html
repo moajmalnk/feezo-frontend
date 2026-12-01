@@ -189,7 +189,7 @@
           if (document.readyState === "complete") run();
           else window.addEventListener("load", run, { once: true });
         }
-        // Marketing home: keep GTM off LCP/TBT; elsewhere load sooner for conversion events.
+        // Marketing home: short defer for LCP; still early enough that short sessions are tracked.
         afterLoad(function () {
           window.dataLayer = window.dataLayer || [];
           function gtag() {
@@ -197,15 +197,28 @@
           }
           window.gtag = gtag;
           gtag("js", new Date());
+          window.dataLayer.push({
+            "gtm.start": new Date().getTime(),
+            event: "gtm.js",
+          });
           var s = document.createElement("script");
           s.async = true;
           s.src = "https://www.googletagmanager.com/gtm.js?id=GTM-WTPWZCH7";
           document.head.appendChild(s);
-        }, window.__feezoIsMarketingHome ? 8000 : 1500);
+        }, window.__feezoIsMarketingHome ? 2500 : 800);
       })();
     </script>
   </head>
   <body class="bg-white antialiased">
+    <noscript
+      ><iframe
+        src="https://www.googletagmanager.com/ns.html?id=GTM-WTPWZCH7"
+        height="0"
+        width="0"
+        style="display: none; visibility: hidden"
+        title="Google Tag Manager"
+      ></iframe
+    ></noscript>
     <!--feezo-boot-start-->
     <div id="boot-shell" aria-busy="true" aria-label="Loading Feezo homepage">
       <div class="boot-bar" aria-hidden="true"><span></span></div>

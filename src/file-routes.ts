@@ -200,6 +200,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
+    "/super-admin/blogs/growth": {
+      id: "/super-admin/blogs/growth";
+      path: "/growth";
+      fullPath: "/super-admin/blogs/growth";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/super-admin/blogs/growth/": {
+      id: "/super-admin/blogs/growth/";
+      path: "/";
+      fullPath: "/super-admin/blogs/growth/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/super-admin/blogs/growth/$tab": {
+      id: "/super-admin/blogs/growth/$tab";
+      path: "/$tab";
+      fullPath: "/super-admin/blogs/growth/$tab";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
     "/super-admin/blogs/$blogId": {
       id: "/super-admin/blogs/$blogId";
       path: "/$blogId";
