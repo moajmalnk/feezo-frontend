@@ -322,7 +322,7 @@ export default async function middleware(request: Request): Promise<Response> {
           status: 404,
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-cache, no-store, must-revalidate",
+            "cache-control": "max-age=0, must-revalidate",
           },
         });
       }
@@ -356,7 +356,7 @@ export default async function middleware(request: Request): Promise<Response> {
     status: 404,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-cache, no-store, must-revalidate",
+      "cache-control": "max-age=0, must-revalidate",
     },
   });
 }

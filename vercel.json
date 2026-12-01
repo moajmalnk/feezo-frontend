@@ -20,59 +20,59 @@
   "headers": [
     {
       "source": "/index.html",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/why-feezo",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/who-is-feezo-for",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/product",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/features",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/setup",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/pricing",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/contact",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/support",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/download",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/blog",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/blog/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/not-found.html",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      "headers": [{ "key": "Cache-Control", "value": "max-age=0, must-revalidate" }]
     },
     {
       "source": "/sw.js",

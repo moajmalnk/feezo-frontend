@@ -2,7 +2,10 @@
 export const BRAND = {
   name: "Feezo",
   tagline: "Edu Books",
+  /** Full-resolution mark (schema, OG, large chrome). */
   mark: "/icons/feezo-mark.webp",
+  /** UI mark sized for header/nav (~36–48 CSS px at 2x). */
+  markUi: "/icons/feezo-mark-96.webp",
   /** Tenant workspace host suffix (subdomain.feezo.app). */
   tenantHostSuffix: "feezo.app",
   /** Google Play listing — used by marketing store badges. */

@@ -1,10 +1,14 @@
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 
+const MARK_SRCSET = `${BRAND.markUi} 96w, ${BRAND.mark} 192w`;
+
 export function FeezoMark({ className, alt = "Feezo" }: { className?: string; alt?: string }) {
   return (
     <img
-      src={BRAND.mark}
+      src={BRAND.markUi}
+      srcSet={MARK_SRCSET}
+      sizes="40px"
       alt={alt}
       width={96}
       height={96}
@@ -36,7 +40,9 @@ export function FeezoBrand({
         title={`${BRAND.name} · ${caption}`}
       >
         <img
-          src={BRAND.mark}
+          src={BRAND.markUi}
+          srcSet={MARK_SRCSET}
+          sizes="48px"
           alt={BRAND.name}
           width={96}
           height={96}
@@ -56,7 +62,9 @@ export function FeezoBrand({
       )}
     >
       <img
-        src={BRAND.mark}
+        src={BRAND.markUi}
+        srcSet={MARK_SRCSET}
+        sizes={stacked ? "56px" : "40px"}
         alt=""
         width={96}
         height={96}
