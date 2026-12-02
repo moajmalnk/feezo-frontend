@@ -329,7 +329,7 @@ export function BlogPostPage({
               </p>
             ) : null}
             <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
-              <span>By {blog.author?.fullName || "Feezo Team"}</span>
+              <span>By {blog.author?.fullName || "Jubairiya Seo Expert"}</span>
               {blog.readTime ? <span>· {blog.readTime}</span> : null}
               <span>
                 · Updated{" "}

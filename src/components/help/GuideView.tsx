@@ -15,7 +15,8 @@ import { HelpFlowchart } from "@/components/help/HelpFlowchart";
 import { VideoSlot } from "@/components/help/VideoSlot";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { BRAND } from "@/lib/brand";
-import { parseHelpHref } from "@/lib/help/access";
+import { guideForSession, parseHelpHref } from "@/lib/help/access";
+import { useAuth } from "@/lib/auth";
 import { HELP_CATEGORIES, HELP_VIDEOS, type HelpGuide } from "@/lib/help/guides";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,9 @@ export function GuideView({
   onAskAi: (guide: HelpGuide) => void;
 }) {
   const navigate = useNavigate();
+  const { session } = useAuth();
   const [feedback, setFeedback] = useState<Feedback | undefined>();
+  const visibleGuide = guide ? guideForSession(guide, session) : null;
 
   useEffect(() => {
     setFeedback(guide ? readFeedback()[guide.id] : undefined);
@@ -119,7 +122,7 @@ export function GuideView({
               )}
 
               <ol className="space-y-5">
-                {guide.steps.map((step, index) => (
+                {(visibleGuide?.steps ?? guide.steps).map((step, index) => (
                   <li key={step.title} className="flex gap-3.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0F766E] font-mono text-[12px] font-bold text-white dark:bg-teal-700">
                       {index + 1}

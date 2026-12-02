@@ -12,7 +12,11 @@ import {
   type FeezoUiBlock,
 } from "@/lib/api/ai";
 import { normalizeFeezoNavigation } from "@/lib/ai-navigation";
-import { useAuth } from "@/lib/auth";
+import {
+  isStaffSelfPortalSession,
+  sessionHasAnyFinance,
+  useAuth,
+} from "@/lib/auth";
 import { FEEZO_ASK_EVENT, FEEZO_OPEN_PARAM, type FeezoAskDetail } from "@/lib/feezo-ai-bridge";
 import { canUseHelpAccess } from "@/lib/help/access";
 import { buildOfflineHelpReply } from "@/lib/help/ai-fallback";
@@ -142,9 +146,38 @@ function pageContextFrom(path: string | undefined): FeezoPageContext | undefined
   return { path: path.slice(0, 160), guide };
 }
 
+function isFinanceNavigation(nav: { to?: string; search?: Record<string, unknown> }): boolean {
+  const to = String(nav.to || "");
+  if (to.startsWith("/tenant/finance")) return true;
+  const tab = String(nav.search?.tab || "").toLowerCase();
+  return (
+    tab === "receive" ||
+    tab === "make" ||
+    tab === "fees" ||
+    tab === "salary" ||
+    tab === "ledger" ||
+    tab === "daybook"
+  );
+}
+
+function isFinancePendingAction(action: FeezoPendingAction): boolean {
+  const type = String(action.type || "").toLowerCase();
+  const api = String(action.api || "").toLowerCase();
+  return (
+    type.includes("payment") ||
+    type.includes("disbursement") ||
+    type.includes("fee_break") ||
+    type.includes("fee-break") ||
+    api.includes("payment") ||
+    api.includes("disbursement")
+  );
+}
+
 export function useFeezoAssistant() {
   const navigate = useNavigate();
   const { session } = useAuth();
+  const staffPortal = isStaffSelfPortalSession(session);
+  const canFinance = sessionHasAnyFinance(session);
   const helpGuides = useMemo(
     () => HELP_GUIDES.filter((g) => canUseHelpAccess(session, g.access)),
     [session],
@@ -242,33 +275,46 @@ export function useFeezoAssistant() {
       setBusy(true);
 
       try {
+        const pageCtx = pageContextFrom(`${pathname}${searchStr || ""}`);
         const res = await apiAiChat({
           messages: toHistory(next),
           locale,
-          context: pageContextFrom(`${pathname}${searchStr || ""}`),
+          context: {
+            ...pageCtx,
+            audience: staffPortal ? "teacher" : "admin",
+          },
         });
 
         const guideIds = new Set(helpGuides.map((g) => g.id));
-        const isAllowedGuide = (nav: { to?: string; search?: Record<string, unknown> }) =>
-          nav.to !== "/tenant/support" ||
-          !nav.search?.guide ||
-          guideIds.has(String(nav.search.guide));
+        const isAllowedNav = (nav: { to?: string; search?: Record<string, unknown> }) => {
+          if (
+            nav.to === "/tenant/support" &&
+            nav.search?.guide &&
+            !guideIds.has(String(nav.search.guide))
+          ) {
+            return false;
+          }
+          if ((staffPortal || !canFinance) && isFinanceNavigation(nav)) return false;
+          return true;
+        };
         const assistant: FeezoThreadMessage = {
           id: uid(),
           role: "assistant",
           content: res.reply,
           blocks: res.blocks.map((b) =>
-            b.type === "buttons" ? { ...b, items: b.items.filter(isAllowedGuide) } : b,
+            b.type === "buttons" ? { ...b, items: b.items.filter(isAllowedNav) } : b,
           ),
-          pendingActions: res.pendingActions,
-          navigations: res.navigations.filter(isAllowedGuide),
+          pendingActions: res.pendingActions.filter(
+            (a) => !((staffPortal || !canFinance) && isFinancePendingAction(a)),
+          ),
+          navigations: res.navigations.filter(isAllowedNav),
           model: res.model,
         };
         setMessages((prev) => [...prev, assistant]);
         // Keep chat open with View button / profile card — user taps View to open.
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Feezo request failed";
-        const offline = buildOfflineHelpReply(trimmed, helpGuides, locale);
+        const offline = buildOfflineHelpReply(trimmed, helpGuides, locale, session);
         if (offline) {
           setMessages((prev) => [
             ...prev,
@@ -298,7 +344,7 @@ export function useFeezoAssistant() {
         setBusy(false);
       }
     },
-    [busy, helpGuides, locale, messages, pathname, searchStr],
+    [busy, canFinance, helpGuides, locale, messages, pathname, searchStr, session, staffPortal],
   );
 
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);

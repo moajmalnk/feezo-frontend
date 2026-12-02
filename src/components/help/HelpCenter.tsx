@@ -40,7 +40,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
-import { useAuth } from "@/lib/auth";
+import { isStaffSelfPortalSession, useAuth } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { askFeezo } from "@/lib/feezo-ai-bridge";
 import { canUseHelpAccess } from "@/lib/help/access";
@@ -51,6 +51,7 @@ import {
   HELP_FAQS,
   HELP_GUIDES,
   HELP_QUICK_TASKS,
+  HELP_QUICK_TASKS_TEACHER,
   HELP_VIDEOS,
   type HelpCategoryId,
   type HelpFaq,
@@ -75,6 +76,11 @@ const QUICK_TASK_ICONS: Record<string, LucideIcon> = {
   "salary-setup": Wallet,
   "team-users": Users,
   "monthly-close": CalendarCheck,
+  "teacher-home": GraduationCap,
+  "student-attendance": CalendarCheck,
+  "student-profile": Users,
+  "ai-assistant": Sparkles,
+  "live-support": LifeBuoy,
 };
 
 const ACCOUNTS_WORKFLOWS: {
@@ -170,9 +176,14 @@ export function HelpCenter() {
   const askAi = useCallback(
     (prompt?: string) => {
       const text = (prompt ?? query).trim();
-      askFeezo(text || "Help me set up my school in Feezo step by step.");
+      askFeezo(
+        text ||
+          (isStaffSelfPortalSession(session)
+            ? "How do I mark attendance for my class students?"
+            : "Help me set up my school in Feezo step by step."),
+      );
     },
-    [query],
+    [query, session],
   );
 
   const onSubmit = (e: FormEvent) => {
@@ -197,7 +208,10 @@ export function HelpCenter() {
     () => (category === "all" ? guides : guides.filter((g) => g.category === category)),
     [category, guides],
   );
-  const quickTasks = HELP_QUICK_TASKS.filter((t) => guideById.has(t.guideId));
+  const staffPortal = isStaffSelfPortalSession(session);
+  const quickTasks = (staffPortal ? HELP_QUICK_TASKS_TEACHER : HELP_QUICK_TASKS).filter((t) =>
+    guideById.has(t.guideId),
+  );
   const reduceMotion = useReducedMotion();
   const fadeUp = reduceMotion
     ? undefined
@@ -355,9 +369,9 @@ export function HelpCenter() {
         />
       ) : (
         <>
-          <SetupChecklist onOpenGuide={openGuide} />
+          {!staffPortal ? <SetupChecklist onOpenGuide={openGuide} /> : null}
 
-          {ACCOUNTS_WORKFLOWS.some((w) => guideById.has(w.guideId)) ? (
+          {!staffPortal && ACCOUNTS_WORKFLOWS.some((w) => guideById.has(w.guideId)) ? (
             <section
               className={cn(glassCardClass, "w-full p-4 sm:p-5")}
               aria-labelledby="accounts-workflows-title"

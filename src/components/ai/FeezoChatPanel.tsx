@@ -1,7 +1,10 @@
 import {
   BarChart3,
   BookOpen,
+  Calendar,
+  ClipboardList,
   CreditCard,
+  GraduationCap,
   Headset,
   Loader2,
   Maximize2,
@@ -13,6 +16,7 @@ import {
   Search,
   Send,
   Sparkles,
+  UserRound,
   Users,
   Wallet,
   X,
@@ -27,6 +31,7 @@ import { FeezoMessageRenderer } from "@/components/ai/FeezoMessageRenderer";
 import { FeezoRichText } from "@/components/ai/FeezoRichText";
 import type { useFeezoAssistant } from "@/components/ai/useFeezoAssistant";
 import { useFeezoVoice } from "@/components/ai/useFeezoVoice";
+import { isStaffSelfPortalSession, useAuth } from "@/lib/auth";
 import { buildFeezoFollowUps } from "@/lib/feezo-followups";
 import { resolveMediaUrl } from "@/lib/media";
 import { schoolInitials, useTenantStore } from "@/lib/tenant-store";
@@ -123,6 +128,84 @@ const TIPS_ML: Tip[] = [
   },
 ];
 
+const TEACHER_TIPS_EN: Tip[] = [
+  {
+    label: "Mark my students",
+    description: "Open attendance for your classes",
+    prompt: "How do I mark attendance for my class students?",
+    icon: ClipboardList,
+  },
+  {
+    label: "My students",
+    description: "Find someone in your class roster",
+    prompt: "How do I open my class students list?",
+    icon: GraduationCap,
+  },
+  {
+    label: "My attendance",
+    description: "Record or update your staff attendance",
+    prompt: "How do I record my own attendance for this month?",
+    icon: Calendar,
+  },
+  {
+    label: "My profile",
+    description: "Open your staff profile card",
+    prompt: "Open my staff profile",
+    icon: UserRound,
+  },
+  {
+    label: "Teacher home",
+    description: "Tour of the teacher dashboard",
+    prompt: "Explain my teacher home — classes, roster and attendance",
+    icon: BookOpen,
+  },
+  {
+    label: "Get help",
+    description: "Support guides for class teachers",
+    prompt: "Where are the help guides for teachers?",
+    icon: Headset,
+  },
+];
+
+const TEACHER_TIPS_ML: Tip[] = [
+  {
+    label: "ക്ലാസ് അറ്റൻഡൻസ്",
+    description: "എന്റെ ക്ലാസ് റോൾ മാർക്ക് ചെയ്യുക",
+    prompt: "എന്റെ ക്ലാസ് വിദ്യാർത്ഥികളുടെ അറ്റൻഡൻസ് എങ്ങനെ മാർക്ക് ചെയ്യാം?",
+    icon: ClipboardList,
+  },
+  {
+    label: "എന്റെ വിദ്യാർത്ഥികൾ",
+    description: "ക്ലാസ് റോസ്റ്റർ തുറക്കുക",
+    prompt: "എന്റെ ക്ലാസ് വിദ്യാർത്ഥികളുടെ ലിസ്റ്റ് എങ്ങനെ തുറക്കാം?",
+    icon: GraduationCap,
+  },
+  {
+    label: "എന്റെ അറ്റൻഡൻസ്",
+    description: "സ്റ്റാഫ് അറ്റൻഡൻസ് രേഖപ്പെടുത്തുക",
+    prompt: "ഈ മാസത്തെ എന്റെ അറ്റൻഡൻസ് എങ്ങനെ രേഖപ്പെടുത്താം?",
+    icon: Calendar,
+  },
+  {
+    label: "എന്റെ പ്രൊഫൈൽ",
+    description: "സ്റ്റാഫ് പ്രൊഫൈൽ തുറക്കുക",
+    prompt: "എന്റെ സ്റ്റാഫ് പ്രൊഫൈൽ തുറക്കൂ",
+    icon: UserRound,
+  },
+  {
+    label: "ടീച്ചർ ഹോം",
+    description: "ടീച്ചർ ഡാഷ്ബോർഡ് ടൂർ",
+    prompt: "എന്റെ ടീച്ചർ ഹോം വിശദീകരിക്കൂ — ക്ലാസുകൾ, റോസ്റ്റർ, അറ്റൻഡൻസ്",
+    icon: BookOpen,
+  },
+  {
+    label: "സഹായം",
+    description: "ടീച്ചർ ഹെൽപ്പ് ഗൈഡുകൾ",
+    prompt: "ടീച്ചർമാർക്കുള്ള ഹെൽപ്പ് ഗൈഡുകൾ എവിടെ?",
+    icon: Headset,
+  },
+];
+
 const FULLSCREEN_KEY = "feezo.ai.fullscreen.v1";
 
 function FeezoMark({ className }: { className?: string }) {
@@ -200,6 +283,8 @@ export function FeezoChatPanel({ assistant }: Props) {
     regenerate,
   } = assistant;
 
+  const { session } = useAuth();
+  const staffPortal = isStaffSelfPortalSession(session);
   const { schoolDetails, activeBranch, academicYear } = useTenantStore();
   const schoolName = schoolDetails.name?.trim() || "Your school";
   const campusName = activeBranch?.name?.trim() || "";
@@ -275,7 +360,13 @@ export function FeezoChatPanel({ assistant }: Props) {
 
   if (!mounted || !open) return null;
 
-  const tips = locale === "ml" ? TIPS_ML : TIPS_EN;
+  const tips = staffPortal
+    ? locale === "ml"
+      ? TEACHER_TIPS_ML
+      : TEACHER_TIPS_EN
+    : locale === "ml"
+      ? TIPS_ML
+      : TIPS_EN;
   const title = locale === "ml" ? "ഫീസോ AI" : "Feezo AI";
   const profileLine = [schoolName, campusName].filter(Boolean).join(" · ");
   const subtitle = profileLine
@@ -283,8 +374,12 @@ export function FeezoChatPanel({ assistant }: Props) {
       ? `${profileLine} · ${academicYear}`
       : profileLine
     : locale === "ml"
-      ? "സ്കൂൾ അസിസ്റ്റന്റ്"
-      : "School operations assistant";
+      ? staffPortal
+        ? "ക്ലാസ് ടീച്ചർ അസിസ്റ്റന്റ്"
+        : "സ്കൂൾ അസിസ്റ്റന്റ്"
+      : staffPortal
+        ? "Class teacher assistant"
+        : "School operations assistant";
 
   const statusLabel = voice.listening
     ? locale === "ml"
@@ -519,9 +614,13 @@ export function FeezoChatPanel({ assistant }: Props) {
                   {locale === "ml" ? "എങ്ങനെ സഹായിക്കാം?" : "How can I help today?"}
                 </h3>
                 <p className="mx-auto mt-2 max-w-[320px] text-[12.5px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                  {locale === "ml"
-                    ? `${schoolName}-ന് വേണ്ടി ഫീസ്, വിദ്യാർത്ഥികൾ, സ്റ്റാഫ്, റിപ്പോർട്ടുകൾ — സ്ഥിരീകരണത്തിന് ശേഷം മാത്രം സേവ്.`
-                    : `Ask about fees, students, staff, or setup for ${schoolName}. Nothing saves until you verify.`}
+                  {staffPortal
+                    ? locale === "ml"
+                      ? `${schoolName}-ൽ ക്ലാസ് അറ്റൻഡൻസ്, വിദ്യാർത്ഥികൾ, എന്റെ പ്രൊഫൈൽ — സ്ഥിരീകരണത്തിന് ശേഷം മാത്രം സേവ്.`
+                      : `Ask about class attendance, your students, or My Profile at ${schoolName}. Nothing saves until you verify.`
+                    : locale === "ml"
+                      ? `${schoolName}-ന് വേണ്ടി ഫീസ്, വിദ്യാർത്ഥികൾ, സ്റ്റാഫ്, റിപ്പോർട്ടുകൾ — സ്ഥിരീകരണത്തിന് ശേഷം മാത്രം സേവ്.`
+                      : `Ask about fees, students, staff, or setup for ${schoolName}. Nothing saves until you verify.`}
                 </p>
               </div>
 
@@ -593,6 +692,7 @@ export function FeezoChatPanel({ assistant }: Props) {
                         userText: priorUser?.content ?? "",
                         assistantText: m.content,
                         navigations: m.navigations,
+                        staffPortal,
                       })
                     : [];
 
@@ -813,9 +913,13 @@ export function FeezoChatPanel({ assistant }: Props) {
                   }
                 }}
                 placeholder={
-                  locale === "ml"
-                    ? "ഇംഗ്ലീഷ് അല്ലെങ്കിൽ മലയാളത്തിൽ ചോദിക്കുക…"
-                    : "Ask about fees, students, reports…"
+                  staffPortal
+                    ? locale === "ml"
+                      ? "അറ്റൻഡൻസ്, വിദ്യാർത്ഥികൾ, പ്രൊഫൈൽ…"
+                      : "Ask about attendance, students, profile…"
+                    : locale === "ml"
+                      ? "ഇംഗ്ലീഷ് അല്ലെങ്കിൽ മലയാളത്തിൽ ചോദിക്കുക…"
+                      : "Ask about fees, students, reports…"
                 }
                 className={cn(
                   "max-h-[128px] min-h-[40px] flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[13.5px] leading-snug",

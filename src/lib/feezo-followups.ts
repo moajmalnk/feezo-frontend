@@ -12,6 +12,8 @@ type BuildOpts = {
   userText: string;
   assistantText: string;
   navigations?: FeezoNavigation[];
+  /** Class-teacher portal — avoid finance follow-ups. */
+  staffPortal?: boolean;
 };
 
 function hay(...parts: string[]) {
@@ -27,7 +29,7 @@ function includesAny(text: string, needles: string[]) {
  * Prefer “how / what / where” questions — not “Open …” (those are already CTAs).
  */
 export function buildFeezoFollowUps(opts: BuildOpts): FeezoFollowUp[] {
-  const { locale, userText, assistantText, navigations } = opts;
+  const { locale, userText, assistantText, navigations, staffPortal } = opts;
   const text = hay(userText, assistantText);
   const ml = locale === "ml";
 
@@ -254,28 +256,55 @@ export function buildFeezoFollowUps(opts: BuildOpts): FeezoFollowUp[] {
 
   // Defaults when topic is unclear — always leave useful questions.
   if (out.length < 2) {
-    push(out, {
-      label: ml ? "ഇപ്പോഴത്തെ സാമ്പത്തിക സ്ഥിതി?" : "What is our financial status?",
-      prompt: ml
-        ? "ഇപ്പോഴത്തെ സാമ്പത്തിക സ്ഥിതി ചുരുക്കി പറയൂ"
-        : "What is our current financial status? Summarize briefly.",
-    });
-    push(out, {
-      label: ml ? "കുടിശ്ശിക ആരൊക്കെയുണ്ട്?" : "Who has overdue fees?",
-      prompt: ml ? "കുടിശ്ശികയുള്ള വിദ്യാർത്ഥികൾ ആരൊക്കെയുണ്ട്?" : "Who has overdue fees right now?",
-    });
-    push(out, {
-      label: ml ? "സ്കൂൾ സെറ്റപ്പ് അടുത്ത ഘട്ടം?" : "What’s next for school setup?",
-      prompt: ml
-        ? "സ്കൂൾ സെറ്റപ്പ് പൂർത്തിയാക്കാൻ അടുത്ത ഘട്ടം എന്താണ്?"
-        : "What is the next step to finish school setup?",
-    });
-    push(out, {
-      label: ml ? "Global Search എങ്ങനെ?" : "How does Global Search work?",
-      prompt: ml
-        ? "Global Search (⌘K) ഉപയോഗിച്ച് പേജുകളും വിദ്യാർത്ഥികളും കണ്ടെത്തുന്നത് എങ്ങനെ?"
-        : "How do I find pages and students with Global Search (⌘K)?",
-    });
+    if (staffPortal) {
+      push(out, {
+        label: ml ? "ക്ലാസ് അറ്റൻഡൻസ് എങ്ങനെ?" : "How do I mark class attendance?",
+        prompt: ml
+          ? "എന്റെ ക്ലാസ് വിദ്യാർത്ഥികളുടെ അറ്റൻഡൻസ് എങ്ങനെ മാർക്ക് ചെയ്യാം?"
+          : "How do I mark attendance for my class students?",
+      });
+      push(out, {
+        label: ml ? "എന്റെ വിദ്യാർത്ഥികൾ എവിടെ?" : "Where are my students?",
+        prompt: ml
+          ? "എന്റെ ക്ലാസ് വിദ്യാർത്ഥികളുടെ ലിസ്റ്റ് എങ്ങനെ തുറക്കാം?"
+          : "How do I open my class students list?",
+      });
+      push(out, {
+        label: ml ? "എന്റെ അറ്റൻഡൻസ്?" : "How do I record my attendance?",
+        prompt: ml
+          ? "ഈ മാസത്തെ എന്റെ അറ്റൻഡൻസ് എങ്ങനെ രേഖപ്പെടുത്താം?"
+          : "How do I record my own attendance for this month?",
+      });
+      push(out, {
+        label: ml ? "ഹെൽപ്പ് ഗൈഡുകൾ?" : "Where are the help guides?",
+        prompt: ml
+          ? "ടീച്ചർമാർക്കുള്ള ഹെൽപ്പ് ഗൈഡുകൾ എവിടെ?"
+          : "Where are the help guides for teachers?",
+      });
+    } else {
+      push(out, {
+        label: ml ? "ഇപ്പോഴത്തെ സാമ്പത്തിക സ്ഥിതി?" : "What is our financial status?",
+        prompt: ml
+          ? "ഇപ്പോഴത്തെ സാമ്പത്തിക സ്ഥിതി ചുരുക്കി പറയൂ"
+          : "What is our current financial status? Summarize briefly.",
+      });
+      push(out, {
+        label: ml ? "കുടിശ്ശിക ആരൊക്കെയുണ്ട്?" : "Who has overdue fees?",
+        prompt: ml ? "കുടിശ്ശികയുള്ള വിദ്യാർത്ഥികൾ ആരൊക്കെയുണ്ട്?" : "Who has overdue fees right now?",
+      });
+      push(out, {
+        label: ml ? "സ്കൂൾ സെറ്റപ്പ് അടുത്ത ഘട്ടം?" : "What’s next for school setup?",
+        prompt: ml
+          ? "സ്കൂൾ സെറ്റപ്പ് പൂർത്തിയാക്കാൻ അടുത്ത ഘട്ടം എന്താണ്?"
+          : "What is the next step to finish school setup?",
+      });
+      push(out, {
+        label: ml ? "Global Search എങ്ങനെ?" : "How does Global Search work?",
+        prompt: ml
+          ? "Global Search (⌘K) ഉപയോഗിച്ച് പേജുകളും വിദ്യാർത്ഥികളും കണ്ടെത്തുന്നത് എങ്ങനെ?"
+          : "How do I find pages and students with Global Search (⌘K)?",
+      });
+    }
   }
 
   return out.slice(0, 4);

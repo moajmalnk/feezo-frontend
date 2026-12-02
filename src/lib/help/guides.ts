@@ -49,6 +49,8 @@ export type HelpStep = {
   tip?: string;
   /** Caution callout under the step (stronger than tip). */
   warning?: string;
+  /** Hide this step when the viewer lacks access (e.g. Collect for teachers). */
+  access?: HelpAccess;
 };
 
 export type HelpFlowchartSpec = {
@@ -195,6 +197,46 @@ export const HELP_GUIDES: HelpGuide[] = [
     related: ["receive-payment", "google-sign-in", "parent-portal"],
   },
   {
+    id: "teacher-home",
+    category: "start",
+    title: "Teacher home — classes, roster and attendance",
+    summary: "Your assigned classes, mark students, record your attendance, and open My Profile.",
+    minutes: 2,
+    access: { kind: "permission", key: "students" },
+    keywords: [
+      "teacher",
+      "class teacher",
+      "my students",
+      "roster",
+      "my profile",
+      "mark attendance",
+      "my attendance",
+      "teacher home",
+      "class roster",
+    ],
+    openTo: { href: "/tenant/dashboard", label: "Open Teacher home" },
+    steps: [
+      {
+        title: "Your teacher home",
+        body: "After sign-in you land on **Teacher home** with your name, assigned class chips, student count and a short class roster preview.",
+      },
+      {
+        title: "Mark my students",
+        body: "Tap **Mark my students** (or Attendance) to open the class roll for your assigned classes. Set Present / Absent and save.",
+      },
+      {
+        title: "Record my attendance",
+        body: "Tap **Record my attendance** to update your own monthly staff attendance when it is still pending.",
+      },
+      {
+        title: "Students and My Profile",
+        body: "Use the **Students** tab for your class roster, and **My Profile** for your staff card — not the full staff directory. Fee collection stays with accounts staff.",
+        tip: "Ask Feezo AI about attendance, students in your classes, or how to open a guide — it will not push finance tools you cannot use.",
+      },
+    ],
+    related: ["student-attendance", "student-profile", "ai-assistant", "live-support"],
+  },
+  {
     id: "ai-assistant",
     category: "start",
     title: "Ask the Feezo AI assistant",
@@ -208,15 +250,15 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         title: "Ask in plain words",
-        body: "Try “Show overdue fees”, “Open biometric devices”, or “How do I sign in with Google?”. Feezo can open the right screen or guide for you.",
+        body: "Admins can try “Show overdue fees” or “Open biometric devices”. Teachers can ask “How do I mark my class attendance?” or “Open my students”. Feezo opens the right screen or guide.",
       },
       {
         title: "How-to answers",
-        body: "For setup questions it uses the same Support guides you see under **Support** — short steps with exact button names.",
+        body: "For setup questions it uses the same Support guides you see under **Support** — short steps with exact button names. If the AI is offline, it still answers from those guides.",
         tip: "Prefer English or Malayalam; Feezo matches the language you write in.",
       },
     ],
-    related: ["workspace-tour", "biometric-devices", "google-sign-in", "live-support"],
+    related: ["teacher-home", "workspace-tour", "biometric-devices", "google-sign-in", "live-support"],
   },
 
   /* --------------------------------- Students -------------------------------- */
@@ -295,17 +337,23 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Check fees",
         body: "The Payments tab shows Total Fee, Total Paid and Total Due, plus every installment with its status. Download report for parents gives a printable statement.",
         image: IMG.studentPayments,
+        access: { kind: "finance", view: "receive" },
       },
       {
         title: "Collect from the profile",
         body: "Tap Collect to open Receive payment with the student already selected.",
+        access: { kind: "finance", view: "receive" },
+      },
+      {
+        title: "Review the profile",
+        body: "Open a student to see class, guardian contacts, attendance history and documents. Teachers use this for class roster details — fee collection stays with accounts staff.",
       },
       {
         title: "Edit details",
         body: "Tap Edit Profile to change name, class, guardian, bus point or documents. Use the Documents tab to keep ID copies and certificates.",
       },
     ],
-    related: ["receive-payment", "bulk-actions"],
+    related: ["receive-payment", "bulk-actions", "teacher-home"],
   },
   {
     id: "bulk-actions",
@@ -2055,4 +2103,13 @@ export const HELP_QUICK_TASKS: QuickTask[] = [
   { label: "Set fee structure", guideId: "classes-fees" },
   { label: "Add a team login", guideId: "team-users" },
   { label: "Back up to Drive", guideId: "cloud-backup" },
+];
+
+/** Class-teacher / staff-self portal shortcuts (no finance or school setup). */
+export const HELP_QUICK_TASKS_TEACHER: QuickTask[] = [
+  { label: "Teacher home", guideId: "teacher-home" },
+  { label: "Mark attendance", guideId: "student-attendance" },
+  { label: "Student profile", guideId: "student-profile" },
+  { label: "Ask Feezo AI", guideId: "ai-assistant" },
+  { label: "Live support", guideId: "live-support" },
 ];

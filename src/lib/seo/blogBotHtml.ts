@@ -37,7 +37,7 @@ function sanitizeContentHtml(html: string): string {
 }
 
 function getAuthorName(blog: BlogAdminDetail): string {
-  return blog.author?.fullName || blog.author?.username || "Feezo Team";
+  return blog.author?.fullName || blog.author?.username || "Jubairiya Seo Expert";
 }
 
 export function resolveBlogMediaUrl(url?: string | null): string | null {

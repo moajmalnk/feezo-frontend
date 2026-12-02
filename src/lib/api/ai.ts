@@ -68,6 +68,8 @@ export type FeezoPageContext = {
   path?: string;
   /** Help guide id open on the Support page. */
   guide?: string;
+  /** Class-teacher / staff-self portal — scope tools & copy away from finance. */
+  audience?: "admin" | "teacher";
 };
 
 export async function apiAiChat(input: {

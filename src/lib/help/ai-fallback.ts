@@ -1,4 +1,6 @@
 import type { FeezoLocale, FeezoNavigation } from "@/lib/api/ai";
+import type { Session } from "@/lib/auth";
+import { guideForSession } from "@/lib/help/access";
 import type { HelpGuide } from "@/lib/help/guides";
 import { searchHelp } from "@/lib/help/search";
 
@@ -12,9 +14,11 @@ export function buildOfflineHelpReply(
   query: string,
   guides: HelpGuide[],
   locale: FeezoLocale,
+  session?: Session | null,
 ): OfflineHelpReply | null {
   const { guides: hits, terms } = searchHelp(query, guides, { loose: true });
-  const top = hits[0];
+  const topHit = hits[0];
+  const top = topHit && session !== undefined ? guideForSession(topHit, session) : topHit;
   if (!top && !terms.length) return null;
 
   const lines: string[] = [];

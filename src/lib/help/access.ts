@@ -7,7 +7,7 @@ import {
   type Session,
 } from "@/lib/auth";
 import { financeViewPath, isFinanceTab } from "@/lib/finance-tabs";
-import type { HelpAccess } from "@/lib/help/guides";
+import type { HelpAccess, HelpGuide, HelpStep } from "@/lib/help/guides";
 
 export function canUseHelpAccess(
   session: Session | null | undefined,
@@ -27,6 +27,22 @@ export function canUseHelpAccess(
         ? sessionCanAccessSettingsTab(session, access.tab)
         : sessionCanAccessSettings(session);
   }
+}
+
+/** Drop steps the viewer cannot act on (e.g. Collect for teachers without finance). */
+export function filterHelpStepsForSession(
+  steps: HelpStep[],
+  session: Session | null | undefined,
+): HelpStep[] {
+  return steps.filter((step) => canUseHelpAccess(session, step.access));
+}
+
+/** Guide copy with session-filtered steps for Support UI and offline AI. */
+export function guideForSession(
+  guide: HelpGuide,
+  session: Session | null | undefined,
+): HelpGuide {
+  return { ...guide, steps: filterHelpStepsForSession(guide.steps, session) };
 }
 
 /** Split an in-app href like `/tenant/finance/receive` for `navigate({ to, search })`. */

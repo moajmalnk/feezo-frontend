@@ -29,6 +29,15 @@ function describeAccess(access?: HelpAccess): string | undefined {
   return access.tab ? `Needs Settings access (${access.tab} tab)` : "Needs Settings access";
 }
 
+function serializeAccess(access?: HelpAccess) {
+  if (!access) return undefined;
+  if (access.kind === "permission") return { kind: "permission", key: access.key };
+  if (access.kind === "finance") {
+    return access.view ? { kind: "finance", view: access.view } : { kind: "finance" };
+  }
+  return access.tab ? { kind: "settings", tab: access.tab } : { kind: "settings" };
+}
+
 const kb = {
   version: 1,
   generatedAt: new Date().toISOString(),
@@ -43,10 +52,17 @@ const kb = {
     procedure: g.procedure,
     flowchartTitle: g.flowchart?.title,
     requires: describeAccess(g.access),
+    access: serializeAccess(g.access),
     warning: g.warning,
     openTo: g.openTo,
     related: g.related,
-    steps: g.steps.map((s) => ({ title: s.title, body: s.body, tip: s.tip, warning: s.warning })),
+    steps: g.steps.map((s) => ({
+      title: s.title,
+      body: s.body,
+      tip: s.tip,
+      warning: s.warning,
+      access: serializeAccess(s.access),
+    })),
   })),
   faqs: HELP_FAQS.map((f) => ({
     id: f.id,
