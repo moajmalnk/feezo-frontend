@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   Copy,
+  Eye,
+  Globe2,
   Link2,
   Loader2,
   Pencil,
@@ -13,7 +15,6 @@ import {
   RefreshCcw,
   ShieldCheck,
   Trash2,
-  Eye,
   Tag,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -611,32 +612,61 @@ export function BlogsView() {
                       {formatDate(blog.updatedAt)}
                     </td>
                     <td className="py-3">
-                      <div className="flex items-center gap-1">
-                        <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="View live">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-full px-2.5 text-[11px] font-semibold"
+                        >
                           <a
-                            href={
-                              blog.published
-                                ? `/blog/${blog.slug}`
-                                : `/blog/${blog.slug}?preview=1`
-                            }
+                            href={`/blog/${blog.slug}?preview=1`}
                             target="_blank"
                             rel="noreferrer"
-                            aria-label={
-                              blog.published ? "View published blog" : "Preview draft"
-                            }
-                            title={
-                              blog.published ? "View live blog" : "Preview draft"
-                            }
+                            aria-label="Preview blog"
+                            title="Preview (draft/staff view)"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="mr-1 h-3.5 w-3.5" />
+                            Preview
                           </a>
                         </Button>
+                        {blog.published ? (
+                          <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className="h-8 rounded-full px-2.5 text-[11px] font-semibold text-emerald-800"
+                          >
+                            <a
+                              href={`/blog/${blog.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label="Open live blog"
+                              title="Live public URL"
+                            >
+                              <Globe2 className="mr-1 h-3.5 w-3.5" />
+                              Live
+                            </a>
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 rounded-full px-2.5 text-[11px] font-semibold"
+                            disabled
+                            title="Publish the post to open the live URL"
+                          >
+                            <Globe2 className="mr-1 h-3.5 w-3.5" />
+                            Live
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          title="Copy post URL"
+                          title="Copy live post URL"
                           aria-label="Copy post URL"
                           onClick={() => void copyText("Post URL", liveUrl)}
                         >

@@ -907,19 +907,39 @@ export function BlogEditorView({
         </div>
         <div className="flex flex-wrap gap-2">
           {slug.trim() ? (
-            <Button type="button" variant="outline" className="rounded-full" asChild>
-              <a
-                href={
-                  published && canPublish
-                    ? `/blog/${slug.trim()}`
-                    : `/blog/${slug.trim()}?preview=1`
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                Preview
-              </a>
-            </Button>
+            <>
+              <Button type="button" variant="outline" className="rounded-full" asChild>
+                <a
+                  href={`/blog/${slug.trim()}?preview=1`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Preview
+                </a>
+              </Button>
+              {published ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full text-emerald-800"
+                  asChild
+                >
+                  <a href={`/blog/${slug.trim()}`} target="_blank" rel="noreferrer">
+                    Live
+                  </a>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full"
+                  disabled
+                  title="Publish to open the live URL"
+                >
+                  Live
+                </Button>
+              )}
+            </>
           ) : null}
           {!isNew && (
             <Button
