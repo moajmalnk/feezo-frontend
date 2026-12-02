@@ -18,7 +18,12 @@ import {
 } from "@/lib/api/tenant-sync";
 import { getApiToken } from "@/lib/api/client";
 import { prefetchDashboardSummary } from "@/lib/api/dashboard";
-import { readSession, sessionCanAccessBranch } from "@/lib/auth";
+import {
+  isStaffSelfPortalSession,
+  readSession,
+  sessionCanAccessBranch,
+} from "@/lib/auth";
+import { SEED_NOTIFICATIONS_TEACHER } from "@/lib/notification-scope";
 import {
   apiDeleteFeeTerm,
   apiSyncAcademicYears,
@@ -5733,9 +5738,12 @@ export function TenantStoreProvider({
   });
   const [dashboardTodos, setDashboardTodos] = useState<string[]>([...DEFAULT_DASHBOARD_TODOS]);
   const [dashboardNote, setDashboardNote] = useState("");
-  const [notifications, setNotifications] = useState<TenantNotification[]>(() =>
-    liveApi ? (cachedSnapshot?.notifications ?? []) : [...SEED_NOTIFICATIONS],
-  );
+  const [notifications, setNotifications] = useState<TenantNotification[]>(() => {
+    if (liveApi) return cachedSnapshot?.notifications ?? [];
+    return isStaffSelfPortalSession(readSession())
+      ? [...SEED_NOTIFICATIONS_TEACHER]
+      : [...SEED_NOTIFICATIONS];
+  });
   const [branches, setBranches] = useState<CampusBranch[]>(() =>
     liveApi ? (cachedSnapshot?.branches ?? []) : [...SEED_BRANCHES],
   );
@@ -6219,6 +6227,8 @@ export function TenantStoreProvider({
 
   useEffect(() => {
     if (!hydrated) return;
+    // Teachers don't manage transport docs — skip client-only expiry alerts.
+    if (isStaffSelfPortalSession(readSession())) return;
     setNotifications((prev) => {
       const next = mergeVehicleExpiryNotifications(prev, transportVehicles);
       const fingerprint = (list: TenantNotification[]) =>
@@ -6845,7 +6855,10 @@ export function TenantStoreProvider({
     setSchoolDetails(SEED_SCHOOL_DETAILS);
     setDashboardTodos([...DEFAULT_DASHBOARD_TODOS]);
     setDashboardNote("");
-    setNotifications([...SEED_NOTIFICATIONS]);
+    const seedNotes = isStaffSelfPortalSession(readSession())
+      ? [...SEED_NOTIFICATIONS_TEACHER]
+      : [...SEED_NOTIFICATIONS];
+    setNotifications(seedNotes);
     setBranches([...SEED_BRANCHES]);
     setActiveBranchIdState(SEED_BRANCHES[0]?.id ?? "");
     writeSnapshot({
@@ -6869,7 +6882,7 @@ export function TenantStoreProvider({
       schoolDetails: SEED_SCHOOL_DETAILS,
       dashboardTodos: [...DEFAULT_DASHBOARD_TODOS],
       dashboardNote: "",
-      notifications: [...SEED_NOTIFICATIONS],
+      notifications: seedNotes,
       tenantUsers: SEED_TENANT_USERS,
       branches: [...SEED_BRANCHES],
       activeBranchId: SEED_BRANCHES[0]?.id ?? "",

@@ -15,7 +15,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -64,6 +64,7 @@ import {
 import { apiMe } from "@/lib/api/auth";
 import { apiFetchDashboardSummary } from "@/lib/api/dashboard";
 import { resolveMediaUrl } from "@/lib/media";
+import { filterNotificationsForSession } from "@/lib/notification-scope";
 import {
   normalizePlanFlags,
   planAllowsGlobalSearch,
@@ -307,7 +308,10 @@ function TenantMobileHeader() {
     "/tenant/settings": "Settings",
   };
   const activeKey = Object.keys(NAV_LABELS).find((k) => pathname.startsWith(k));
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = useMemo(
+    () => filterNotificationsForSession(notifications, session).filter((n) => !n.read).length,
+    [notifications, session],
+  );
   const tenantName = schoolDetails.name || session?.tenantName || "Silver Hills Global";
   const sectionLabel = onNotifications
     ? "Notifications"

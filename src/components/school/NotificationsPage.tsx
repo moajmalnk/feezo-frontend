@@ -14,6 +14,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { OrganicCard } from "@/components/ui/organic-card";
+import {
+  isStaffSelfPortalSession,
+  sessionHasAnyFinance,
+  useAuth,
+} from "@/lib/auth";
+import { filterNotificationsForSession } from "@/lib/notification-scope";
 import type { TenantNotification } from "@/lib/tenant-store";
 import { useTenantStore } from "@/lib/tenant-store";
 import { cn } from "@/lib/utils";
@@ -53,18 +59,26 @@ const categoryMeta: Record<
 
 export function NotificationsPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
   const { notifications, setNotifications } = useTenantStore();
   const [filter, setFilter] = useState<FilterKey>("all");
   const [confirmMarkAllOpen, setConfirmMarkAllOpen] = useState(false);
+  const staffPortal = isStaffSelfPortalSession(session);
+  const canFinance = sessionHasAnyFinance(session);
 
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const scoped = useMemo(
+    () => filterNotificationsForSession(notifications, session),
+    [notifications, session],
+  );
+
+  const unreadCount = useMemo(() => scoped.filter((n) => !n.read).length, [scoped]);
 
   const visible = useMemo(() => {
-    const list = [...notifications].sort(
+    const list = [...scoped].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
     return filter === "unread" ? list.filter((n) => !n.read) : list;
-  }, [filter, notifications]);
+  }, [filter, scoped]);
 
   const markRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
@@ -82,9 +96,22 @@ export function NotificationsPage() {
     if (!notification.href) return;
     try {
       const url = new URL(notification.href, window.location.origin);
+      let path = url.pathname;
       const search = Object.fromEntries(url.searchParams.entries());
+      // Teachers: Staff Directory links become My Profile; block finance deep-links.
+      if (staffPortal || !canFinance) {
+        if (path.startsWith("/tenant/finance")) return;
+        if (path.startsWith("/tenant/staff") && !search.id) {
+          const selfId = session?.staffId?.trim();
+          if (selfId) search.id = selfId;
+        }
+        if (path.startsWith("/tenant/settings") && staffPortal) {
+          path = "/tenant/support";
+          Object.keys(search).forEach((k) => delete search[k]);
+        }
+      }
       navigate({
-        to: url.pathname,
+        to: path,
         search: Object.keys(search).length ? search : undefined,
       });
     } catch {
@@ -167,7 +194,9 @@ export function NotificationsPage() {
             <p className="mt-1 text-[12px] text-black/55 dark:text-zinc-400">
               {filter === "unread"
                 ? "Unread alerts will appear here"
-                : "New alerts will show up in this feed"}
+                : staffPortal
+                  ? "Class admissions, attendance tips, and your profile alerts show here"
+                  : "New alerts will show up in this feed"}
             </p>
           </div>
         ) : (

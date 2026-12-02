@@ -101,6 +101,7 @@ import {
 } from "@/lib/permissions";
 import { financeViewFromPathname, isFinanceTab } from "@/lib/finance-tabs";
 import { resolveMediaUrl } from "@/lib/media";
+import { filterNotificationsForSession } from "@/lib/notification-scope";
 import { WorkspaceOpeningScreen } from "@/components/school/TenantDirectorySkeleton";
 import { cn, glassInsetClass, glassPanelClass } from "@/lib/utils";
 
@@ -1086,7 +1087,10 @@ export function TenantDesktopTopBar() {
     setAddMonthKey(next);
     setAddEndMonthKey(defaultClosingMonthKey(next));
   };
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = useMemo(
+    () => filterNotificationsForSession(notifications, session).filter((n) => !n.read).length,
+    [notifications, session],
+  );
   const tenantName = schoolDetails.name || session?.tenantName || "Silver Hills Global";
   const selectableYears = useMemo(
     () => academicYears.filter((y) => !closedAcademicYears.includes(y) || y === academicYear),
