@@ -1,9 +1,9 @@
-import type { BlogAdminDetail, ContentBlockPayload, TableData } from "@/lib/api/blogs";
+import type { BlogAdminDetail, ContentBlockPayload, TableData } from "../api/blogs";
 import {
   BLOG_SERP_TITLE_MAX,
   formatBlogSerpTitle,
   normalizeBlogTitleWhitespace,
-} from "@/lib/seo/blogSerpTitle";
+} from "./blogSerpTitle";
 
 /** Keep edge middleware free of browser-only API client imports. */
 export const BLOG_SITE_ORIGIN = "https://www.feezo.app";
