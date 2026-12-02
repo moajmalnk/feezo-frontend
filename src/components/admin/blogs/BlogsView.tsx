@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
+  Copy,
+  Link2,
   Loader2,
   Pencil,
   Plus,
@@ -51,9 +53,16 @@ import {
   type BlogAdmin,
   type BlogCategory,
 } from "@/lib/api/blogs";
+import {
+  fetchBlogSeoDashboard,
+  type BlogSeoDashboardRow,
+} from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+const BLOG_SITE_ORIGIN = "https://www.feezo.app";
+const BLOG_SITEMAP_URL = `${BLOG_SITE_ORIGIN}/sitemap.xml`;
 
 function formatDate(value: string) {
   try {
@@ -63,9 +72,66 @@ function formatDate(value: string) {
   }
 }
 
+function blogPublicUrl(slug: string, published: boolean) {
+  const path = `${BLOG_SITE_ORIGIN}/blog/${slug}`;
+  return published ? path : `${path}?preview=1`;
+}
+
+async function copyText(label: string, value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(`${label} copied`);
+  } catch {
+    toast.error(`Could not copy ${label.toLowerCase()}`);
+  }
+}
+
+function indexStatusForBlog(
+  blog: BlogAdmin,
+  seo: BlogSeoDashboardRow | undefined,
+): { label: string; detail?: string; tone: "green" | "amber" | "red" | "muted" } {
+  if (!blog.published) {
+    return { label: "Draft", tone: "muted", detail: "Publish to enter sitemap / GSC" };
+  }
+  if (!seo) {
+    return { label: "No check yet", tone: "muted", detail: "Open SEO Checks → Re-run" };
+  }
+  if (!seo.index) {
+    return {
+      label: "Scheduled",
+      tone: "amber",
+      detail: seo.pendingJobs > 0 ? `${seo.pendingJobs} job(s) pending` : "GSC day check queued",
+    };
+  }
+  if (seo.index.indexed === true) {
+    return {
+      label: "Indexed",
+      tone: "green",
+      detail: `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
+    };
+  }
+  if (seo.index.indexed === false) {
+    return {
+      label: "Not indexed",
+      tone: "red",
+      detail:
+        seo.index.coverageState ||
+        `Day ${seo.index.dayOffset} · check GSC / SEO Checks`,
+    };
+  }
+  return {
+    label: seo.index.coverageState || "Pending",
+    tone: "amber",
+    detail: `Day ${seo.index.dayOffset}`,
+  };
+}
+
 export function BlogsView() {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [blogs, setBlogs] = useState<BlogAdmin[]>([]);
+  const [seoByBlogId, setSeoByBlogId] = useState<Record<number, BlogSeoDashboardRow>>(
+    {},
+  );
   const [initialLoading, setInitialLoading] = useState(true);
   const [listLoading, setListLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -107,9 +173,10 @@ export function BlogsView() {
       setInitialLoading(true);
     }
     try {
-      const [cats, list] = await Promise.all([
+      const [cats, list, seo] = await Promise.all([
         fetchAdminBlogCategories(),
         fetchAdminBlogs({ page, limit: 20, search: debounced || undefined }),
+        fetchBlogSeoDashboard().catch(() => null),
       ]);
       setCategories(cats);
       setBlogs(list.data);
@@ -118,6 +185,13 @@ export function BlogsView() {
       setPublishedCount(list.publishedCount);
       setDraftCount(list.draftCount);
       setFeaturedCount(list.featuredCount);
+      if (seo?.data) {
+        const map: Record<number, BlogSeoDashboardRow> = {};
+        for (const row of seo.data) {
+          map[row.blogId] = row;
+        }
+        setSeoByBlogId(map);
+      }
       hasLoadedOnceRef.current = true;
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Unable to load blogs");
@@ -381,9 +455,21 @@ export function BlogsView() {
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-black">Blogs</h2>
-            <p className="text-sm text-black/50">Manage posts, publish status, and SEO fields.</p>
+            <p className="text-sm text-black/50">
+              Manage posts, publish status, indexing, and SEO fields.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => void copyText("Sitemap URL", BLOG_SITEMAP_URL)}
+              title={BLOG_SITEMAP_URL}
+            >
+              <Copy className="mr-1.5 h-4 w-4" />
+              Copy sitemap URL
+            </Button>
             <Button asChild className="rounded-full bg-[#0F766E] hover:bg-[#0d6560]">
               <Link to="/super-admin/blogs/new">
                 <Plus className="mr-1.5 h-4 w-4" />
@@ -411,13 +497,14 @@ export function BlogsView() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[920px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#E5E5E5] text-[11px] uppercase tracking-wide text-black/45">
                 <th className="pb-2 pr-3 font-semibold">Title</th>
                 <th className="pb-2 pr-3 font-semibold">Category</th>
                 <th className="pb-2 pr-3 font-semibold">Author</th>
                 <th className="pb-2 pr-3 font-semibold">Published</th>
+                <th className="pb-2 pr-3 font-semibold">Indexing</th>
                 <th className="pb-2 pr-3 font-semibold">Featured</th>
                 <th className="pb-2 pr-3 font-semibold">Updated</th>
                 <th className="pb-2 font-semibold">Actions</th>
@@ -441,6 +528,10 @@ export function BlogsView() {
                       <Skeleton className="h-4 w-16 bg-black/[0.05]" />
                     </td>
                     <td className="py-3 pr-3">
+                      <Skeleton className="h-4 w-20 bg-black/[0.05]" />
+                      <Skeleton className="mt-1 h-3 w-24 bg-black/[0.04]" />
+                    </td>
+                    <td className="py-3 pr-3">
                       <Skeleton className="h-4 w-10 bg-black/[0.05]" />
                     </td>
                     <td className="py-3 pr-3">
@@ -451,18 +542,24 @@ export function BlogsView() {
                         <Skeleton className="h-8 w-8 rounded-full bg-black/[0.06]" />
                         <Skeleton className="h-8 w-8 rounded-full bg-black/[0.06]" />
                         <Skeleton className="h-8 w-8 rounded-full bg-black/[0.06]" />
+                        <Skeleton className="h-8 w-8 rounded-full bg-black/[0.06]" />
                       </div>
                     </td>
                   </tr>
                 ))
               ) : blogs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-black/45">
+                  <td colSpan={8} className="py-10 text-center text-black/45">
                     No blogs yet. Create your first SEO post.
                   </td>
                 </tr>
               ) : (
-                blogs.map((blog) => (
+                blogs.map((blog) => {
+                  const seo = seoByBlogId[blog.id];
+                  const indexInfo = indexStatusForBlog(blog, seo);
+                  const liveUrl = blogPublicUrl(blog.slug, blog.published);
+                  const sitemapCheck = seo?.checks?.sitemap?.status;
+                  return (
                   <tr key={blog.id} className="border-b border-[#F0F0F0] last:border-0">
                     <td className="max-w-[280px] py-3 pr-3 font-medium text-black/85">
                       <div className="line-clamp-2">{blog.title}</div>
@@ -485,6 +582,29 @@ export function BlogsView() {
                       >
                         {blog.published ? "Published" : "Draft"}
                       </span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <div
+                        className={cn(
+                          "text-xs font-semibold",
+                          indexInfo.tone === "green" && "text-emerald-700",
+                          indexInfo.tone === "amber" && "text-amber-700",
+                          indexInfo.tone === "red" && "text-red-600",
+                          indexInfo.tone === "muted" && "text-black/45",
+                        )}
+                      >
+                        {indexInfo.label}
+                      </div>
+                      {indexInfo.detail ? (
+                        <div className="mt-0.5 max-w-[160px] truncate text-[10px] text-black/40">
+                          {indexInfo.detail}
+                        </div>
+                      ) : null}
+                      {blog.published && sitemapCheck ? (
+                        <div className="mt-0.5 text-[10px] text-black/35">
+                          Sitemap: {String(sitemapCheck)}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="py-3 pr-3 text-black/60">{blog.featured ? "Yes" : "No"}</td>
                     <td className="py-3 pr-3 tabular-nums text-black/55">
@@ -511,6 +631,17 @@ export function BlogsView() {
                             <Eye className="h-4 w-4" />
                           </a>
                         </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          title="Copy post URL"
+                          aria-label="Copy post URL"
+                          onClick={() => void copyText("Post URL", liveUrl)}
+                        >
+                          <Link2 className="h-4 w-4" />
+                        </Button>
                         <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="Edit">
                           <Link
                             to="/super-admin/blogs/$blogId"
@@ -533,7 +664,8 @@ export function BlogsView() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

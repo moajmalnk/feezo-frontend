@@ -2,6 +2,12 @@ import type {
   BlogFAQPayload,
   ContentBlockPayload,
 } from "@/lib/api/blogs";
+import {
+  BLOG_SERP_TITLE_MAX,
+  blogMetaTitleBudget,
+  formatBlogSerpTitle,
+  normalizeBlogTitleWhitespace,
+} from "@/lib/seo/blogSerpTitle";
 
 export type SeoCheckStatus = "pass" | "warn" | "fail";
 
@@ -32,8 +38,8 @@ const SEO_FIX_TIPS: Record<string, Partial<Record<SeoCheckStatus, string>>> = {
     fail: "Blog Details → Category: pick the matching topic bucket before publishing.",
   },
   meta_title: {
-    fail: "SEO → Meta title: write a click-worthy title with the keyword, under 60 characters.",
-    warn: "SEO → Meta title: keep ≤60 chars and include the focus keyword near the front.",
+    fail: "SEO → Meta title: write a click-worthy title with the keyword (SERP shows “| Feezo” when it fits ≤60).",
+    warn: `SEO → Meta title: keep the field ≤${blogMetaTitleBudget()} chars so the live SERP title stays ≤${BLOG_SERP_TITLE_MAX}, and include the focus keyword near the front.`,
   },
   meta_description: {
     fail: "SEO → Meta description: write benefit + who it’s for + soft CTA in ~140–160 characters.",
@@ -253,19 +259,19 @@ function scoreTone(score: number): SeoGradeResult["tone"] {
   return "critical";
 }
 
-function withFeezoBrand(title: string): string {
-  const trimmed = title.trim() || "Untitled";
-  if (/\|\s*feezo\s*$/i.test(trimmed)) return trimmed;
-  return `${trimmed} | Feezo`;
-}
-
 export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
   const keyword = normalizeKeyword(input.focusKeyword);
-  const effectiveTitle = (input.metaTitle.trim() || input.title.trim()).trim();
+  const effectiveTitle = normalizeBlogTitleWhitespace(
+    input.metaTitle.trim() || input.title.trim(),
+  );
   const effectiveDescription = (
     input.metaDescription.trim() || input.excerpt.trim()
   ).trim();
-  const titleLen = effectiveTitle.length;
+  // Grade the live SERP title (brand suffix only when it fits ≤60).
+  const serpTitle = formatBlogSerpTitle(effectiveTitle || "Untitled", BLOG_SERP_TITLE_MAX);
+  const titleLen = serpTitle.length;
+  const metaFieldLen = effectiveTitle.length;
+  const metaBudget = blogMetaTitleBudget(BLOG_SERP_TITLE_MAX);
   const descLen = effectiveDescription.length;
   const slug = input.slug.trim().toLowerCase();
 
@@ -414,32 +420,32 @@ export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
         },
   );
 
-  // On-page meta
+  // On-page meta — length uses the live SERP title (same rules as bot HTML + SEO Checks)
   checks.push(
     !effectiveTitle
       ? {
           id: "meta_title",
           label: "Meta title",
           status: "fail",
-          message: "Add a click-worthy meta title (≤60 chars)",
+          message: `Add a click-worthy meta title (≤${metaBudget} chars so “| Feezo” fits in ${BLOG_SERP_TITLE_MAX})`,
           weight: 10,
           group: "onpage",
         }
-      : titleLen > 60
+      : titleLen > BLOG_SERP_TITLE_MAX
         ? {
             id: "meta_title",
             label: "Meta title",
             status: "warn",
-            message: `${titleLen}/60 — may truncate in Google`,
+            message: `SERP title ${titleLen}/${BLOG_SERP_TITLE_MAX} — shorten meta title to ≤${metaBudget} chars`,
             weight: 10,
             group: "onpage",
           }
-        : titleLen < 30
+        : metaFieldLen < 30
           ? {
               id: "meta_title",
               label: "Meta title",
               status: "warn",
-              message: `${titleLen}/60 — a bit short for CTR`,
+              message: `${metaFieldLen} chars in field — a bit short for CTR`,
               weight: 10,
               group: "onpage",
             }
@@ -456,7 +462,10 @@ export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
                 id: "meta_title",
                 label: "Meta title",
                 status: "pass",
-                message: `${titleLen}/60 characters`,
+                message:
+                  serpTitle === effectiveTitle
+                    ? `${titleLen}/${BLOG_SERP_TITLE_MAX} SERP characters`
+                    : `${titleLen}/${BLOG_SERP_TITLE_MAX} SERP (field ${metaFieldLen}, brand fits)`,
                 weight: 10,
                 group: "onpage",
               },
@@ -868,7 +877,7 @@ export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
     keyword,
     effectiveTitle,
     effectiveDescription,
-    previewTitle: withFeezoBrand(effectiveTitle),
+    previewTitle: serpTitle,
     wordCount,
     internalLinkCount,
     h2Count,

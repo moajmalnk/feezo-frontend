@@ -9,6 +9,7 @@ import {
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Copy,
   Loader2,
   MoveDown,
   MoveUp,
@@ -17,6 +18,7 @@ import {
   Trash2,
   Undo2,
   Inbox,
+  Link2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +30,12 @@ import {
   scrollToSeoFix,
   SEO_FIX_WHERE,
 } from "./blogSeoGradeLogic";
+import {
+  BLOG_SERP_TITLE_MAX,
+  blogMetaTitleBudget,
+  formatBlogSerpTitle,
+  normalizeBlogTitleWhitespace,
+} from "@/lib/seo/blogSerpTitle";
 import { RichTextEditor } from "@/components/admin/blogs/RichTextEditor";
 import {
   useBlogDraftHistory,
@@ -82,8 +90,62 @@ import {
   type LeadPopupPayload,
   type TableData,
 } from "@/lib/api/blogs";
+import {
+  fetchBlogSeoDashboard,
+  type BlogSeoDashboardRow,
+} from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+
+const BLOG_SITE_ORIGIN = "https://www.feezo.app";
+const BLOG_SITEMAP_URL = `${BLOG_SITE_ORIGIN}/sitemap.xml`;
+
+async function copyText(label: string, value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(`${label} copied`);
+  } catch {
+    toast.error(`Could not copy ${label.toLowerCase()}`);
+  }
+}
+
+function editorIndexLabel(
+  published: boolean,
+  seo: BlogSeoDashboardRow | null,
+): { label: string; tone: string; detail?: string } {
+  if (!published) {
+    return { label: "Draft", tone: "text-black/45", detail: "Not in sitemap until published" };
+  }
+  if (!seo) {
+    return { label: "No check yet", tone: "text-black/45" };
+  }
+  if (!seo.index) {
+    return {
+      label: "Scheduled",
+      tone: "text-amber-700",
+      detail: seo.pendingJobs > 0 ? `${seo.pendingJobs} job(s) pending` : undefined,
+    };
+  }
+  if (seo.index.indexed === true) {
+    return {
+      label: "Indexed",
+      tone: "text-emerald-700",
+      detail: `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
+    };
+  }
+  if (seo.index.indexed === false) {
+    return {
+      label: "Not indexed",
+      tone: "text-red-600",
+      detail: seo.index.coverageState || `Day ${seo.index.dayOffset}`,
+    };
+  }
+  return {
+    label: seo.index.coverageState || "Pending",
+    tone: "text-amber-700",
+    detail: `Day ${seo.index.dayOffset}`,
+  };
+}
 
 function stripHtmlToText(html: string): string {
   return html
@@ -295,6 +357,8 @@ export function BlogEditorView({
   const pendingLeaveRef = useRef<(() => void) | null>(null);
   const allowLeaveRef = useRef(false);
   const dirtyRef = useRef(false);
+  const [numericBlogId, setNumericBlogId] = useState<number | null>(null);
+  const [seoRow, setSeoRow] = useState<BlogSeoDashboardRow | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -311,11 +375,16 @@ export function BlogEditorView({
   }, []);
 
   useEffect(() => {
-    if (isNew || !routeBlogId) return;
+    if (isNew || !routeBlogId) {
+      setSeoRow(null);
+      setNumericBlogId(null);
+      return;
+    }
     void (async () => {
       setLoading(true);
       try {
         const blog = await fetchAdminBlogDetail(routeBlogId);
+        setNumericBlogId(blog.id);
         setTitle(blog.title);
         setSlug(blog.slug);
         setSlugManual(true);
@@ -369,6 +438,26 @@ export function BlogEditorView({
       }
     })();
   }, [isNew, routeBlogId, navigate]);
+
+  useEffect(() => {
+    if (!numericBlogId) {
+      setSeoRow(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const seo = await fetchBlogSeoDashboard();
+        if (cancelled) return;
+        setSeoRow(seo.data.find((row) => row.blogId === numericBlogId) ?? null);
+      } catch {
+        if (!cancelled) setSeoRow(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [numericBlogId]);
 
   useEffect(() => {
     if (!isNew || loading || baseline !== null) return;
@@ -764,7 +853,13 @@ export function BlogEditorView({
     }
   };
 
-  const metaTitleLen = (metaTitle || title).length;
+  const metaTitleField = normalizeBlogTitleWhitespace(metaTitle || title);
+  const metaTitleLen = metaTitleField.length;
+  const metaTitleBudget = blogMetaTitleBudget(BLOG_SERP_TITLE_MAX);
+  const serpTitleLen = formatBlogSerpTitle(
+    metaTitleField || "Untitled",
+    BLOG_SERP_TITLE_MAX,
+  ).length;
   const metaDescLen = (metaDescription || excerpt).length;
   const previewTitle = seoGrade.previewTitle;
   const titleLen = title.length;
@@ -778,6 +873,10 @@ export function BlogEditorView({
   const completeFaqCount = faqs.filter(
     (f) => f.question.trim() && f.answer.trim(),
   ).length;
+  const indexInfo = editorIndexLabel(published, seoRow);
+  const livePostUrl = slug.trim()
+    ? `${BLOG_SITE_ORIGIN}/blog/${slug.trim()}${published ? "" : "?preview=1"}`
+    : "";
 
   if (loading) {
     return <BlogEditorSkeleton />;
@@ -840,6 +939,58 @@ export function BlogEditorView({
           )}
         </div>
       </div>
+
+      {!isNew ? (
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#E8E8E8] bg-white/80 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-black/40">
+              Google indexing
+            </div>
+            <div className={cn("text-sm font-semibold", indexInfo.tone)}>
+              {indexInfo.label}
+              {indexInfo.detail ? (
+                <span className="ml-1.5 text-[12px] font-medium text-black/45">
+                  · {indexInfo.detail}
+                </span>
+              ) : null}
+            </div>
+            {seoRow?.checks?.sitemap ? (
+              <div className="mt-0.5 text-[11px] text-black/40">
+                Sitemap check: {String(seoRow.checks.sitemap.status)}
+                {seoRow.checks.sitemap.message
+                  ? ` — ${seoRow.checks.sitemap.message}`
+                  : ""}
+              </div>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={() => void copyText("Sitemap URL", BLOG_SITEMAP_URL)}
+              title={BLOG_SITEMAP_URL}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy sitemap URL
+            </Button>
+            {livePostUrl ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => void copyText("Post URL", livePostUrl)}
+                title={livePostUrl}
+              >
+                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                Copy post URL
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-6 grid min-h-0 flex-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
       <div className="min-w-0 space-y-6 overflow-x-clip pb-4 xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:pb-28 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
@@ -1198,13 +1349,23 @@ export function BlogEditorView({
               <span className="inline-flex items-baseline gap-1">
                 <FieldCount
                   value={metaTitleLen}
-                  target={60}
-                  warnOver={metaTitleLen > 60}
+                  target={metaTitleBudget}
+                  warnOver={
+                    metaTitleLen > metaTitleBudget ||
+                    serpTitleLen > BLOG_SERP_TITLE_MAX
+                  }
                   warnUnder={metaTitleLen > 0 && metaTitleLen < 30}
                 />
-                {metaTitleLen > 60 ? (
-                  <span className="text-[11px] text-amber-700">· truncates</span>
-                ) : null}
+                {serpTitleLen > BLOG_SERP_TITLE_MAX ||
+                metaTitleLen > metaTitleBudget ? (
+                  <span className="text-[11px] text-amber-700">
+                    · SERP {serpTitleLen}/{BLOG_SERP_TITLE_MAX}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-black/40">
+                    · SERP {serpTitleLen}/{BLOG_SERP_TITLE_MAX}
+                  </span>
+                )}
               </span>
             }
           >
@@ -1213,9 +1374,13 @@ export function BlogEditorView({
           <Input
             value={metaTitle}
             onChange={(e) => setMetaTitle(e.target.value)}
-            placeholder="Fee Reminder SMS to Parents | Templates + Feezo"
+            placeholder="Parents expect from a school fee system"
             maxLength={70}
           />
+          <p className="text-[12px] text-black/45">
+            Aim ≤{metaTitleBudget} chars. Live title adds “| Feezo” only when it
+            still fits {BLOG_SERP_TITLE_MAX}.
+          </p>
         </div>
         <div className="space-y-1.5">
           <LabelWithCount

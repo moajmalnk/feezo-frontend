@@ -56,12 +56,12 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     where: "Editor → SEO → Meta title · Meta description",
     editorAnchor: "blog-seo",
     how: {
-      pass: "Unique meta title/description within the configured length band.",
-      warn: "Tighten length into the settings band (typically ~50–60 title, ~140–160 description) and keep the focus keyword near the front of the title.",
+      pass: "Unique meta title/description within the configured length band (SERP title ≤60 after optional “| Feezo”).",
+      warn: "Keep meta title ≤52 chars so “| Feezo” still fits in 60, description ~140–160, and the focus keyword near the front. Re-run after save.",
       fail: "Write a unique Meta title and Meta description — never reuse another post’s. Include the primary query + benefit + soft CTA in the description.",
     },
     expert:
-      "SERP CTR is won in the snippet. Unique titles/descriptions prevent cannibalization and improve click-through without stuffing.",
+      "Editor grade and SEO Checks use the same SERP title rules. Brand suffix is added only when it fits — a 100 score should not leave TITLE/DESC in warn.",
   },
   h1: {
     label: "H1",

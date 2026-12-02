@@ -1,4 +1,9 @@
 import type { BlogAdminDetail, ContentBlockPayload, TableData } from "@/lib/api/blogs";
+import {
+  BLOG_SERP_TITLE_MAX,
+  formatBlogSerpTitle,
+  normalizeBlogTitleWhitespace,
+} from "@/lib/seo/blogSerpTitle";
 
 /** Keep edge middleware free of browser-only API client imports. */
 export const BLOG_SITE_ORIGIN = "https://www.feezo.app";
@@ -125,8 +130,9 @@ export type BlogRouteMeta = {
 };
 
 export function buildBlogPostMeta(blog: BlogAdminDetail, slug: string): BlogRouteMeta {
-  const titleBase = blog.metaTitle?.trim() || blog.title;
-  const title = titleBase ? `${titleBase} | Feezo` : "Feezo Blog";
+  const titleBase = normalizeBlogTitleWhitespace(blog.metaTitle?.trim() || blog.title || "");
+  // Only append "| Feezo" when it still fits the SERP budget (matches editor + SEO Checks).
+  const title = formatBlogSerpTitle(titleBase || "Feezo Blog", BLOG_SERP_TITLE_MAX);
   const description = buildBlogDescription(blog);
   const canonical =
     blog.canonicalUrl?.trim() || `${BLOG_SITE_ORIGIN}/blog/${slug}`;
