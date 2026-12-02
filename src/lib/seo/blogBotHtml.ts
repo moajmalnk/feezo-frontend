@@ -264,22 +264,37 @@ export function buildBlogBotJsonLdScripts(blog: BlogAdminDetail, slug: string): 
     publisher: { "@type": "Organization", name: BLOG_BRAND_NAME },
   };
 
-  const howToSteps = faqs.slice(0, 5).map((faq, index) => ({
-    "@type": "HowToStep",
-    position: index + 1,
-    name: faq.question,
-    text: faq.answer,
-  }));
-  const howToLd =
-    howToSteps.length >= 2
-      ? {
-          "@context": "https://schema.org",
-          "@type": "HowTo",
-          name: blog.title,
-          description: meta.description,
-          step: howToSteps,
-        }
-      : null;
+  // HowTo only when body sections look like real instructional steps — never from FAQs
+  // (FAQ → HowTo is invalid structured data and can hurt rich results eligibility).
+  const blocks = [...(blog.contentBlocks ?? [])].sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0),
+  );
+  const howToCandidate = blocks
+    .map((block) => {
+      const name = (block.title || "").trim();
+      const text = stripHtml(block.content || "").trim();
+      return { name, text };
+    })
+    .filter((step) => step.name.length > 0 && step.text.length > 40);
+  const looksLikeHowTo =
+    howToCandidate.length >= 3 &&
+    howToCandidate.filter((step) =>
+      /^(step\s*\d+|how to\b|\d+[\).\s])/i.test(step.name),
+    ).length >= 2;
+  const howToLd = looksLikeHowTo
+    ? {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        name: blog.title,
+        description: meta.description,
+        step: howToCandidate.slice(0, 8).map((step, index) => ({
+          "@type": "HowToStep",
+          position: index + 1,
+          name: step.name,
+          text: step.text.slice(0, 500),
+        })),
+      }
+    : null;
 
   const scripts = [
     `<script type="application/ld+json">${safeJsonLd(articleLd)}</script>`,

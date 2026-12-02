@@ -19,7 +19,7 @@ export type SeoCheck = {
   /** Concrete steps for writers when status is warn/fail. */
   fix?: string;
   weight: number;
-  group: "essentials" | "onpage" | "content" | "trust";
+  group: "essentials" | "onpage" | "content" | "readability" | "trust";
 };
 
 const SEO_FIX_TIPS: Record<string, Partial<Record<SeoCheckStatus, string>>> = {
@@ -87,6 +87,34 @@ const SEO_FIX_TIPS: Record<string, Partial<Record<SeoCheckStatus, string>>> = {
     fail: "Use the focus keyword in the title, intro, one H2, and meta description — keep it natural.",
     warn: "Reduce repeated keyword stuffing; keep mentions natural across intro, one H2, and conclusion.",
   },
+  readability_flesch: {
+    fail: "Shorten sentences and prefer everyday words so parents/admins can skim (aim Flesch 60+).",
+    warn: "Tighten long sentences and swap jargon for plain language to push Flesch toward 60+.",
+  },
+  sentence_length: {
+    warn: "Split sentences over ~20 words. Aim for most sentences under 20 words.",
+    fail: "Rewrite the densest paragraphs into shorter sentences (under 20 words each).",
+  },
+  paragraph_length: {
+    warn: "Break paragraphs longer than ~150 words into shorter blocks with a clear point each.",
+  },
+  transition_words: {
+    warn: "Add connectors like “for example”, “however”, “next”, “because” so ideas flow (target ~30% of sentences).",
+  },
+  subheading_distribution: {
+    warn: "Add an H2 / block title roughly every 300 words so scanners can jump sections.",
+  },
+  image_alts: {
+    warn: "Give every in-content image meaningful alt text (product/context, not “image1”).",
+    fail: "Add alt text to each block image in Content Blocks → Images.",
+  },
+  conversion_cta: {
+    warn: "Add a CTA block or link to /signup or /pricing so ranking traffic can convert to school demos.",
+    fail: "Add at least one conversion path: CTA form, /signup link, or Team lead popup.",
+  },
+  team_lead_capture: {
+    warn: "Enable Popup Lead with school-name + phone/WhatsApp fields so ranking posts create sales-ready team leads.",
+  },
 };
 
 /** Where in the editor to fix each check (section + field). */
@@ -109,6 +137,14 @@ export const SEO_FIX_WHERE: Record<string, { section: string; anchor: string; fi
   og_image: { section: "SEO", anchor: "blog-seo", field: "OG image URL" },
   media: { section: "Content Blocks", anchor: "blog-content", field: "Block images" },
   keyword_coverage: { section: "SEO + Content", anchor: "blog-seo", field: "Keyword placement" },
+  readability_flesch: { section: "Content Blocks", anchor: "blog-content", field: "Sentence clarity" },
+  sentence_length: { section: "Content Blocks", anchor: "blog-content", field: "Sentence length" },
+  paragraph_length: { section: "Content Blocks", anchor: "blog-content", field: "Paragraph length" },
+  transition_words: { section: "Content Blocks", anchor: "blog-content", field: "Transitions" },
+  subheading_distribution: { section: "Content Blocks", anchor: "blog-content", field: "H2 spacing" },
+  image_alts: { section: "Content Blocks", anchor: "blog-content", field: "Image alt text" },
+  conversion_cta: { section: "Content Blocks / Popup Lead", anchor: "blog-lead-capture", field: "CTA or popup" },
+  team_lead_capture: { section: "Team lead capture", anchor: "blog-lead-capture", field: "Popup Lead" },
 };
 
 function withFix(check: SeoCheck): SeoCheck {
@@ -151,6 +187,15 @@ export function scrollToSeoFix(anchor: string) {
   }, 1400);
 }
 
+export type SeoGradeLeadInput = {
+  enabled: boolean;
+  formTitle: string;
+  formDescription: string;
+  fieldCount: number;
+  hasContactField: boolean;
+  hasSchoolField: boolean;
+};
+
 export type SeoGradeInput = {
   title: string;
   slug: string;
@@ -167,6 +212,8 @@ export type SeoGradeInput = {
   robots: string;
   blocks: ContentBlockPayload[];
   faqs: BlogFAQPayload[];
+  /** Optional: popup + CTA conversion quality (team lead capture). */
+  leadCapture?: SeoGradeLeadInput | null;
 };
 
 export type SeoGradeResult = {
@@ -184,6 +231,7 @@ export type SeoGradeResult = {
   wordCount: number;
   internalLinkCount: number;
   h2Count: number;
+  fleschScore: number;
 };
 
 function stripHtml(html: string): string {
@@ -243,6 +291,94 @@ function extractInternalHrefs(html: string): string[] {
 
 function countH2(html: string): number {
   return (html.match(/<h2\b/gi) || []).length;
+}
+
+/** Rough syllable estimate for Flesch (English / Hinglish-friendly). */
+function estimateSyllables(word: string): number {
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!w) return 0;
+  if (w.length <= 3) return 1;
+  const cleaned = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "");
+  const groups = cleaned.match(/[aeiouy]{1,2}/g);
+  return Math.max(1, groups?.length || 1);
+}
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => countWords(s) > 0);
+}
+
+function splitParagraphs(html: string): string[] {
+  const fromTags = html
+    .split(/<\/(?:p|div|li|h[1-6])>/i)
+    .map((chunk) => stripHtml(chunk))
+    .filter((p) => countWords(p) > 0);
+  if (fromTags.length > 0) return fromTags;
+  return bodyTextAsParagraphs(stripHtml(html));
+}
+
+function bodyTextAsParagraphs(text: string): string[] {
+  return text
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter((p) => countWords(p) > 0);
+}
+
+/** Yoast-style Flesch Reading Ease (higher = easier). */
+export function fleschReadingEase(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const sentences = splitSentences(text);
+  if (words.length < 8 || sentences.length === 0) return 70;
+  const syllables = words.reduce((sum, w) => sum + estimateSyllables(w), 0);
+  const asl = words.length / sentences.length;
+  const asw = syllables / words.length;
+  return Math.round(206.835 - 1.015 * asl - 84.6 * asw);
+}
+
+const TRANSITION_WORDS = [
+  "additionally",
+  "also",
+  "although",
+  "because",
+  "besides",
+  "consequently",
+  "finally",
+  "first",
+  "for example",
+  "for instance",
+  "furthermore",
+  "however",
+  "in addition",
+  "in conclusion",
+  "in fact",
+  "in other words",
+  "instead",
+  "meanwhile",
+  "moreover",
+  "next",
+  "on the other hand",
+  "otherwise",
+  "similarly",
+  "since",
+  "so",
+  "still",
+  "then",
+  "therefore",
+  "thus",
+  "to summarize",
+  "yet",
+];
+
+function transitionSentenceRatio(sentences: string[]): number {
+  if (sentences.length === 0) return 0;
+  let hit = 0;
+  for (const sentence of sentences) {
+    const lower = sentence.toLowerCase();
+    if (TRANSITION_WORDS.some((tw) => lower.includes(tw))) hit += 1;
+  }
+  return hit / sentences.length;
 }
 
 function scoreLabel(score: number): SeoGradeResult["label"] {
@@ -855,6 +991,258 @@ export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
     );
   }
 
+  // Readability (Yoast-class)
+  const sentences = splitSentences(bodyText);
+  const flesch = fleschReadingEase(bodyText);
+  const longSentenceShare =
+    sentences.length === 0
+      ? 0
+      : sentences.filter((s) => countWords(s) > 20).length / sentences.length;
+  const paragraphs = splitParagraphs(bodyHtml);
+  const longParagraphs = paragraphs.filter((p) => countWords(p) > 150).length;
+  const transitionRatio = transitionSentenceRatio(sentences);
+  const wordsPerHeading = h2Count > 0 ? wordCount / h2Count : wordCount;
+
+  checks.push(
+    flesch >= 60
+      ? {
+          id: "readability_flesch",
+          label: "Reading ease (Flesch)",
+          status: "pass",
+          message: `Flesch ${flesch} — easy enough for busy school staff`,
+          weight: 6,
+          group: "readability",
+        }
+      : flesch >= 45
+        ? {
+            id: "readability_flesch",
+            label: "Reading ease (Flesch)",
+            status: "warn",
+            message: `Flesch ${flesch} — shorten sentences and cut jargon (target 60+)`,
+            weight: 6,
+            group: "readability",
+          }
+        : {
+            id: "readability_flesch",
+            label: "Reading ease (Flesch)",
+            status: wordCount < 80 ? "warn" : "fail",
+            message:
+              wordCount < 80
+                ? "Add enough body copy to measure readability"
+                : `Flesch ${flesch} — too hard to skim; rewrite dense passages`,
+            weight: 6,
+            group: "readability",
+          },
+  );
+
+  checks.push(
+    longSentenceShare <= 0.25
+      ? {
+          id: "sentence_length",
+          label: "Sentence length",
+          status: "pass",
+          message:
+            sentences.length === 0
+              ? "Add body copy to check sentence length"
+              : `${Math.round((1 - longSentenceShare) * 100)}% of sentences stay ≤20 words`,
+          weight: 5,
+          group: "readability",
+        }
+      : longSentenceShare <= 0.4
+        ? {
+            id: "sentence_length",
+            label: "Sentence length",
+            status: "warn",
+            message: `${Math.round(longSentenceShare * 100)}% of sentences exceed 20 words`,
+            weight: 5,
+            group: "readability",
+          }
+        : {
+            id: "sentence_length",
+            label: "Sentence length",
+            status: "fail",
+            message: `${Math.round(longSentenceShare * 100)}% of sentences are too long — split them`,
+            weight: 5,
+            group: "readability",
+          },
+  );
+
+  checks.push(
+    longParagraphs === 0
+      ? {
+          id: "paragraph_length",
+          label: "Paragraph length",
+          status: "pass",
+          message: "Paragraphs stay scannable",
+          weight: 3,
+          group: "readability",
+        }
+      : {
+          id: "paragraph_length",
+          label: "Paragraph length",
+          status: "warn",
+          message: `${longParagraphs} paragraph(s) over ~150 words`,
+          weight: 3,
+          group: "readability",
+        },
+  );
+
+  checks.push(
+    wordCount < 120
+      ? {
+          id: "transition_words",
+          label: "Transition words",
+          status: "warn",
+          message: "Write more copy to check flow connectors",
+          weight: 3,
+          group: "readability",
+        }
+      : transitionRatio >= 0.3
+        ? {
+            id: "transition_words",
+            label: "Transition words",
+            status: "pass",
+            message: `${Math.round(transitionRatio * 100)}% of sentences use transitions`,
+            weight: 3,
+            group: "readability",
+          }
+        : {
+            id: "transition_words",
+            label: "Transition words",
+            status: "warn",
+            message: `Only ${Math.round(transitionRatio * 100)}% use transitions (aim ~30%)`,
+            weight: 3,
+            group: "readability",
+          },
+  );
+
+  checks.push(
+    wordCount < 350
+      ? {
+          id: "subheading_distribution",
+          label: "Subheading distribution",
+          status: h2Count >= 1 ? "pass" : "warn",
+          message:
+            h2Count >= 1
+              ? "Enough headings for this length"
+              : "Add an H2 so readers can jump sections",
+          weight: 4,
+          group: "readability",
+        }
+      : wordsPerHeading <= 300
+        ? {
+            id: "subheading_distribution",
+            label: "Subheading distribution",
+            status: "pass",
+            message: `~${Math.round(wordsPerHeading)} words per H2`,
+            weight: 4,
+            group: "readability",
+          }
+        : {
+            id: "subheading_distribution",
+            label: "Subheading distribution",
+            status: "warn",
+            message: `~${Math.round(wordsPerHeading)} words per H2 — add headings every ~300 words`,
+            weight: 4,
+            group: "readability",
+          },
+  );
+
+  // Trust: image alts + conversion / team lead capture
+  const blockImages = input.blocks.flatMap((b) => b.images || []);
+  const imagesMissingAlt = blockImages.filter((img) => !(img.alt || "").trim()).length;
+  if (blockImages.length > 0) {
+    checks.push(
+      imagesMissingAlt === 0
+        ? {
+            id: "image_alts",
+            label: "In-content image alts",
+            status: "pass",
+            message: `All ${blockImages.length} block image(s) have alt text`,
+            weight: 3,
+            group: "trust",
+          }
+        : {
+            id: "image_alts",
+            label: "In-content image alts",
+            status: imagesMissingAlt === blockImages.length ? "fail" : "warn",
+            message: `${imagesMissingAlt}/${blockImages.length} image(s) missing alt text`,
+            weight: 3,
+            group: "trust",
+          },
+    );
+  }
+
+  const hasBlockCta = input.blocks.some((b) => (b.ctas || []).length > 0);
+  const conversionHrefs = extractInternalHrefs(bodyHtml).filter((href) =>
+    /\/(signup|pricing|contact|download|features|product)(\/|$|\?)/i.test(href),
+  );
+  const lead = input.leadCapture;
+  const hasLeadPopup = Boolean(lead?.enabled);
+  const hasConversionPath = hasBlockCta || conversionHrefs.length > 0 || hasLeadPopup;
+
+  checks.push(
+    hasConversionPath
+      ? {
+          id: "conversion_cta",
+          label: "Conversion path",
+          status: "pass",
+          message: hasLeadPopup
+            ? "Team lead popup / CTA path present"
+            : hasBlockCta
+              ? "In-content CTA present"
+              : `Conversion link: ${conversionHrefs[0]}`,
+          weight: 5,
+          group: "trust",
+        }
+      : {
+          id: "conversion_cta",
+          label: "Conversion path",
+          status: "warn",
+          message: "No /signup, CTA, or lead popup — traffic won’t create demos",
+          weight: 5,
+          group: "trust",
+        },
+  );
+
+  if (lead) {
+    const leadQuality =
+      lead.enabled &&
+      lead.formTitle.trim().length >= 8 &&
+      lead.fieldCount >= 2 &&
+      lead.hasContactField &&
+      lead.hasSchoolField;
+    checks.push(
+      !lead.enabled
+        ? {
+            id: "team_lead_capture",
+            label: "Team lead capture",
+            status: "warn",
+            message: "Optional: enable popup to turn SEO traffic into school team leads",
+            weight: 4,
+            group: "trust",
+          }
+        : leadQuality
+          ? {
+              id: "team_lead_capture",
+              label: "Team lead capture",
+              status: "pass",
+              message: "Popup ready: school + contact fields for sales-qualified leads",
+              weight: 4,
+              group: "trust",
+            }
+          : {
+              id: "team_lead_capture",
+              label: "Team lead capture",
+              status: "warn",
+              message:
+                "Popup on — add a clear offer title, school name, and phone/WhatsApp fields",
+              weight: 4,
+              group: "trust",
+            },
+    );
+  }
+
   const gradedChecks = checks.map(withFix);
 
   let earned = 0;
@@ -881,6 +1269,7 @@ export function gradeBlogSeo(input: SeoGradeInput): SeoGradeResult {
     wordCount,
     internalLinkCount,
     h2Count,
+    fleschScore: flesch,
   };
 }
 
@@ -888,5 +1277,6 @@ export const SEO_GROUP_LABELS: Record<SeoCheck["group"], string> = {
   essentials: "Essentials",
   onpage: "Search snippet",
   content: "On-page content",
-  trust: "Media & trust",
+  readability: "Readability",
+  trust: "Media, trust & leads",
 };

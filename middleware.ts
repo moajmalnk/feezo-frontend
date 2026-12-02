@@ -13,6 +13,7 @@ import {
   fetchBlogSitemapForBot,
   BLOG_SITE_ORIGIN,
 } from "./src/lib/seo/blogBotHtml.js";
+import { resolveBlogSlugRedirect } from "./src/lib/seo/blogSlugRedirects.js";
 
 const PRERENDERED = new Set([
   "/",
@@ -66,6 +67,21 @@ const BOT_USER_AGENTS = [
   "screaming frog",
   "ahrefsbot",
   "semrushbot",
+  // Answer engines / AI crawlers (GEO + citation eligibility)
+  "gptbot",
+  "chatgpt-user",
+  "oai-searchbot",
+  "claudebot",
+  "anthropic-ai",
+  "perplexitybot",
+  "bytespider",
+  "ccbot",
+  "google-extended",
+  "amazonbot",
+  "meta-externalagent",
+  "cohere-ai",
+  "youbot",
+  "diffbot",
 ];
 
 const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = [
@@ -166,6 +182,31 @@ function injectMeta(
     html,
     /<meta\s+property=["']og:image["'][^>]*>/i,
     `<meta property="og:image" content="${escapeHtml(meta.ogImage)}" />`,
+  );
+  html = replaceOrInsert(
+    html,
+    /<meta\s+property=["']og:type["'][^>]*>/i,
+    `<meta property="og:type" content="article" />`,
+  );
+  html = replaceOrInsert(
+    html,
+    /<meta\s+name=["']twitter:card["'][^>]*>/i,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  );
+  html = replaceOrInsert(
+    html,
+    /<meta\s+name=["']twitter:title["'][^>]*>/i,
+    `<meta name="twitter:title" content="${escapeHtml(meta.ogTitle)}" />`,
+  );
+  html = replaceOrInsert(
+    html,
+    /<meta\s+name=["']twitter:description["'][^>]*>/i,
+    `<meta name="twitter:description" content="${escapeHtml(meta.ogDescription)}" />`,
+  );
+  html = replaceOrInsert(
+    html,
+    /<meta\s+name=["']twitter:image["'][^>]*>/i,
+    `<meta name="twitter:image" content="${escapeHtml(meta.ogImage)}" />`,
   );
   return html;
 }
@@ -310,6 +351,20 @@ export default async function middleware(request: Request): Promise<Response> {
   }
 
   const normalized = normalizePathname(pathname);
+
+  // Permanent redirects for renamed blog slugs (preserve Google equity).
+  if (normalized.startsWith("/blog/")) {
+    const parts = normalized.split("/").filter(Boolean);
+    if (parts.length === 2) {
+      const targetSlug = resolveBlogSlugRedirect(parts[1]!);
+      if (targetSlug) {
+        const destination = new URL(request.url);
+        destination.pathname = `/blog/${targetSlug}`;
+        destination.search = url.search;
+        return Response.redirect(destination.toString(), 301);
+      }
+    }
+  }
 
   // Bot SEO for blog posts
   if (isBot(request.headers.get("user-agent")) && normalized.startsWith("/blog/")) {

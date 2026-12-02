@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { Loader2, X } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +18,7 @@ import {
   buildBlogBotJsonLdScripts,
   buildBlogPostMeta,
 } from "@/lib/seo/blogBotHtml";
+import { resolveBlogSlugRedirect } from "@/lib/seo/blogSlugRedirects";
 import { applyDocumentSeo } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
@@ -166,6 +167,7 @@ export function BlogPostPage({
   slug: string;
   preview?: boolean;
 }) {
+  const redirectedSlug = resolveBlogSlugRedirect(slug);
   const [blog, setBlog] = useState<BlogAdminDetail | null>(null);
   const [related, setRelated] = useState<BlogAdmin[]>([]);
   const [loading, setLoading] = useState(true);
@@ -181,6 +183,7 @@ export function BlogPostPage({
   const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
+    if (redirectedSlug) return;
     let cancelled = false;
     setLinkCopied(false);
     void (async () => {
@@ -240,9 +243,10 @@ export function BlogPostPage({
       cancelled = true;
       document.getElementById("feezo-blog-jsonld")?.remove();
     };
-  }, [slug, preview]);
+  }, [slug, preview, redirectedSlug]);
 
   useEffect(() => {
+    if (redirectedSlug) return;
     if (!blog?.leadPopup?.enabled || !blog.leadPopup.showOnLoad) return;
     const key = `feezo-blog-popup:${slug}`;
     try {
@@ -260,7 +264,7 @@ export function BlogPostPage({
       }
     }, delay);
     return () => window.clearTimeout(t);
-  }, [blog, slug]);
+  }, [blog, slug, redirectedSlug]);
 
   const blocks = useMemo(
     () => [...(blog?.contentBlocks ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
@@ -270,6 +274,17 @@ export function BlogPostPage({
     () => [...(blog?.faqs ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
     [blog],
   );
+
+  if (redirectedSlug) {
+    return (
+      <Navigate
+        to="/blog/$slug"
+        params={{ slug: redirectedSlug }}
+        search={preview ? { preview: true } : {}}
+        replace
+      />
+    );
+  }
 
   const submitPopup = async () => {
     if (!blog?.leadPopup) return;

@@ -136,13 +136,13 @@ export function BlogOnPageSeoPanel({
   variant = "inline",
 }: Props) {
   const sidebar = variant === "sidebar";
-  const groups = (["essentials", "onpage", "content", "trust"] as const).map(
-    (group) => ({
-      group,
-      label: SEO_GROUP_LABELS[group],
-      items: grade.checks.filter((c) => c.group === group),
-    }),
-  );
+  const groups = (
+    ["essentials", "onpage", "content", "readability", "trust"] as const
+  ).map((group) => ({
+    group,
+    label: SEO_GROUP_LABELS[group],
+    items: grade.checks.filter((c) => c.group === group),
+  }));
 
   const challenges = grade.checks
     .filter((c) => c.status !== "pass" && c.fix)
@@ -270,6 +270,15 @@ export function BlogOnPageSeoPanel({
                 </span>
               </>
             ) : null}
+            {" · "}
+            Flesch{" "}
+            <span
+              className={
+                grade.fleschScore >= 60 ? "text-emerald-300" : "text-amber-200"
+              }
+            >
+              {grade.fleschScore}
+            </span>
           </p>
           {published && grade.score < 75 ? (
             <p className="mt-2 inline-flex items-start gap-1.5 rounded-xl bg-amber-500/15 px-2.5 py-1.5 text-left text-[12px] text-amber-100">

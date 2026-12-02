@@ -1,0 +1,17 @@
+/**
+ * Permanent blog slug redirects (301) for Google-indexed URL changes.
+ * Keep old → new only. Never serve content on the old slug (duplicate risk).
+ */
+export const BLOG_SLUG_REDIRECTS: Record<string, string> = {
+  // Indexed 404s (Nov 2026 slug updates)
+  "what-parents-expect-from-school-fee-systems":
+    "school-fee-management-system-parents",
+  "choose-school-fee-management-software-india":
+    "school-fee-management-software-india",
+};
+
+export function resolveBlogSlugRedirect(slug: string): string | null {
+  const key = slug.trim().toLowerCase().replace(/^\/+|\/+$/g, "");
+  if (!key) return null;
+  return BLOG_SLUG_REDIRECTS[key] ?? null;
+}

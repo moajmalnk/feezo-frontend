@@ -255,6 +255,133 @@ function emptyPopup(): LeadPopupPayload {
   };
 }
 
+/** Expert school-team lead presets (sales-qualified, not vanity email-only). */
+const TEAM_LEAD_PRESETS: {
+  id: string;
+  label: string;
+  title: string;
+  description: string;
+  submitButtonText: string;
+  successMessage: string;
+  delaySeconds: number;
+  fields: Array<{
+    label: string;
+    fieldType: FormFieldPayload["fieldType"];
+    placeholder: string;
+    required: boolean;
+  }>;
+}[] = [
+  {
+    id: "demo",
+    label: "Book a school demo",
+    title: "Book a Feezo demo for your school team",
+    description:
+      "Share your school details. We’ll set up a 20-minute walkthrough for fee collection, WhatsApp reminders, and receipts.",
+    submitButtonText: "Request demo",
+    successMessage: "Thanks! Our team will WhatsApp you within one business day.",
+    delaySeconds: 12,
+    fields: [
+      {
+        label: "School name",
+        fieldType: "text",
+        placeholder: "e.g. Sunrise Public School",
+        required: true,
+      },
+      {
+        label: "Your name & role",
+        fieldType: "text",
+        placeholder: "e.g. Priya — Accounts Head",
+        required: true,
+      },
+      {
+        label: "WhatsApp / phone",
+        fieldType: "phone",
+        placeholder: "10-digit mobile",
+        required: true,
+      },
+      {
+        label: "Student strength",
+        fieldType: "select",
+        placeholder: "Select range",
+        required: false,
+      },
+    ],
+  },
+  {
+    id: "trial",
+    label: "Start free trial",
+    title: "Start your school’s 14-day Feezo trial",
+    description:
+      "Get fee reminders, digital receipts, and parent WhatsApp updates live for your team — no card required.",
+    submitButtonText: "Start free trial",
+    successMessage: "You’re in. We’ll send setup steps on WhatsApp shortly.",
+    delaySeconds: 8,
+    fields: [
+      {
+        label: "School name",
+        fieldType: "text",
+        placeholder: "Official school name",
+        required: true,
+      },
+      {
+        label: "Work email",
+        fieldType: "email",
+        placeholder: "accounts@yourschool.edu",
+        required: true,
+      },
+      {
+        label: "WhatsApp / phone",
+        fieldType: "phone",
+        placeholder: "Decision-maker mobile",
+        required: true,
+      },
+    ],
+  },
+  {
+    id: "checklist",
+    label: "Fee ops checklist",
+    title: "Get the school fee-ops checklist",
+    description:
+      "A practical checklist for accounts teams: reminders, receipts, dues follow-ups, and parent communication.",
+    submitButtonText: "Send me the checklist",
+    successMessage: "Checklist on the way — watch WhatsApp and email.",
+    delaySeconds: 18,
+    fields: [
+      {
+        label: "School / trust name",
+        fieldType: "text",
+        placeholder: "School or society name",
+        required: true,
+      },
+      {
+        label: "WhatsApp / phone",
+        fieldType: "phone",
+        placeholder: "Where should we send it?",
+        required: true,
+      },
+      {
+        label: "Work email",
+        fieldType: "email",
+        placeholder: "optional@school.edu",
+        required: false,
+      },
+    ],
+  },
+];
+
+function fieldLooksLikeContact(label: string, fieldType: string): boolean {
+  const l = label.toLowerCase();
+  return (
+    fieldType === "phone" ||
+    fieldType === "email" ||
+    /phone|whatsapp|mobile|email|contact/.test(l)
+  );
+}
+
+function fieldLooksLikeSchool(label: string): boolean {
+  return /school|institution|college|trust|academy|campus/.test(label.toLowerCase());
+}
+
 function emptyTable(): TableData {
   return {
     caption: "",
@@ -713,6 +840,18 @@ export function BlogEditorView({
         robots,
         blocks,
         faqs,
+        leadCapture: {
+          enabled: leadPopup.enabled,
+          formTitle: leadPopup.form.title || "",
+          formDescription: leadPopup.form.description || "",
+          fieldCount: leadPopup.form.fields.length,
+          hasContactField: leadPopup.form.fields.some((f) =>
+            fieldLooksLikeContact(f.label || "", f.fieldType),
+          ),
+          hasSchoolField: leadPopup.form.fields.some((f) =>
+            fieldLooksLikeSchool(f.label || ""),
+          ),
+        },
       }),
     [
       title,
@@ -727,6 +866,7 @@ export function BlogEditorView({
       canonicalUrl,
       ogImageUrl,
       robots,
+      leadPopup,
       blocks,
       faqs,
     ],
@@ -1478,6 +1618,14 @@ export function BlogEditorView({
               {" · "}
               {seoGrade.h2Count} H2s · {seoGrade.internalLinkCount} internal link
               {seoGrade.internalLinkCount === 1 ? "" : "s"}
+              {" · "}
+              <span
+                className={cn(
+                  seoGrade.fleschScore < 60 ? "text-amber-700" : "text-[#0F766E]",
+                )}
+              >
+                Flesch {seoGrade.fleschScore}
+              </span>
             </p>
           </div>
           <Button
@@ -1903,11 +2051,17 @@ export function BlogEditorView({
         ))}
       </section>
 
-      <section className="space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5">
-        <div className="flex items-center justify-between">
+      <section
+        id="blog-lead-capture"
+        className="scroll-mt-4 space-y-4 rounded-3xl border border-[#E5E5E5] bg-white p-5 transition-shadow"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-black">Popup Lead</h2>
-            <p className="text-sm text-black/50">Optional lead capture on this blog.</p>
+            <h2 className="text-lg font-semibold text-black">Team lead capture</h2>
+            <p className="mt-0.5 max-w-xl text-sm text-black/50">
+              Turn ranking traffic into sales-qualified school leads — school name +
+              WhatsApp beats email-only vanity forms.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Switch
@@ -1918,12 +2072,66 @@ export function BlogEditorView({
               id="popup-enabled"
             />
             <Label htmlFor="popup-enabled" className="font-normal">
-              Popup will be shown on this blog
+              Show lead popup on this post
             </Label>
           </div>
         </div>
         {leadPopup.enabled ? (
           <div className="space-y-3">
+            <div className="rounded-2xl border border-[#E8EEF2] bg-[#F7FAFB] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                Expert presets
+              </p>
+              <p className="mt-1 text-[12px] text-black/55">
+                Apply a proven offer, then tweak copy. Delay 8–18s so readers engage
+                before the ask.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {TEAM_LEAD_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full border-[#D5DEE4] bg-white text-[12px]"
+                    onClick={() => {
+                      setLeadPopup((p) => ({
+                        ...p,
+                        enabled: true,
+                        showOnLoad: true,
+                        delaySeconds: preset.delaySeconds,
+                        form: {
+                          ...p.form,
+                          title: preset.title,
+                          description: preset.description,
+                          submitButtonText: preset.submitButtonText,
+                          successMessage: preset.successMessage,
+                          fields: preset.fields.map((field, order) => ({
+                            label: field.label,
+                            fieldType: field.fieldType,
+                            placeholder: field.placeholder,
+                            required: field.required,
+                            order,
+                            options:
+                              field.fieldType === "select"
+                                ? [
+                                    "Under 300",
+                                    "300–800",
+                                    "800–1500",
+                                    "1500+",
+                                  ]
+                                : null,
+                          })),
+                        },
+                      }));
+                      toast.success(`Applied “${preset.label}” lead form`);
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
             <div className="space-y-1.5">
               <Label>Poster image (optional)</Label>
               <Input
@@ -1958,9 +2166,12 @@ export function BlogEditorView({
                   }))
                 }
               />
+              <p className="text-[11px] text-black/40">
+                0 feels pushy on long guides — 10–15s usually converts better.
+              </p>
             </div>
             <div className="space-y-1.5">
-              <Label>Title</Label>
+              <Label>Offer title</Label>
               <Input
                 value={leadPopup.form.title}
                 onChange={(e) =>
@@ -1969,10 +2180,11 @@ export function BlogEditorView({
                     form: { ...p.form, title: e.target.value },
                   }))
                 }
+                placeholder="e.g. Book a Feezo demo for your school team"
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Description</Label>
+              <Label>Offer description</Label>
               <Textarea
                 value={leadPopup.form.description || ""}
                 onChange={(e) =>
@@ -1982,6 +2194,7 @@ export function BlogEditorView({
                   }))
                 }
                 rows={2}
+                placeholder="What the school team gets, and how fast you’ll follow up."
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

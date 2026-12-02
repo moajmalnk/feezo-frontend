@@ -15,6 +15,16 @@
       "source": "/home",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/blog/what-parents-expect-from-school-fee-systems",
+      "destination": "/blog/school-fee-management-system-parents",
+      "permanent": true
+    },
+    {
+      "source": "/blog/choose-school-fee-management-software-india",
+      "destination": "/blog/school-fee-management-software-india",
+      "permanent": true
     }
   ],
   "headers": [
