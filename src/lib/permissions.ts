@@ -490,7 +490,8 @@ export function firstAllowedTenantPath(
   if (hasAnyFinance(permissions)) return "/tenant/finance";
   if (hasPermission(permissions, "support")) return "/tenant/support";
   if (canAccessSettingsModule(permissions)) return "/tenant/settings";
-  return selfStaffPath || "/tenant/dashboard";
+  // Never send empty-ACL users to dashboard (triggers “no access” toast loops).
+  return selfStaffPath || "/tenant/support";
 }
 
 export function summarizePermissions(permissions: PermissionSet): string {

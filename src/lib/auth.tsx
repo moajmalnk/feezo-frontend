@@ -127,7 +127,7 @@ export const ROLE_HOME: Record<"super_admin" | "school_admin", string> = {
 
 export function homePathForSession(session: Session): string {
   if (session.role === "tenant_user") {
-    return firstAllowedTenantPath(session.permissions);
+    return firstAllowedTenantPath(session.permissions, session.staffId);
   }
   return ROLE_HOME[session.role];
 }
@@ -381,6 +381,17 @@ export function endImpersonation(): string {
 export function isStaffSelfPreviewSession(session: Session | null | undefined): boolean {
   if (!session?.staffId || session.role !== "tenant_user") return false;
   return Boolean(session.email?.toLowerCase().includes("@preview.feezo.app"));
+}
+
+/**
+ * Teacher / class-scoped staff portal: Staff nav is "My Profile" (own record only),
+ * not the school-wide Staff Directory. Covers Login as preview + real staff logins
+ * without Settings access.
+ */
+export function isStaffSelfPortalSession(session: Session | null | undefined): boolean {
+  return (
+    isStaffSelfPreviewSession(session) || Boolean(sessionStaffClassScopeId(session))
+  );
 }
 
 /**

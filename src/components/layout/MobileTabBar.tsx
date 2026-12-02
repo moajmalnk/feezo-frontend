@@ -11,6 +11,7 @@ export type MobileTabItem = {
   label: string;
   icon: LucideIcon;
   match?: (pathname: string) => boolean;
+  search?: Record<string, string>;
 };
 
 type MobileTabBarProps = {
@@ -69,8 +70,17 @@ export function MobileTabBar({ items, pathname, className }: MobileTabBarProps) 
                 <Link
                   key={item.to}
                   to={item.to}
+                  search={item.search}
                   role="tab"
-                  onClick={(event) => onGuardedLinkClick(item.to, event, active)}
+                  onClick={(event) =>
+                    onGuardedLinkClick(
+                      item.search?.id
+                        ? `${item.to}?id=${encodeURIComponent(item.search.id)}`
+                        : item.to,
+                      event,
+                      active,
+                    )
+                  }
                   aria-label={item.label}
                   aria-selected={active}
                   aria-current={active ? "page" : undefined}

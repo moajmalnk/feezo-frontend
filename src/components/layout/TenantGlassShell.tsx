@@ -76,13 +76,12 @@ import { useTenantNavigationGuard } from "@/components/school/settings-unsaved-g
 import { FloatingDock, type FloatingDockItem } from "@/components/ui/floating-dock";
 import {
   endImpersonation,
-  isStaffSelfPreviewSession,
+  isStaffSelfPortalSession,
   sessionAllowedBranchIds,
   sessionCanAccessBranch,
   sessionCanAccessSettings,
   sessionHasAnyFinance,
   sessionHasPermission,
-  sessionStaffClassScopeId,
   useAuth,
 } from "@/lib/auth";
 import { defaultClosingMonthKey, suggestNextBooksMonthKey } from "@/lib/academic-year";
@@ -598,6 +597,8 @@ export function HardRefreshButton({ className }: { className?: string }) {
 
 export function useWorkspaceSubViewBack() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const selfStaffPortal = isStaffSelfPortalSession(session);
   const { pathname, search } = useRouterState({
     select: (s) => ({
       pathname: s.location.pathname,
@@ -614,7 +615,9 @@ export function useWorkspaceSubViewBack() {
   const onEditStudent = pathname.startsWith("/tenant/students/edit");
   const onEditStaff = pathname.startsWith("/tenant/staff/edit");
   const onStudentProfile = pathname === "/tenant/students" && Boolean(detailId);
-  const onStaffDetail = pathname === "/tenant/staff" && Boolean(detailId);
+  // Teachers stay on My Profile — don't treat it as a sub-view of Staff Directory.
+  const onStaffDetail =
+    pathname === "/tenant/staff" && Boolean(detailId) && !selfStaffPortal;
   const showBack =
     onFinanceSubView ||
     onAdmitStudent ||
@@ -670,6 +673,7 @@ type NavEntry = {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
+  search?: Record<string, string>;
 };
 
 const NAV: NavEntry[] = [
@@ -746,16 +750,21 @@ export function TenantMacDock({
   const showCollapse = isVertical;
   const expanded = isVertical && !collapsed;
 
-  const staffNavHome =
-    Boolean(sessionStaffClassScopeId(session)) || isStaffSelfPreviewSession(session);
+  const staffNavHome = isStaffSelfPortalSession(session);
+  const selfStaffId = session?.staffId?.trim() || "";
   const visibleNav = useMemo(
     () =>
-      NAV.filter((item) => navAllowed(item.to, session)).map((item) =>
-        staffNavHome && item.to === "/tenant/staff"
-          ? { ...item, label: "My Profile" }
-          : item,
-      ),
-    [session, staffNavHome],
+      NAV.filter((item) => navAllowed(item.to, session)).map((item) => {
+        if (staffNavHome && item.to === "/tenant/staff" && selfStaffId) {
+          return {
+            ...item,
+            label: "My Profile",
+            search: { id: selfStaffId },
+          };
+        }
+        return item;
+      }),
+    [session, staffNavHome, selfStaffId],
   );
   const { onGuardedLinkClick } = useTenantNavigationGuard();
 
@@ -764,9 +773,12 @@ export function TenantMacDock({
       visibleNav.map((item) => {
         const Icon = item.icon;
         const active = pathname.startsWith(item.to);
+        const href = item.search?.id
+          ? `${item.to}?id=${encodeURIComponent(item.search.id)}`
+          : item.to;
         return {
           title: item.label,
-          href: item.to,
+          href,
           active,
           icon: (
             <Icon
@@ -877,9 +889,18 @@ export function TenantMacDock({
                 <Link
                   key={item.to}
                   to={item.to}
+                  search={item.search}
                   aria-label={item.label}
                   aria-current={active ? "page" : undefined}
-                  onClick={(event) => onGuardedLinkClick(item.to, event, active)}
+                  onClick={(event) =>
+                    onGuardedLinkClick(
+                      item.search?.id
+                        ? `${item.to}?id=${encodeURIComponent(item.search.id)}`
+                        : item.to,
+                      event,
+                      active,
+                    )
+                  }
                   className={cn(
                     "flex w-full shrink-0 items-center gap-2.5 rounded-xl border px-2 py-2 transition-colors max-[820px]:gap-2 max-[820px]:py-1.5 xl:gap-3.5 xl:px-3 xl:py-3",
                     active
@@ -916,9 +937,18 @@ export function TenantMacDock({
               <Link
                 key={item.to}
                 to={item.to}
+                search={item.search}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                onClick={(event) => onGuardedLinkClick(item.to, event, active)}
+                onClick={(event) =>
+                  onGuardedLinkClick(
+                    item.search?.id
+                      ? `${item.to}?id=${encodeURIComponent(item.search.id)}`
+                      : item.to,
+                    event,
+                    active,
+                  )
+                }
                 onMouseEnter={() => setHovered(index)}
                 className={cn(
                   "group relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl outline-none max-[820px]:h-11 max-[820px]:w-11 xl:h-16 xl:w-16",

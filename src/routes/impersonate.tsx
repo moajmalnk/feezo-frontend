@@ -12,7 +12,9 @@ import {
   firstAllowedTenantPath,
   normalizePermissionSet,
   normalizePlanFlags,
+  STAFF_LOGIN_AS_PRESET,
   type PermissionKey,
+  type PermissionSet,
 } from "@/lib/permissions";
 import type { TenantUser } from "@/lib/tenant-store";
 import { cn } from "@/lib/utils";
@@ -294,6 +296,13 @@ function ImpersonatePage() {
         }
         // URL branches win (explicit ACL from Settings); fall back to API/stored campuses.
         const branchIds = branchesFromQuery.length > 0 ? branchesFromQuery : (user.branchIds ?? []);
+        // Legacy staff logins often have [] permissions — give classroom modules so the menu appears.
+        const permissions: PermissionSet =
+          user.permissions?.length > 0
+            ? user.permissions
+            : user.staffId
+              ? [...STAFF_LOGIN_AS_PRESET]
+              : user.permissions;
         writeImpersonationSession({
           role: "tenant_user",
           email: user.email,
@@ -303,14 +312,14 @@ function ImpersonatePage() {
           issuedAt: Date.now(),
           userId: user.id,
           staffId: user.staffId,
-          permissions: user.permissions,
+          permissions,
           branchIds,
           ...(typeof workspacePdfCredit === "boolean"
             ? { pdfCreditEnabled: workspacePdfCredit }
             : {}),
           impersonationSource: "school_admin",
         });
-        window.location.replace(firstAllowedTenantPath(user.permissions, user.staffId));
+        window.location.replace(firstAllowedTenantPath(permissions, user.staffId));
         return;
       }
 

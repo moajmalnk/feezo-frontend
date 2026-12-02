@@ -95,7 +95,7 @@ import {
   apiUpsertStudent,
 } from "@/lib/api/records";
 import { getApiToken } from "@/lib/api/client";
-import { useAuth } from "@/lib/auth";
+import { sessionHasAnyFinance, useAuth } from "@/lib/auth";
 import {
   createStudentShareToken,
   DEFAULT_STUDENT_DOCUMENTS,
@@ -471,6 +471,8 @@ export function StudentProfileDetail({
   } = useTenantStore();
   const { session } = useAuth();
   const schoolName = schoolDetails.name || session?.tenantName || "Silver Hills Global";
+  /** Teachers / staff without Finance modules cannot open Fee Collection. */
+  const canCollectFees = sessionHasAnyFinance(session);
   const studentTabs = useMemo(
     () =>
       STUDENT_PROFILE_TABS.filter(
@@ -706,7 +708,10 @@ export function StudentProfileDetail({
       ? transportVehicles.find((v) => v.id === updated.vehicleId)?.name
       : undefined;
     const points = [updated.busPoint1, updated.busPoint2].filter(Boolean).join(" · ");
-    const canCollect = studentNeedsTransport(updated) && Boolean(fee.amount && fee.amount > 0);
+    const canCollect =
+      canCollectFees &&
+      studentNeedsTransport(updated) &&
+      Boolean(fee.amount && fee.amount > 0);
     toast.success("Transport updated", {
       description: canCollect
         ? `Vehicle fee ${formatMoney(fee.amount!)}${vehicleName ? ` · ${vehicleName}` : ""}${points ? ` · ${points}` : ""}`
@@ -1384,14 +1389,16 @@ export function StudentProfileDetail({
                               : "Based on assigned pickup / drop route"}
                           </div>
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
-                          onClick={() => openCollectVehicleFee(student)}
-                        >
-                          Collect fee
-                        </Button>
+                        {canCollectFees ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+                            onClick={() => openCollectVehicleFee(student)}
+                          >
+                            Collect fee
+                          </Button>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>
@@ -1471,11 +1478,15 @@ export function StudentProfileDetail({
               ) : null}
             </div>
 
-            <div className="mt-3 grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* 12-col equal split: 3 buttons → col-span-4 each; 4 → col-span-3 each. */}
+            <div className="mt-3 grid w-full min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-12 sm:gap-3">
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 w-full min-w-0 justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold sm:text-[13px]"
+                className={cn(
+                  "h-10 w-full min-w-0 justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold sm:text-[13px]",
+                  canCollectFees ? "sm:col-span-3" : "sm:col-span-4",
+                )}
                 onClick={() => setFeeBreaksOpen(true)}
               >
                 <CalendarOff className="h-3.5 w-3.5 shrink-0" />
@@ -1489,7 +1500,10 @@ export function StudentProfileDetail({
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 w-full min-w-0 justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold sm:text-[13px]"
+                className={cn(
+                  "h-10 w-full min-w-0 justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold sm:text-[13px]",
+                  canCollectFees ? "sm:col-span-3" : "sm:col-span-4",
+                )}
                 onClick={() => void handleDownloadParentFeeReport()}
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
@@ -1499,7 +1513,10 @@ export function StudentProfileDetail({
                 type="button"
                 disabled={openBalanceLines.length === 0}
                 onClick={openBulkWhatsApp}
-                className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-2.5 text-[12px] font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/18 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[13px]"
+                className={cn(
+                  "inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-2.5 text-[12px] font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/18 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[13px]",
+                  canCollectFees ? "sm:col-span-3" : "sm:col-span-4",
+                )}
               >
                 <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">WhatsApp all due</span>
@@ -1509,14 +1526,16 @@ export function StudentProfileDetail({
                   </span>
                 ) : null}
               </button>
-              <Button
-                type="button"
-                className="h-10 w-full min-w-0 justify-center gap-1.5 rounded-full bg-[#0F766E] px-2.5 text-[12px] font-semibold text-white hover:bg-[#0D9488] sm:text-[13px]"
-                onClick={openCollectAll}
-              >
-                <Wallet className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Collect now</span>
-              </Button>
+              {canCollectFees ? (
+                <Button
+                  type="button"
+                  className="h-10 w-full min-w-0 justify-center gap-1.5 rounded-full bg-[#0F766E] px-2.5 text-[12px] font-semibold text-white hover:bg-[#0D9488] sm:col-span-3 sm:text-[13px]"
+                  onClick={openCollectAll}
+                >
+                  <Wallet className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Collect now</span>
+                </Button>
+              ) : null}
             </div>
 
             <div className="mt-4 grid w-full min-w-0 grid-cols-4 items-stretch gap-1.5 sm:mt-5 sm:gap-3">
@@ -1601,6 +1620,7 @@ export function StudentProfileDetail({
               phone={student.phone ?? ""}
               schoolName={schoolName}
               academicYear={academicYear}
+              canCollectFees={canCollectFees}
             />
           </section>
 
@@ -1620,6 +1640,7 @@ export function StudentProfileDetail({
                 phone={student.phone ?? ""}
                 schoolName={schoolName}
                 academicYear={academicYear}
+                canCollectFees={canCollectFees}
               />
             </section>
           ) : null}
@@ -2377,6 +2398,7 @@ function FeesTable({
   feeKind = "tuition",
   title = "Fees Details",
   subtitle,
+  canCollectFees = true,
 }: {
   ledger: LedgerRow[];
   student: Student;
@@ -2387,6 +2409,8 @@ function FeesTable({
   feeKind?: "tuition" | "vehicle";
   title?: string;
   subtitle?: string;
+  /** False for teachers / staff without Finance — hide Collect actions. */
+  canCollectFees?: boolean;
 }) {
   const navigate = useNavigate();
   const [selectedRow, setSelectedRow] = useState<LedgerRow | null>(null);
@@ -2680,16 +2704,18 @@ function FeesTable({
                   )}
                   Pay link {actionSuffix}
                 </button>
-                <Button
-                  type="button"
-                  disabled={actionRows.length === 0 || Boolean(payLinkBusyKey)}
-                  className="h-8 rounded-full bg-[#0F766E] px-2.5 text-[11px] font-semibold text-white hover:bg-[#0D9488] disabled:opacity-40"
-                  onClick={() => openCollectRows(actionRows)}
-                  title="Record Bank / Cash / Online in Finance"
-                >
-                  <Wallet className="mr-1 h-3.5 w-3.5" />
-                  Collect {actionSuffix}
-                </Button>
+                {canCollectFees ? (
+                  <Button
+                    type="button"
+                    disabled={actionRows.length === 0 || Boolean(payLinkBusyKey)}
+                    className="h-8 rounded-full bg-[#0F766E] px-2.5 text-[11px] font-semibold text-white hover:bg-[#0D9488] disabled:opacity-40"
+                    onClick={() => openCollectRows(actionRows)}
+                    title="Record Bank / Cash / Online in Finance"
+                  >
+                    <Wallet className="mr-1 h-3.5 w-3.5" />
+                    Collect {actionSuffix}
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
@@ -2954,14 +2980,16 @@ function FeesTable({
                       onClick={() => void sharePayLink([selectedRow], "detail")}
                     />
                   </div>
-                  <Button
-                    type="button"
-                    className="h-10 w-full rounded-full bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D9488] sm:w-auto"
-                    onClick={() => openCollectNow(selectedRow)}
-                  >
-                    <Wallet className="mr-1.5 h-4 w-4" />
-                    Collect in Finance
-                  </Button>
+                  {canCollectFees ? (
+                    <Button
+                      type="button"
+                      className="h-10 w-full rounded-full bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D9488] sm:w-auto"
+                      onClick={() => openCollectNow(selectedRow)}
+                    >
+                      <Wallet className="mr-1.5 h-4 w-4" />
+                      Collect in Finance
+                    </Button>
+                  ) : null}
                 </DialogFooter>
               ) : null}
             </div>

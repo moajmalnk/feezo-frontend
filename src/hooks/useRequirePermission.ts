@@ -23,8 +23,12 @@ export function useRequirePermission(key: PermissionKey | "finance" | "settings"
     else allowed = sessionHasPermission(session, key);
 
     if (!allowed) {
-      toast.error("You do not have access to this section");
-      navigate({ to: firstAllowedTenantPath(session.permissions), replace: true });
+      const dest = firstAllowedTenantPath(session.permissions, session.staffId);
+      // Avoid toast spam when empty ACL still falls back to the same forbidden route.
+      if (dest !== window.location.pathname + window.location.search) {
+        toast.error("You do not have access to this section");
+      }
+      navigate({ to: dest, replace: true });
     }
   }, [hydrated, session, key, navigate]);
 }

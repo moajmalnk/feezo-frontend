@@ -423,6 +423,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
+  isStaffSelfPortalSession,
   isStaffSelfPreviewSession,
   sessionCanAccessSettings,
   sessionCanAccessSettingsTab,
@@ -1338,11 +1339,17 @@ function dashboardTodosEqual(a: string[], b: string[]) {
 }
 
 /** Isolated from PremiumDashboard so typing todos/notes does not re-render charts. */
-function DashboardTodoNotesPanel() {
+function DashboardTodoNotesPanel({
+  mobileCollapsed = false,
+}: {
+  /** Teacher home: keep todos out of the first mobile viewport. */
+  mobileCollapsed?: boolean;
+} = {}) {
   const { dashboardTodos, setDashboardTodos, dashboardNote, setDashboardNote } = useTenantStore();
   const [todos, setTodos] = useState(() => [...dashboardTodos]);
   const [note, setNote] = useState(dashboardNote);
   const [moreTodosOpen, setMoreTodosOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(!mobileCollapsed);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const todosRef = useRef(todos);
@@ -1540,10 +1547,11 @@ function DashboardTodoNotesPanel() {
 
   const visibleTodos = todos.slice(0, 4);
   const overflowTodos = todos.slice(4);
+  const filledTodoCount = todos.filter((t) => t.trim()).length;
 
-  return (
-    <section className={cn(dashCardClass, DASH.todo, "flex w-full min-w-0 flex-col p-4 sm:p-5")}>
-      <div className="flex items-center justify-between gap-2">
+  const body = (
+    <>
+      <div className={cn("flex items-center justify-between gap-2", mobileCollapsed && "max-xl:hidden")}>
         <DashboardPanelHeading icon={ListTodo} title="To Do List" />
         <div className="flex items-center gap-2">
           {saving ? (
@@ -1566,7 +1574,7 @@ function DashboardTodoNotesPanel() {
           </button>
         </div>
       </div>
-      <div className="mt-4 space-y-2.5">
+      <div className={cn("space-y-2.5", mobileCollapsed ? "mt-3 xl:mt-4" : "mt-4")}>
         {visibleTodos.map((item, index) => (
           <div key={todoKeysRef.current[index] ?? `todo-${index}`} className="flex items-center gap-2">
             <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-slate-300/80 bg-white/60">
@@ -1672,6 +1680,41 @@ function DashboardTodoNotesPanel() {
           className="mt-3 min-h-[72px] w-full resize-none rounded-xl border-white/60 bg-white/65"
         />
       </div>
+    </>
+  );
+
+  return (
+    <section className={cn(dashCardClass, DASH.todo, "flex w-full min-w-0 flex-col p-4 sm:p-5")}>
+      {mobileCollapsed ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-expanded={mobileOpen}
+            className="flex w-full items-center justify-between gap-2 xl:hidden"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <DashboardPanelHeading icon={ListTodo} title="To Do & notes" />
+              {filledTodoCount > 0 ? (
+                <span className="rounded-full bg-teal-900/90 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  {filledTodoCount}
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-slate-500 transition-transform dark:text-zinc-400",
+                mobileOpen && "rotate-180",
+              )}
+            />
+          </button>
+          <div className={cn(mobileOpen ? "mt-3 max-xl:block" : "max-xl:hidden", "xl:block")}>
+            {body}
+          </div>
+        </>
+      ) : (
+        body
+      )}
     </section>
   );
 }
@@ -1712,14 +1755,27 @@ function PremiumDashboard({
 }: PremiumDashboardProps) {
   const { session } = useAuth();
   const navigate = useNavigate();
-  const staffHome =
-    Boolean(sessionStaffClassScopeId(session)) || isStaffSelfPreviewSession(session);
+  const { classes: classConfigs, academicYear, activeBranch } = useTenantStore();
+  const staffHome = isStaffSelfPortalSession(session);
+  const selfStaffId = session?.staffId?.trim() || "";
   const showFinanceChrome = !staffHome && sessionHasAnyFinance(session);
   const canReceivePayment = !staffHome && sessionCanAccessFinanceView(session, "receive");
   const canMakePayment = !staffHome && sessionCanAccessFinanceView(session, "make");
   const canAdmitStudent = !staffHome && sessionHasPermission(session, "students");
   const liveStudents = students.filter((s) => !isRecordDeleted(s.deletedAt));
   const liveStaff = staff.filter((s) => !isRecordDeleted(s.deletedAt));
+  const meStaff = useMemo(() => {
+    if (!selfStaffId) return liveStaff[0] ?? null;
+    return liveStaff.find((s) => s.id === selfStaffId) ?? liveStaff[0] ?? null;
+  }, [liveStaff, selfStaffId]);
+  const myClasses = useMemo(
+    () => (selfStaffId ? assignedClassNamesForStaff(classConfigs, selfStaffId) : []),
+    [classConfigs, selfStaffId],
+  );
+  const rosterPreview = useMemo(
+    () => liveStudents.slice(0, staffHome ? 4 : 6),
+    [liveStudents, staffHome],
+  );
   const inHand = cashPosition.cash;
   const inBank = cashPosition.bank;
   const totalBalance = cashPosition.total;
@@ -1737,9 +1793,8 @@ function PremiumDashboard({
   const payrollMonth = currentPayrollMonth();
   const myAttendance = useMemo(() => {
     if (!staffHome) return null;
-    const me = liveStaff[0];
-    if (!me) return { label: "Profile not linked", recorded: false };
-    const row = getStaffAttendanceForMonth(me, payrollMonth);
+    if (!meStaff) return { label: "Profile not linked", recorded: false };
+    const row = getStaffAttendanceForMonth(meStaff, payrollMonth);
     if (!row) {
       return {
         label: `Not recorded · ${formatPayrollMonthLabel(payrollMonth)}`,
@@ -1753,7 +1808,7 @@ function PremiumDashboard({
       label: `${pct}% · ${formatPayrollMonthLabel(payrollMonth)}`,
       recorded: true,
     };
-  }, [liveStaff, payrollMonth, staffHome]);
+  }, [meStaff, payrollMonth, staffHome]);
 
   const admissionWeeks = useMemo(() => {
     const count = liveStudents.length;
@@ -1807,18 +1862,24 @@ function PremiumDashboard({
     const hour = new Date().getHours();
     const greeting =
       hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-    const firstName = (liveStaff[0]?.name || "").trim().split(/\s+/)[0] || "there";
-    const roleLine = [liveStaff[0]?.role, liveStaff[0]?.dept].filter(Boolean).join(" · ");
+    const firstName = (meStaff?.name || "").trim().split(/\s+/)[0] || "there";
+    const roleLine = [meStaff?.role, meStaff?.dept].filter(Boolean).join(" · ");
     const attendancePending = !myAttendance?.recorded;
+    const campusLabel = activeBranch?.name?.trim() || "";
+    const openMyProfile = () =>
+      navigate({
+        to: "/tenant/staff",
+        search: selfStaffId ? { id: selfStaffId } : {},
+      });
 
     return (
-      <div className="space-y-4 sm:space-y-5">
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
+      <div className="space-y-3 sm:space-y-5">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:gap-5 xl:grid-cols-12 xl:items-start">
           <section
             className={cn(
               dashCardClass,
               DASH.overview,
-              "relative flex min-w-0 flex-col overflow-hidden p-5 sm:p-6 xl:col-span-8",
+              "relative flex min-w-0 flex-col overflow-hidden p-4 sm:p-6 xl:col-span-8",
             )}
           >
             <div
@@ -1831,50 +1892,102 @@ function PremiumDashboard({
             />
 
             <div className="relative flex min-h-0 flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-800/65 dark:text-teal-200/60">
-                    My classroom · {formatPayrollMonthLabel(payrollMonth)}
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-800/65 dark:text-teal-200/60 sm:text-[11px]">
+                    Teacher home · {formatPayrollMonthLabel(payrollMonth)}
+                    {academicYear ? ` · ${academicYear}` : ""}
                   </p>
-                  <h2 className="mt-1.5 text-[22px] font-semibold tracking-tight text-slate-900 dark:text-zinc-50 sm:text-[26px]">
+                  <h2 className="mt-1 text-[20px] font-semibold tracking-tight text-slate-900 dark:text-zinc-50 sm:mt-1.5 sm:text-[26px]">
                     {greeting}, {firstName}
                   </h2>
-                  {roleLine ? (
-                    <p className="mt-1 text-[13px] text-slate-600/90 dark:text-zinc-400">{roleLine}</p>
-                  ) : null}
+                  <p className="mt-0.5 text-[12px] text-slate-600/90 dark:text-zinc-400 sm:mt-1 sm:text-[13px]">
+                    {[roleLine || "Class teacher", campusLabel].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
+                <div className="hidden flex-wrap items-center gap-2 sm:flex">
+                  <button
+                    type="button"
+                    onClick={openMyProfile}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/55 px-3 py-1.5 text-[12px] font-semibold text-teal-900 shadow-sm ring-1 ring-teal-900/5 transition-colors hover:bg-white/80 dark:bg-white/10 dark:text-teal-100 dark:ring-white/10 dark:hover:bg-white/15"
+                  >
+                    My profile
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onViewStudents}
+                    className="inline-flex items-center gap-1 rounded-full bg-teal-900/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90 dark:bg-teal-500/90"
+                  >
+                    View roster
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
+
+              {myClasses.length > 0 ? (
+                <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4">
+                  {myClasses.map((cls) => (
+                    <span
+                      key={cls}
+                      className="inline-flex rounded-full border border-teal-800/10 bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-teal-950 dark:border-white/10 dark:bg-white/10 dark:text-teal-50"
+                    >
+                      {cls}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-[12px] font-medium text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100 sm:mt-4">
+                  No class teacher assignment yet. Ask admin to set you as class teacher on a
+                  class tier in Settings → Classes.
+                </p>
+              )}
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
                 <button
                   type="button"
-                  onClick={onViewStudents}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/55 px-3 py-1.5 text-[12px] font-semibold text-teal-900 shadow-sm ring-1 ring-teal-900/5 transition-colors hover:bg-white/80 dark:bg-white/10 dark:text-teal-100 dark:ring-white/10 dark:hover:bg-white/15"
+                  onClick={() => navigate({ to: "/tenant/attendance", search: {} })}
+                  className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0D9488] to-[#0F766E] px-4 text-[13px] font-semibold text-white shadow-md shadow-teal-700/25 transition-opacity hover:opacity-90 sm:col-span-1 sm:h-12"
                 >
-                  View roster
-                  <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <ClipboardList className="h-4 w-4" strokeWidth={2.25} />
+                  Mark my students
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate({ to: "/tenant/attendance", search: { tab: "staff" } })}
+                  className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/70 px-4 text-[13px] font-semibold text-slate-800 shadow-sm ring-1 ring-slate-900/5 transition-colors hover:bg-white dark:bg-white/10 dark:text-zinc-100 dark:ring-white/10 dark:hover:bg-white/15 sm:col-span-1 sm:h-12"
+                >
+                  <Calendar className="h-4 w-4" strokeWidth={2.25} />
+                  {attendancePending ? "Record my attendance" : "Update my attendance"}
                 </button>
               </div>
 
-              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
                 <button
                   type="button"
                   onClick={onViewStudents}
                   className={cn(
                     dashStudentsTileClass,
-                    "flex min-w-0 items-center gap-4 rounded-2xl p-4 text-left sm:p-5",
+                    "flex min-w-0 flex-col gap-1 rounded-2xl p-3 text-left sm:flex-row sm:items-center sm:gap-4 sm:p-5",
                   )}
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/85 text-[#047857] shadow-sm dark:bg-white/10 dark:text-emerald-300">
-                    <GraduationCap className="h-5 w-5" />
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/85 text-[#047857] shadow-sm dark:bg-white/10 dark:text-emerald-300 sm:h-11 sm:w-11 sm:rounded-2xl">
+                    <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-900/70 dark:text-emerald-100/65">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-900/70 dark:text-emerald-100/65 sm:text-[11px]">
                       My students
                     </span>
-                    <span className="mt-0.5 flex items-baseline gap-2">
-                      <span className="font-mono text-[28px] font-bold leading-none tracking-tight text-emerald-950 dark:text-emerald-50">
+                    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                      <span className="font-mono text-[22px] font-bold leading-none tracking-tight text-emerald-950 dark:text-emerald-50 sm:text-[28px]">
                         {liveStudents.length}
                       </span>
-                      <span className="text-[12px] font-medium text-emerald-800/75 dark:text-emerald-100/65">
-                        {liveStudents.length === 0 ? "No classes assigned" : "in your classes"}
+                      <span className="text-[11px] font-medium text-emerald-800/75 dark:text-emerald-100/65 sm:text-[12px]">
+                        {liveStudents.length === 0
+                          ? "none yet"
+                          : myClasses.length > 1
+                            ? `${myClasses.length} classes`
+                            : "in class"}
                       </span>
                     </span>
                   </span>
@@ -1885,20 +1998,20 @@ function PremiumDashboard({
                   onClick={() => navigate({ to: "/tenant/attendance", search: { tab: "staff" } })}
                   className={cn(
                     dashStaffTileClass,
-                    "flex min-w-0 items-center gap-4 rounded-2xl p-4 text-left sm:p-5",
+                    "flex min-w-0 flex-col gap-1 rounded-2xl p-3 text-left sm:flex-row sm:items-center sm:gap-4 sm:p-5",
                   )}
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/85 text-sky-700 shadow-sm dark:bg-white/10 dark:text-sky-300">
-                    <Calendar className="h-5 w-5" />
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/85 text-sky-700 shadow-sm dark:bg-white/10 dark:text-sky-300 sm:h-11 sm:w-11 sm:rounded-2xl">
+                    <Calendar className="h-4 w-4 sm:h-5 sm:w-5" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-sky-900/70 dark:text-sky-100/65">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wide text-sky-900/70 dark:text-sky-100/65 sm:text-[11px]">
                       My attendance
                     </span>
-                    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                       <span
                         className={cn(
-                          "text-[18px] font-semibold leading-none tracking-tight sm:text-[20px]",
+                          "text-[15px] font-semibold leading-none tracking-tight sm:text-[20px]",
                           attendancePending
                             ? "text-amber-800 dark:text-amber-200"
                             : "text-emerald-800 dark:text-emerald-200",
@@ -1906,37 +2019,69 @@ function PremiumDashboard({
                       >
                         {attendancePending ? "Pending" : "Recorded"}
                       </span>
-                      <span className="text-[12px] font-medium text-sky-800/75 dark:text-sky-100/65">
-                        {myAttendance?.label ?? formatPayrollMonthLabel(payrollMonth)}
+                      <span className="text-[11px] font-medium text-sky-800/75 dark:text-sky-100/65 sm:text-[12px]">
+                        {formatPayrollMonthLabel(payrollMonth)}
                       </span>
                     </span>
                   </span>
                 </button>
               </div>
 
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  onClick={() => navigate({ to: "/tenant/attendance", search: {} })}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0D9488] to-[#0F766E] px-5 text-[13px] font-semibold text-white shadow-md shadow-teal-700/25 transition-opacity hover:opacity-90"
-                >
-                  <ClipboardList className="h-4 w-4" strokeWidth={2.25} />
-                  Mark my students
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate({ to: "/tenant/attendance", search: { tab: "staff" } })}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/70 px-5 text-[13px] font-semibold text-slate-800 shadow-sm ring-1 ring-slate-900/5 transition-colors hover:bg-white dark:bg-white/10 dark:text-zinc-100 dark:ring-white/10 dark:hover:bg-white/15"
-                >
-                  <Calendar className="h-4 w-4" strokeWidth={2.25} />
-                  {attendancePending ? "Record my attendance" : "Update my attendance"}
-                </button>
+              <div className="mt-3 rounded-2xl border border-white/60 bg-white/45 p-3 shadow-sm dark:border-white/10 dark:bg-white/5 sm:mt-5 sm:p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                    Class roster
+                  </p>
+                  {liveStudents.length > rosterPreview.length ? (
+                    <button
+                      type="button"
+                      onClick={onViewStudents}
+                      className="text-[11px] font-semibold text-teal-800 hover:underline dark:text-teal-200"
+                    >
+                      See all {liveStudents.length}
+                    </button>
+                  ) : liveStudents.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={onViewStudents}
+                      className="text-[11px] font-semibold text-teal-800 hover:underline dark:text-teal-200"
+                    >
+                      Open list
+                    </button>
+                  ) : null}
+                </div>
+                {rosterPreview.length === 0 ? (
+                  <p className="mt-2 text-[13px] text-slate-500 dark:text-zinc-400">
+                    Students in your assigned classes will show here.
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-200/70 dark:divide-white/10 sm:mt-2.5">
+                    {rosterPreview.map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate({ to: "/tenant/students", search: { id: s.id } })
+                          }
+                          className="flex w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-teal-800 dark:hover:text-teal-200"
+                        >
+                          <span className="min-w-0 truncate text-[13px] font-semibold text-slate-900 dark:text-zinc-100">
+                            {s.name}
+                          </span>
+                          <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                            {s.cls || "—"}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </section>
 
           <aside className="flex min-h-0 flex-col xl:col-span-4">
-            <DashboardTodoNotesPanel />
+            <DashboardTodoNotesPanel mobileCollapsed />
           </aside>
         </div>
       </div>
@@ -6294,7 +6439,8 @@ export function StaffRoster() {
   const schoolName = schoolDetails.name || "School";
   const navigate = useNavigate();
   const search = useSearch({ from: "/tenant/staff" }) as { id?: string };
-  const selfStaffOnly = isStaffSelfPreviewSession(session);
+  // Linked teachers + Login as preview: own profile only (not Staff Directory).
+  const selfStaffOnly = isStaffSelfPortalSession(session);
   const selfStaffId = selfStaffOnly ? session?.staffId?.trim() || null : null;
   const activeStaffViewId = search.id ?? selfStaffId;
 
