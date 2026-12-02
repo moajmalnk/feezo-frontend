@@ -113,6 +113,52 @@ function LeadFormFields({
   );
 }
 
+function blogPublicShareUrl(slug: string, canonical?: string | null): string {
+  const raw = canonical?.trim();
+  if (raw && /^https?:\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      u.searchParams.delete("preview");
+      return u.toString();
+    } catch {
+      /* fall through */
+    }
+  }
+  if (typeof window !== "undefined") {
+    const u = new URL(`/blog/${encodeURIComponent(slug)}`, window.location.origin);
+    u.searchParams.delete("preview");
+    return u.toString();
+  }
+  return `https://www.feezo.app/blog/${encodeURIComponent(slug)}`;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* insecure context / permission — try legacy fallback */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    ta.style.top = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function BlogPostPage({
   slug,
   preview = false,
@@ -132,9 +178,11 @@ export function BlogPostPage({
   const [ctaValues, setCtaValues] = useState<Record<string, string>>({});
   const [ctaDone, setCtaDone] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setLinkCopied(false);
     void (async () => {
       setLoading(true);
       setNotFound(false);
@@ -551,15 +599,25 @@ export function BlogPostPage({
             <div className="mt-3 flex flex-col gap-2">
               <button
                 type="button"
-                className="inline-flex items-center justify-center rounded-xl border border-black/10 bg-[var(--mkt-soft)] px-3 py-2.5 text-[13px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40"
+                className={cn(
+                  "inline-flex items-center justify-center rounded-xl border px-3 py-2.5 text-[13px] font-semibold transition",
+                  linkCopied
+                    ? "border-[var(--mkt-green)]/50 bg-[var(--mkt-green)]/10 text-[var(--mkt-green-deep)]"
+                    : "border-black/10 bg-[var(--mkt-soft)] text-[var(--mkt-ink)] hover:border-[var(--mkt-green)]/40",
+                )}
                 onClick={() => {
-                  const url =
-                    blog.canonicalUrl?.trim() ||
-                    `${window.location.origin}/blog/${slug}`;
-                  void navigator.clipboard?.writeText(url);
+                  const url = blogPublicShareUrl(slug, blog.canonicalUrl);
+                  void copyTextToClipboard(url).then((ok) => {
+                    if (!ok) {
+                      window.prompt("Copy this link:", url);
+                      return;
+                    }
+                    setLinkCopied(true);
+                    window.setTimeout(() => setLinkCopied(false), 2000);
+                  });
                 }}
               >
-                Copy link
+                {linkCopied ? "Copied!" : "Copy link"}
               </button>
               <a
                 href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(`https://www.feezo.app/blog/${slug}`)}&text=${encodeURIComponent(blog.title)}`}
