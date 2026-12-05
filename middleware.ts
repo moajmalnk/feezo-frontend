@@ -1,7 +1,9 @@
 /**
  * Serve a real HTTP 404 for unknown paths while keeping SPA routes on index.html.
  * Prerendered marketing pages are left to the filesystem.
- * Blog posts: inject bot-readable HTML + JSON-LD; dynamic sitemap merges published posts.
+ * Blog posts: inject page-specific meta + JSON-LD for every request (so view-source /
+ * link previews match the post URL); bots also get crawlable article HTML in #root.
+ * Dynamic sitemap merges published posts.
  */
 
 import {
@@ -117,6 +119,12 @@ function isBot(userAgent: string | null): boolean {
   if (!userAgent) return false;
   const ua = userAgent.toLowerCase();
   return BOT_USER_AGENTS.some((bot) => ua.includes(bot));
+}
+
+/** Staff draft preview (?preview=1|true) must not get published edge meta. */
+function isBlogPreviewRequest(url: URL): boolean {
+  const preview = url.searchParams.get("preview");
+  return preview === "1" || preview === "true";
 }
 
 function normalizePathname(pathname: string): string {
@@ -366,13 +374,17 @@ export default async function middleware(request: Request): Promise<Response> {
     }
   }
 
-  // Bot SEO for blog posts
-  if (isBot(request.headers.get("user-agent")) && normalized.startsWith("/blog/")) {
+  // Page-specific SEO for blog posts (all UAs — fixes view-source / non-bot crawlers).
+  // Draft preview stays on the authenticated client path.
+  if (normalized.startsWith("/blog/") && !isBlogPreviewRequest(url)) {
     const parts = normalized.split("/").filter(Boolean);
     if (parts.length === 2) {
       const slug = parts[1]!;
+      const bot = isBot(request.headers.get("user-agent"));
       const blog = await fetchBlogPublicDetailForBot(slug);
       if (!blog) {
+        // Bots get a real soft 404; browsers keep SPA client not-found UX.
+        if (!bot) return passthrough();
         const notFoundUrl = new URL("/not-found.html", url.origin);
         const page = await fetch(notFoundUrl);
         return new Response(page.body, {
@@ -384,17 +396,23 @@ export default async function middleware(request: Request): Promise<Response> {
         });
       }
       const meta = buildBlogPostMeta(blog, slug);
-      const articleHtml = buildBlogBotArticleHtml(blog, slug);
       const jsonLdScripts = buildBlogBotJsonLdScripts(blog, slug);
       const response = await fetch(request);
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.includes("text/html")) return response;
       let html = injectMeta(await response.text(), meta);
       html = injectHeadScripts(html, jsonLdScripts);
-      html = injectArticleIntoRoot(html, articleHtml);
+      // Article body only for bots — avoids crawlable-content flash before React paints.
+      if (bot) {
+        html = injectArticleIntoRoot(html, buildBlogBotArticleHtml(blog, slug));
+      }
       const headers = new Headers(response.headers);
       headers.delete("content-encoding");
       headers.delete("content-length");
+      headers.set(
+        "cache-control",
+        "public, max-age=0, s-maxage=60, stale-while-revalidate=86400",
+      );
       return new Response(html, {
         status: response.status,
         statusText: response.statusText,
