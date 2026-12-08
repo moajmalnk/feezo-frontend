@@ -4345,6 +4345,8 @@ export function StudentsLedger() {
   const hideUnassignedTeacherStudents = Boolean(
     classScopeStaffId && assignedClassNames.length === 0 && isStaffSelfPreviewSession(session),
   );
+  // Fee summary strip is tenant/admin only — staff/teacher portal must not see school totals.
+  const showFeeSummaryCards = !isStaffSelfPortalSession(session);
 
   const openStudent = (id: string) => navigate({ to: "/tenant/students", search: { id } });
   const openStudentEdit = (id: string) => navigate({ to: "/tenant/students/edit", search: { id } });
@@ -5645,111 +5647,113 @@ export function StudentsLedger() {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-3 overflow-x-clip lg:space-y-6">
-      <div className="grid w-full min-w-0 max-w-full grid-cols-2 gap-1.5 sm:gap-3 xl:grid-cols-4">
-        <div className={cn(glassCardClass, directoryStatCardClass)}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-1">
-              <div className={cn(directoryStatLabelClass, "text-slate-500")}>Total Fee</div>
-              <Wallet className="h-3 w-3 shrink-0 text-[#0F766E] md:h-4 md:w-4" />
-            </div>
-            <div className={cn(directoryStatValueClass, "md:text-[26px] lg:text-[32px]")}>
-              {formatMoney(feeTotals.totalFee)}
-            </div>
-            <div className="truncate font-mono text-[9px] text-slate-500 md:text-[11px]">
-              {analytics.total} students · {analytics.male}M · {analytics.female}F
-            </div>
-          </div>
-        </div>
-
-        <div className={cn(glassCardClass, directoryStatCardClass, "bg-[#CCFBF1]/40")}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-1">
-              <div className={cn(directoryStatLabelClass, "text-slate-600")}>Total Paid</div>
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-[#10B981] md:h-4 md:w-4" />
-            </div>
-            <div
-              className={cn(
-                directoryStatValueClass,
-                "text-[#10B981] md:text-[26px] lg:text-[32px]",
-              )}
-            >
-              {formatMoney(feeTotals.totalPaid)}
-            </div>
-            <div className="truncate font-mono text-[9px] text-slate-500 md:text-[11px]">
-              {analytics.paid} paid students
+      {showFeeSummaryCards ? (
+        <div className="grid w-full min-w-0 max-w-full grid-cols-2 gap-1.5 sm:gap-3 xl:grid-cols-4">
+          <div className={cn(glassCardClass, directoryStatCardClass)}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <div className={cn(directoryStatLabelClass, "text-slate-500")}>Total Fee</div>
+                <Wallet className="h-3 w-3 shrink-0 text-[#0F766E] md:h-4 md:w-4" />
+              </div>
+              <div className={cn(directoryStatValueClass, "md:text-[26px] lg:text-[32px]")}>
+                {formatMoney(feeTotals.totalFee)}
+              </div>
+              <div className="truncate font-mono text-[9px] text-slate-500 md:text-[11px]">
+                {analytics.total} students · {analytics.male}M · {analytics.female}F
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className={cn(glassCardClass, directoryStatCardClass)}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-1">
-              <div className={cn(directoryStatLabelClass, "text-slate-500")}>Total Due</div>
-              {feeTotalDueCleared ? (
+          <div className={cn(glassCardClass, directoryStatCardClass, "bg-[#CCFBF1]/40")}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <div className={cn(directoryStatLabelClass, "text-slate-600")}>Total Paid</div>
                 <CheckCircle2 className="h-3 w-3 shrink-0 text-[#10B981] md:h-4 md:w-4" />
-              ) : (
-                <AlertTriangle className="h-3 w-3 shrink-0 text-[#F59E0B] md:h-4 md:w-4" />
-              )}
-            </div>
-            <div className={cn(directoryStatValueClass, "md:text-[26px] lg:text-[32px]")}>
-              {formatMoney(feeTotals.pendingDue)}
-            </div>
-            <span
-              className={cn(
-                "inline-flex w-fit max-w-full items-center truncate rounded-full px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider sm:px-2 sm:text-[9px] md:text-[10px]",
-                feeTotalDueCleared ? "bg-[#0F172A] text-[#10B981]" : "bg-[#0F172A] text-[#F59E0B]",
-              )}
-            >
-              {feeTotalDueCleared ? "[ CLEARED ]" : "[ PENDING ]"}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            glassCardClass,
-            directoryStatCardClass,
-            feeOverdueActive &&
-              "border-transparent bg-[#EF4444] text-white shadow-[0_10px_30px_-12px_rgba(239,68,68,0.38)] dark:bg-[#EF4444]",
-          )}
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-1">
+              </div>
               <div
                 className={cn(
-                  directoryStatLabelClass,
-                  feeOverdueActive ? "text-white/80" : "text-slate-500",
+                  directoryStatValueClass,
+                  "text-[#10B981] md:text-[26px] lg:text-[32px]",
                 )}
               >
-                Over Due
+                {formatMoney(feeTotals.totalPaid)}
               </div>
-              <AlertTriangle
-                className={cn(
-                  "h-3 w-3 shrink-0 md:h-4 md:w-4",
-                  feeOverdueActive ? "text-white" : "text-[#EF4444]",
+              <div className="truncate font-mono text-[9px] text-slate-500 md:text-[11px]">
+                {analytics.paid} paid students
+              </div>
+            </div>
+          </div>
+
+          <div className={cn(glassCardClass, directoryStatCardClass)}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <div className={cn(directoryStatLabelClass, "text-slate-500")}>Total Due</div>
+                {feeTotalDueCleared ? (
+                  <CheckCircle2 className="h-3 w-3 shrink-0 text-[#10B981] md:h-4 md:w-4" />
+                ) : (
+                  <AlertTriangle className="h-3 w-3 shrink-0 text-[#F59E0B] md:h-4 md:w-4" />
                 )}
-              />
+              </div>
+              <div className={cn(directoryStatValueClass, "md:text-[26px] lg:text-[32px]")}>
+                {formatMoney(feeTotals.pendingDue)}
+              </div>
+              <span
+                className={cn(
+                  "inline-flex w-fit max-w-full items-center truncate rounded-full px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider sm:px-2 sm:text-[9px] md:text-[10px]",
+                  feeTotalDueCleared ? "bg-[#0F172A] text-[#10B981]" : "bg-[#0F172A] text-[#F59E0B]",
+                )}
+              >
+                {feeTotalDueCleared ? "[ CLEARED ]" : "[ PENDING ]"}
+              </span>
             </div>
-            <div
-              className={cn(
-                directoryStatValueClass,
-                "md:text-[26px] lg:text-[32px]",
-                feeOverdueActive && "text-white dark:text-white",
-              )}
-            >
-              {formatMoney(feeTotals.overdueDue)}
+          </div>
+
+          <div
+            className={cn(
+              glassCardClass,
+              directoryStatCardClass,
+              feeOverdueActive &&
+                "border-transparent bg-[#EF4444] text-white shadow-[0_10px_30px_-12px_rgba(239,68,68,0.38)] dark:bg-[#EF4444]",
+            )}
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden md:gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <div
+                  className={cn(
+                    directoryStatLabelClass,
+                    feeOverdueActive ? "text-white/80" : "text-slate-500",
+                  )}
+                >
+                  Over Due
+                </div>
+                <AlertTriangle
+                  className={cn(
+                    "h-3 w-3 shrink-0 md:h-4 md:w-4",
+                    feeOverdueActive ? "text-white" : "text-[#EF4444]",
+                  )}
+                />
+              </div>
+              <div
+                className={cn(
+                  directoryStatValueClass,
+                  "md:text-[26px] lg:text-[32px]",
+                  feeOverdueActive && "text-white dark:text-white",
+                )}
+              >
+                {formatMoney(feeTotals.overdueDue)}
+              </div>
+              <span
+                className={cn(
+                  "inline-flex w-fit max-w-full items-center truncate rounded-full px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider sm:px-2 sm:text-[9px] md:text-[10px]",
+                  feeOverdueActive ? "bg-[#0F172A] text-[#EF4444]" : "bg-[#0F172A] text-[#10B981]",
+                )}
+              >
+                {feeOverdueActive ? `[ ${analytics.overdue} OVERDUE ]` : "[ NONE ]"}
+              </span>
             </div>
-            <span
-              className={cn(
-                "inline-flex w-fit max-w-full items-center truncate rounded-full px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wider sm:px-2 sm:text-[9px] md:text-[10px]",
-                feeOverdueActive ? "bg-[#0F172A] text-[#EF4444]" : "bg-[#0F172A] text-[#10B981]",
-              )}
-            >
-              {feeOverdueActive ? `[ ${analytics.overdue} OVERDUE ]` : "[ NONE ]"}
-            </span>
           </div>
         </div>
-      </div>
+      ) : null}
 
       <div className={directoryHeaderRow}>
         <div className="min-w-0 flex-1">
