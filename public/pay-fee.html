@@ -2,20 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P8CZ33ZN"></script>
     <script>
-      (function () {
-        function loadGtm() {
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          window.gtag = gtag;
-          gtag('js', new Date());
-          var s = document.createElement('script');
-          s.async = true;
-          s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-WTPWZCH7';
-          document.head.appendChild(s);
-        }
-        window.addEventListener('load', function () { setTimeout(loadGtm, 1500); });
-      })();
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      window.gtag = gtag;
+      gtag('js', new Date());
+      window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pay school fees · Feezo</title>

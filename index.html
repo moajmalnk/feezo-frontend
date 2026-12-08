@@ -2,6 +2,20 @@
 <html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
+    <!-- Google tag (GTM) — must be early + in initial HTML so Tag Assistant / install test detect it -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P8CZ33ZN"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      window.gtag = gtag;
+      gtag("js", new Date());
+      window.dataLayer.push({
+        "gtm.start": new Date().getTime(),
+        event: "gtm.js",
+      });
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>School Fee Management Software for Kerala &amp; India | Online Receipts | Feezo</title>
     <meta
@@ -222,29 +236,14 @@
           if (document.readyState === "complete") run();
           else window.addEventListener("load", run, { once: true });
         }
-        // Marketing home: short defer for LCP; still early enough that short sessions are tracked.
+        // Manifest off the critical request chain (GTM loads immediately above).
         afterLoad(function () {
-          // Manifest off the critical request chain (was competing with the main JS bundle).
           if (!document.querySelector('link[rel="manifest"]')) {
             var mf = document.createElement("link");
             mf.rel = "manifest";
             mf.href = "/manifest.webmanifest";
             document.head.appendChild(mf);
           }
-          window.dataLayer = window.dataLayer || [];
-          function gtag() {
-            dataLayer.push(arguments);
-          }
-          window.gtag = gtag;
-          gtag("js", new Date());
-          window.dataLayer.push({
-            "gtm.start": new Date().getTime(),
-            event: "gtm.js",
-          });
-          var s = document.createElement("script");
-          s.async = true;
-          s.src = "https://www.googletagmanager.com/gtm.js?id=GTM-WTPWZCH7";
-          document.head.appendChild(s);
         }, window.__feezoIsMarketingHome ? 4500 : 1200);
       })();
     </script>
@@ -252,7 +251,7 @@
   <body class="bg-white antialiased">
     <noscript
       ><iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-WTPWZCH7"
+        src="https://www.googletagmanager.com/ns.html?id=GTM-P8CZ33ZN"
         height="0"
         width="0"
         style="display: none; visibility: hidden"
