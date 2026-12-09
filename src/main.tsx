@@ -10,6 +10,21 @@ import { applyWorkspaceThemeMode, peekStoredThemeMode } from "@/lib/workspace-th
 
 import "./styles.css";
 
+// After a deploy, a page loaded from the previous build can request route chunks
+// that no longer exist. Reload once per path to pick up the new build instead of
+// rendering the error boundary (which Googlebot indexes as a soft 404).
+window.addEventListener("vite:preloadError", (event) => {
+  const key = `feezo-chunk-reload:${window.location.pathname}`;
+  try {
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 syncClientStateToCurrentBuild();
 applyWorkspaceThemeMode(peekStoredThemeMode());
 void unregisterServiceWorkersOnDisallowedHosts();

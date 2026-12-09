@@ -15,7 +15,79 @@ const SHARED_LINKS = [
   { href: "/download", label: "Download the app" },
 ] as const;
 
+const LOCATION_LINKS = [
+  { href: "/where-we-serve", label: "Where we serve" },
+  { href: "/product", label: "Product" },
+  { href: "/features", label: "Features" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/signup/school", label: "Start a 14-day trial" },
+  { href: "/contact", label: "Contact the team" },
+] as const;
+
+const LOCATION_FALLBACKS: Record<string, { title: string; summary: string }> = {
+  "/where-we-serve": {
+    title: "Where We Serve: Fee Management Software for India and the Gulf",
+    summary:
+      "See where Feezo serves: school fee management software for schools, tuition centres and academies in India and the Gulf. Start a free 14-day trial.",
+  },
+  "/school-fee-management-software-kerala": {
+    title: "School Fee Management Software in Kerala",
+    summary:
+      "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
+  },
+  "/school-fee-management-software-uae": {
+    title: "School Fee Management Software in the UAE",
+    summary:
+      "School fee management software for UAE schools, tuition centres and academies. Collect fees in AED, send digital receipts, track dues. Free 14-day trial.",
+  },
+  "/school-fee-management-software-saudi-arabia": {
+    title: "School Fee Management Software in Saudi Arabia",
+    summary:
+      "School fee management software for Saudi Arabia. Collect fees in SAR, send digital receipts, track dues and get reports. Start a free 14-day trial.",
+  },
+  "/school-fee-management-software-qatar": {
+    title: "School and Academy Fee Management Software in Qatar",
+    summary:
+      "Track school and academy fees in QAR with Feezo. Digital receipts, fee reminders and dues reports for Qatar institutions. Try free for 14 days.",
+  },
+  "/school-fee-management-software-kuwait": {
+    title: "School and Academy Fee Management Software in Kuwait",
+    summary:
+      "Run school and academy fee collection in KWD with Feezo. Digital receipts, fee reminders and dues reports for Kuwait schools. Try free for 14 days.",
+  },
+  "/school-fee-management-software-oman": {
+    title: "School and Academy Fee Management Software in Oman",
+    summary:
+      "Simplify school and academy fees in OMR with Feezo. Digital receipts, fee reminders and dues reports for Oman institutions. Try free for 14 days.",
+  },
+  "/school-fee-management-software-bahrain": {
+    title: "School and Academy Fee Management Software in Bahrain",
+    summary:
+      "Manage school and academy fees in BHD with Feezo. Digital receipts, fee reminders and dues reports for Bahrain schools. Try free for 14 days.",
+  },
+};
+
 function pageForPath(pathname: string): FallbackPage {
+  const location = LOCATION_FALLBACKS[pathname];
+  if (location) {
+    return {
+      title: location.title,
+      paragraphs: [location.summary, MARKETING.description],
+      links: LOCATION_LINKS,
+    };
+  }
+
+  if (pathname === "/blog" || pathname.startsWith("/blog/")) {
+    return {
+      title: "Feezo Blog: School Fee Management Guides",
+      paragraphs: [
+        "Practical guides on fee collection, receipts, dues tracking and accounts for schools, tuition centres and academies.",
+        MARKETING.description,
+      ],
+      links: [{ href: "/blog", label: "All articles" }, ...SHARED_LINKS],
+    };
+  }
+
   if (pathname === "/signup" || pathname.startsWith("/signup/")) {
     return {
       title: "Start Your 14-Day Free Trial",
@@ -177,6 +249,9 @@ export function isPublicIndexablePath(pathname: string): boolean {
     pathname === "/payment-policy" ||
     pathname === "/data-deletion" ||
     pathname === "/signup" ||
-    pathname.startsWith("/signup/")
+    pathname.startsWith("/signup/") ||
+    pathname === "/blog" ||
+    pathname.startsWith("/blog/") ||
+    pathname in LOCATION_FALLBACKS
   );
 }
