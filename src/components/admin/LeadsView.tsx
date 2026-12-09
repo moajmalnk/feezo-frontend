@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Inbox,
   Link2,
-  Loader2,
   Mail,
   Phone,
   RefreshCw,
@@ -32,6 +31,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker, type DatePickerProps } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { OrganicCard } from "@/components/ui/organic-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -283,6 +283,90 @@ function eventText(event: LeadDetail["events"][number]): string {
   return event.body ?? "";
 }
 
+const SKELETON_ROW_WIDTHS = ["w-36", "w-28", "w-40", "w-32", "w-24", "w-36"];
+
+function LeadRowSkeleton({ width }: { width: string }) {
+  return (
+    <div className="flex gap-2.5 border-b border-[#F4F4F4] px-3 py-3 last:border-b-0">
+      <Skeleton className="mt-0.5 h-4 w-4 shrink-0 rounded-[4px] bg-black/[0.06]" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <Skeleton className={cn("h-3.5 bg-black/[0.07]", width)} />
+          <Skeleton className="ml-auto h-3 w-16 bg-black/[0.05]" />
+        </div>
+        <Skeleton className="mt-1.5 h-3 w-24 bg-black/[0.05]" />
+        <div className="mt-2 flex gap-1.5">
+          <Skeleton className="h-4 w-10 rounded-full bg-black/[0.05]" />
+          <Skeleton className="h-4 w-12 rounded-full bg-black/[0.05]" />
+          <Skeleton className="h-4 w-20 rounded-full bg-black/[0.05]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadDetailSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading lead">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-5 w-44 bg-black/[0.07]" />
+            <Skeleton className="h-4 w-12 rounded-full bg-black/[0.05]" />
+          </div>
+          <Skeleton className="mt-2 h-3 w-72 max-w-full bg-black/[0.05]" />
+        </div>
+        <Skeleton className="h-8 w-8 rounded-full bg-black/[0.05]" />
+        <Skeleton className="h-8 w-8 rounded-full bg-black/[0.05]" />
+      </div>
+
+      <div className="flex gap-2">
+        <Skeleton className="h-8 w-20 rounded-full bg-black/[0.07]" />
+        <Skeleton className="h-8 w-24 rounded-full bg-black/[0.05]" />
+        <Skeleton className="h-8 w-16 rounded-full bg-black/[0.05]" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#EDEDED] p-3 sm:grid-cols-2">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="space-y-1.5">
+            <Skeleton className="h-2.5 w-16 bg-black/[0.05]" />
+            <Skeleton className={cn("h-3.5 bg-black/[0.07]", i % 3 === 0 ? "w-32" : "w-24")} />
+          </div>
+        ))}
+        <div className="space-y-1.5 sm:col-span-2">
+          <Skeleton className="h-2.5 w-20 bg-black/[0.05]" />
+          <Skeleton className="h-3.5 w-56 max-w-full bg-black/[0.07]" />
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-xl bg-[#F4FBF0] p-3.5">
+        <Skeleton className="h-3 w-full bg-black/[0.06]" />
+        <Skeleton className="h-3 w-5/6 bg-black/[0.06]" />
+        <Skeleton className="h-3 w-2/3 bg-black/[0.06]" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="space-y-1.5">
+            <Skeleton className="h-2.5 w-14 bg-black/[0.05]" />
+            <Skeleton className="h-9 w-full rounded-lg bg-black/[0.05]" />
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2">
+        <Skeleton className="h-2.5 w-16 bg-black/[0.05]" />
+        {Array.from({ length: 2 }, (_, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Skeleton className="h-6 w-6 shrink-0 rounded-full bg-black/[0.05]" />
+            <Skeleton className={cn("h-3 bg-black/[0.05]", i ? "w-40" : "w-56")} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type Props = {
   onSummary?: (summary: LeadSummary) => void;
   /** Controlled selection (e.g. from the `/super-admin/leads/$leadId` URL). */
@@ -499,6 +583,9 @@ export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Pro
   };
 
   const allChecked = leads.length > 0 && leads.every((l) => checked.has(l.id));
+  const showListSkeleton = loading && leads.length === 0;
+  const detailMatchesSelection =
+    !!detail && !!selectedId && detail.id.toUpperCase() === selectedId.toUpperCase();
 
   const stats = useMemo(
     () => [
@@ -523,7 +610,11 @@ export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Pro
             <div className="text-[11px] font-semibold uppercase tracking-wider text-black/45">
               {s.label}
             </div>
-            <div className={cn("mt-1 font-mono text-2xl font-bold", s.tone)}>{s.value}</div>
+            {counts ? (
+              <div className={cn("mt-1 font-mono text-2xl font-bold", s.tone)}>{s.value}</div>
+            ) : (
+              <Skeleton className="mt-2 h-6 w-10 bg-black/[0.07]" />
+            )}
           </OrganicCard>
         ))}
       </div>
@@ -661,9 +752,22 @@ export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Pro
                   }
                   aria-label="Select all"
                 />
-                {loading ? "Loading…" : `${leads.length} lead${leads.length === 1 ? "" : "s"}`}
+                {showListSkeleton ? (
+                  <Skeleton className="h-3 w-14 bg-black/[0.06]" />
+                ) : (
+                  `${leads.length} lead${leads.length === 1 ? "" : "s"}`
+                )}
               </div>
-              <div className="max-h-[min(62dvh,640px)] overflow-y-auto">
+              <div
+                aria-busy={loading}
+                className={cn(
+                  "max-h-[min(62dvh,640px)] overflow-y-auto transition-opacity",
+                  loading && !showListSkeleton && "pointer-events-none opacity-60",
+                )}
+              >
+                {showListSkeleton
+                  ? SKELETON_ROW_WIDTHS.map((w, i) => <LeadRowSkeleton key={i} width={w} />)
+                  : null}
                 {!loading && leads.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
                     <Inbox className="h-7 w-7 text-black/25" />
@@ -758,10 +862,8 @@ export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Pro
                   See the enquiry, reach out, and track it through the pipeline.
                 </p>
               </div>
-            ) : detailLoading && !detail ? (
-              <div className="flex min-h-[320px] items-center justify-center">
-                <Loader2 className="h-5 w-5 animate-spin text-[#0F766E]" />
-              </div>
+            ) : detailLoading && !detailMatchesSelection ? (
+              <LeadDetailSkeleton />
             ) : detail ? (
               <div className="space-y-4">
                 <div className="flex items-start gap-2">
