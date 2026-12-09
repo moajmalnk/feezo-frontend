@@ -159,6 +159,12 @@ export function WhoItsForPage() {
             </span>
             <MarketingPageH2 className="mt-4">{p.region.h2}</MarketingPageH2>
             <MarketingPageBody>{p.region.body}</MarketingPageBody>
+            <a
+              href={p.region.locationsHref}
+              className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
+            >
+              {p.region.locationsLinkLabel}
+            </a>
           </SectionReveal>
           <SectionReveal delay={0.08}>
             <ul className="space-y-4">
@@ -167,7 +173,16 @@ export function WhoItsForPage() {
                   key={item.title}
                   className="rounded-2xl border border-[var(--mkt-line)] bg-white p-5 shadow-[0_12px_36px_-28px_rgba(26,28,44,0.4)]"
                 >
-                  <h3 className="text-[15px] font-semibold text-[var(--mkt-ink)]">{item.title}</h3>
+                  {"href" in item && item.href ? (
+                    <a
+                      href={item.href}
+                      className="text-[15px] font-semibold text-[var(--mkt-ink)] underline-offset-2 hover:text-[var(--mkt-green-deep)] hover:underline"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <h3 className="text-[15px] font-semibold text-[var(--mkt-ink)]">{item.title}</h3>
+                  )}
                   <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--mkt-muted)]">
                     {item.body}
                   </p>
@@ -229,6 +244,20 @@ export function WhoItsForPage() {
             { to: "/pricing", label: "Pricing" },
           ]}
         />
+        <nav className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Locations">
+          <a
+            href="/where-we-serve"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mkt-line)] bg-white px-3.5 py-2 text-[13px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40 hover:text-[var(--mkt-green-deep)]"
+          >
+            Where we serve
+          </a>
+          <a
+            href="/school-fee-management-software-kerala"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mkt-line)] bg-white px-3.5 py-2 text-[13px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40 hover:text-[var(--mkt-green-deep)]"
+          >
+            Kerala
+          </a>
+        </nav>
       </MarketingPageSection>
     </MarketingPageChrome>
   );

@@ -32,6 +32,13 @@ const EMPTY_LEAD_SUMMARY: LeadSummary = {
     lost: 0,
     spam: 0,
   },
+  bySource: {
+    all: 0,
+    home_demo: 0,
+    contact: 0,
+    blog_popup: 0,
+    blog_cta: 0,
+  },
 };
 
 type PlatformAlert = {
@@ -99,7 +106,7 @@ function buildAlerts(input: {
           ? "1 unread contact lead"
           : `${input.leadsUnread} unread contact leads`,
       detail: "Open Support → Leads",
-      href: "/super-admin/support/leads",
+      href: "/super-admin/leads",
       Icon: Mail,
       tone: "bg-sky-50 text-sky-700",
     });

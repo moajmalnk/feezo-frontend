@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Facebook, Github, Instagram, Linkedin, Mail, MapPin, Phone, Twitter } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { MouseEvent, ReactNode } from "react";
@@ -11,9 +11,15 @@ import { easeOutExpo, staggerContainer } from "@/components/marketing/motion";
 import { useMarketingActiveSection } from "@/hooks/useMarketingActiveSection";
 import { BRAND } from "@/lib/brand";
 import { LEGAL_PAGES } from "@/lib/legal-pages";
+import { LOCATION_PAGES, WHERE_WE_SERVE_PAGE } from "@/lib/seo/location-pages-content";
 import { MARKETING_NAV } from "@/lib/seo/marketing-pages-content";
 import { pushMarketingEvent } from "@/lib/seo/analytics";
 import { cn } from "@/lib/utils";
+
+const LOCATION_PATHS = new Set<string>([
+  WHERE_WE_SERVE_PAGE.path,
+  ...Object.values(LOCATION_PAGES).map((page) => page.path),
+]);
 
 const SOCIAL_LINKS = [
   { label: "Facebook", href: "#", icon: Facebook },
@@ -74,6 +80,8 @@ function FooterNavLink({
 export function MarketingFooter() {
   const reduce = useReducedMotion();
   const activeSection = useMarketingActiveSection();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const locationsActive = LOCATION_PATHS.has(pathname);
 
   return (
     <footer
@@ -191,6 +199,16 @@ export function MarketingFooter() {
                   {item.label}
                 </FooterNavLink>
               ))}
+              <FooterNavLink
+                href="/where-we-serve"
+                className={
+                  locationsActive
+                    ? "text-[var(--mkt-green)] hover:text-[var(--mkt-green-deep)]"
+                    : undefined
+                }
+              >
+                Locations
+              </FooterNavLink>
               <FooterNavLink href={BRAND.contactPath}>Contact</FooterNavLink>
             </nav>
           </motion.div>

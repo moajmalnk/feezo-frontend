@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   Inbox,
+  Link2,
   Loader2,
   Mail,
   Phone,
@@ -48,7 +49,12 @@ import {
   deleteLead,
   fetchLead,
   fetchLeads,
+  isPlaceholderLeadEmail,
+  LEAD_SOURCES,
   LEAD_STATUSES,
+  leadPageHref,
+  leadSourceLabel,
+  leadSourceShortLabel,
   leadStatusLabel,
   leadTopicLabel,
   logLeadContact,
@@ -59,6 +65,8 @@ import {
   type LeadDetail,
   type LeadFilter,
   type LeadPriority,
+  type LeadSourceCounts,
+  type LeadSourceFilter,
   type LeadStatus,
   type LeadSummary,
 } from "@/lib/api/leads";
@@ -205,6 +213,7 @@ function exportLeadsCsv(leads: Lead[]) {
   const header = [
     "Reference",
     "Received",
+    "Lead source",
     "Status",
     "Priority",
     "Topic",
@@ -212,6 +221,9 @@ function exportLeadsCsv(leads: Lead[]) {
     "Email",
     "Phone",
     "School",
+    "Institute type",
+    "City / country",
+    "Page",
     "Follow-up",
     "Message",
   ];
@@ -219,13 +231,17 @@ function exportLeadsCsv(leads: Lead[]) {
     [
       l.id,
       l.createdAt,
+      leadSourceLabel(l.leadSource),
       leadStatusLabel(l.status),
       l.priority,
       leadTopicLabel(l.topic),
       l.name,
-      l.email,
+      isPlaceholderLeadEmail(l.email) ? "" : l.email,
       l.phone,
       l.school,
+      l.instituteType,
+      l.cityCountry,
+      l.page,
       l.followUpAt,
       l.message,
     ]
@@ -268,18 +284,36 @@ function eventText(event: LeadDetail["events"][number]): string {
 }
 
 type Props = {
-  onSummary: (summary: LeadSummary) => void;
+  onSummary?: (summary: LeadSummary) => void;
+  /** Controlled selection (e.g. from the `/super-admin/leads/$leadId` URL). */
+  selectedId?: string | null;
+  onSelect?: (id: string | null, opts?: { replace?: boolean }) => void;
 };
 
-export function LeadsView({ onSummary }: Props) {
+const SOURCE_FILTERS: { id: LeadSourceFilter; label: string }[] = [
+  { id: "all", label: "All sources" },
+  ...LEAD_SOURCES.map((s) => ({ id: s.id, label: s.label })),
+];
+
+export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Props) {
   const [filter, setFilter] = useState<LeadFilter>("all");
+  const [source, setSource] = useState<LeadSourceFilter>("all");
   const [topic, setTopic] = useState<ContactTopic | "all">("all");
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [counts, setCounts] = useState<LeadCounts | null>(null);
+  const [bySource, setBySource] = useState<LeadSourceCounts | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [localSelectedId, setLocalSelectedId] = useState<string | null>(null);
+  const selectedId = controlledId !== undefined ? controlledId : localSelectedId;
+  const setSelectedId = useCallback(
+    (id: string | null, opts?: { replace?: boolean }) => {
+      if (onSelect) onSelect(id, opts);
+      else setLocalSelectedId(id);
+    },
+    [onSelect],
+  );
   const [detail, setDetail] = useState<LeadDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -291,7 +325,8 @@ export function LeadsView({ onSummary }: Props) {
   const applySummary = useCallback(
     (summary: LeadSummary) => {
       setCounts(summary.counts);
-      onSummary(summary);
+      setBySource(summary.bySource);
+      onSummary?.(summary);
     },
     [onSummary],
   );
@@ -305,7 +340,12 @@ export function LeadsView({ onSummary }: Props) {
     const seq = ++loadSeq.current;
     setLoading(true);
     try {
-      const data = await fetchLeads({ status: filter, topic, q: debouncedQuery });
+      const data = await fetchLeads({
+        status: filter,
+        topic,
+        source,
+        q: debouncedQuery,
+      });
       if (seq !== loadSeq.current) return;
       setLeads(data.leads);
       applySummary(data);
@@ -318,7 +358,7 @@ export function LeadsView({ onSummary }: Props) {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [applySummary, debouncedQuery, filter, topic]);
+  }, [applySummary, debouncedQuery, filter, source, topic]);
 
   useEffect(() => {
     void load();
@@ -346,7 +386,8 @@ export function LeadsView({ onSummary }: Props) {
         toast.error("Could not open lead", {
           description: err instanceof ApiError ? err.message : "Please try again",
         });
-        setSelectedId(null);
+        setDetail(null);
+        setSelectedId(null, { replace: true });
       } finally {
         if (!cancelled) setDetailLoading(false);
       }
@@ -354,7 +395,17 @@ export function LeadsView({ onSummary }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [applySummary, selectedId]);
+  }, [applySummary, selectedId, setSelectedId]);
+
+  const copyLeadLink = async (id: string) => {
+    const url = `${window.location.origin}/super-admin/leads/${encodeURIComponent(id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Lead link copied", { description: url });
+    } catch {
+      toast.error("Could not copy link", { description: url });
+    }
+  };
 
   const applyDetail = useCallback(
     (next: LeadDetail, summary: LeadSummary) => {
@@ -429,7 +480,7 @@ export function LeadsView({ onSummary }: Props) {
       const data = await deleteLead(id);
       applySummary(data);
       setLeads((prev) => prev.filter((l) => l.id !== id));
-      setSelectedId(null);
+      setSelectedId(null, { replace: true });
       setPendingDelete(false);
       toast.success("Lead deleted");
     }, "Could not delete lead");
@@ -482,9 +533,9 @@ export function LeadsView({ onSummary }: Props) {
           <div className={cn("col-span-12 space-y-3 lg:col-span-5", selectedId && "max-lg:hidden")}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-[13px] font-semibold text-black">Website leads</div>
+                <div className="text-[15px] font-semibold text-black">Leads</div>
                 <p className="mt-0.5 text-[12px] text-black/50">
-                  Enquiries from the feezo.app contact form
+                  Home demos, contact enquiries, and blog leads in one pipeline
                 </p>
               </div>
               <div className="flex gap-1.5">
@@ -509,6 +560,31 @@ export function LeadsView({ onSummary }: Props) {
                 >
                   <Download className="h-3.5 w-3.5" />
                 </Button>
+              </div>
+            </div>
+
+            <div className="mobile-scrollbar-none -mx-0.5 overflow-x-auto pb-0.5">
+              <div className="inline-flex min-w-max rounded-full border border-[#E5E5E5] bg-[#F8FAF9] p-1">
+                {SOURCE_FILTERS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSource(item.id)}
+                    className={cn(
+                      "rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap",
+                      source === item.id
+                        ? "bg-[#0F766E] text-white"
+                        : "text-black/55 hover:text-black",
+                    )}
+                  >
+                    {item.label}
+                    {bySource?.[item.id] ? (
+                      <span className="ml-1 font-mono text-[10px] opacity-70">
+                        {bySource[item.id]}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -593,7 +669,7 @@ export function LeadsView({ onSummary }: Props) {
                     <Inbox className="h-7 w-7 text-black/25" />
                     <div className="text-[13px] font-semibold text-black/70">No leads here</div>
                     <p className="text-[12px] text-black/45">
-                      New website enquiries will appear in this list.
+                      New home demos, contact forms, and blog leads will appear here.
                     </p>
                   </div>
                 ) : null}
@@ -650,6 +726,9 @@ export function LeadsView({ onSummary }: Props) {
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <StatusPill status={lead.status} />
+                        <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E] ring-1 ring-[#A7F3D0]/60">
+                          {leadSourceShortLabel(lead.leadSource)}
+                        </span>
                         <span className="rounded-full bg-black/[0.04] px-2 py-0.5 text-[10px] font-medium text-black/55">
                           {leadTopicLabel(lead.topic)}
                         </span>
@@ -703,10 +782,21 @@ export function LeadsView({ onSummary }: Props) {
                     </div>
                     <p className="mt-0.5 text-[12px] text-black/50">
                       {detail.school ? `${detail.school} · ` : ""}
-                      {leadTopicLabel(detail.topic)} · {detail.id} ·{" "}
-                      {formatChatStamp(detail.createdAt, "list")}
+                      {leadSourceLabel(detail.leadSource)} · {leadTopicLabel(detail.topic)} ·{" "}
+                      {detail.id} · {formatChatStamp(detail.createdAt, "list")}
                     </p>
                   </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-full text-black/40 hover:text-[#0F766E]"
+                    title="Copy link to this lead"
+                    aria-label="Copy link to this lead"
+                    onClick={() => void copyLeadLink(detail.id)}
+                  >
+                    <Link2 className="h-4 w-4" />
+                  </Button>
                   <Button
                     type="button"
                     variant="ghost"
@@ -720,16 +810,18 @@ export function LeadsView({ onSummary }: Props) {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busy}
-                    className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
-                    onClick={() => touch("email")}
-                  >
-                    <Mail className="mr-1.5 h-3.5 w-3.5" />
-                    Email
-                  </Button>
+                  {!isPlaceholderLeadEmail(detail.email) ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+                      onClick={() => touch("email")}
+                    >
+                      <Mail className="mr-1.5 h-3.5 w-3.5" />
+                      Email
+                    </Button>
+                  ) : null}
                   {detail.phone ? (
                     <>
                       <Button
@@ -760,17 +852,47 @@ export function LeadsView({ onSummary }: Props) {
 
                 <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#EDEDED] p-3 text-[12px] sm:grid-cols-2">
                   <div>
+                    <div className="text-black/40">Lead type</div>
+                    <div className="font-medium text-black">
+                      {leadSourceLabel(detail.leadSource)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-black/40">Enquiry date / time</div>
+                    <div className="font-medium text-black">
+                      {formatChatStamp(detail.createdAt, "list")}
+                    </div>
+                  </div>
+                  <div>
                     <div className="text-black/40">Email</div>
-                    <a
-                      href={`mailto:${detail.email}`}
-                      className="break-all font-medium text-black hover:underline"
-                    >
-                      {detail.email}
-                    </a>
+                    {isPlaceholderLeadEmail(detail.email) ? (
+                      <div className="font-medium text-black/45">Not provided</div>
+                    ) : (
+                      <a
+                        href={`mailto:${detail.email}`}
+                        className="break-all font-medium text-black hover:underline"
+                      >
+                        {detail.email}
+                      </a>
+                    )}
                   </div>
                   <div>
                     <div className="text-black/40">Phone / WhatsApp</div>
                     <div className="font-medium text-black">{detail.phone || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-black/40">School / academy</div>
+                    <div className="font-medium text-black">{detail.school || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-black/40">Institute type</div>
+                    <div className="font-medium capitalize text-black">
+                      {detail.instituteType || "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-black/40">City / country</div>
+                    <div className="font-medium text-black">{detail.cityCountry || "—"}</div>
                   </div>
                   <div>
                     <div className="text-black/40">Last contacted</div>
@@ -780,18 +902,21 @@ export function LeadsView({ onSummary }: Props) {
                         : "Not yet"}
                     </div>
                   </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <div className="text-black/40">Source page</div>
-                    <div className="flex items-center gap-1 truncate font-medium text-black">
-                      {detail.page || "Contact page"}
-                      {detail.page?.startsWith("http") ? (
+                    <div className="flex items-center gap-1.5 truncate font-medium text-black">
+                      <span className="truncate">
+                        {detail.page || leadSourceLabel(detail.leadSource)}
+                      </span>
+                      {leadPageHref(detail.page) ? (
                         <a
-                          href={detail.page}
+                          href={leadPageHref(detail.page)!}
                           target="_blank"
                           rel="noreferrer"
                           aria-label="Open source page"
+                          className="shrink-0"
                         >
-                          <ExternalLink className="h-3 w-3 text-black/40" />
+                          <ExternalLink className="h-3.5 w-3.5 text-[#0F766E]" />
                         </a>
                       ) : null}
                     </div>

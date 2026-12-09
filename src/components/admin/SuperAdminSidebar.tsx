@@ -9,6 +9,7 @@ import {
   Receipt,
   Search,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -54,6 +55,12 @@ const NAV: NavEntry[] = [
     label: "Blogs",
     helper: "SEO content",
     icon: BookOpen,
+  },
+  {
+    to: "/super-admin/leads",
+    label: "Leads",
+    helper: "Demos and enquiries",
+    icon: UserPlus,
   },
   {
     to: "/super-admin/support",

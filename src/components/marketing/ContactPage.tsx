@@ -506,6 +506,7 @@ export function ContactForm({ compact = false }: { compact?: boolean }) {
         website: form.website,
         elapsedMs: Date.now() - startedAt.current,
         page: typeof window !== "undefined" ? window.location.pathname : undefined,
+        leadSource: compact ? "home_demo" : "contact",
       });
       // Show success immediately — confirmation mail is sent in the background.
       setDone({ reference: res.reference });

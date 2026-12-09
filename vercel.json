@@ -25,6 +25,16 @@
       "source": "/blog/choose-school-fee-management-software-india",
       "destination": "/blog/school-fee-management-software-india",
       "permanent": true
+    },
+    {
+      "source": "/blog/stop-chasing-school-fee-payments",
+      "destination": "/blog/school-fee-collection-stop-chasing-payments",
+      "permanent": true
+    },
+    {
+      "source": "/blog/track-fee-dues-without-excel",
+      "destination": "/blog/track-school-fee-dues-without-excel",
+      "permanent": true
     }
   ],
   "headers": [

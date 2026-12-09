@@ -46,6 +46,62 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
+    "/where-we-serve": {
+      id: "/where-we-serve";
+      path: "/where-we-serve";
+      fullPath: "/where-we-serve";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-kerala": {
+      id: "/school-fee-management-software-kerala";
+      path: "/school-fee-management-software-kerala";
+      fullPath: "/school-fee-management-software-kerala";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-uae": {
+      id: "/school-fee-management-software-uae";
+      path: "/school-fee-management-software-uae";
+      fullPath: "/school-fee-management-software-uae";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-saudi-arabia": {
+      id: "/school-fee-management-software-saudi-arabia";
+      path: "/school-fee-management-software-saudi-arabia";
+      fullPath: "/school-fee-management-software-saudi-arabia";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-qatar": {
+      id: "/school-fee-management-software-qatar";
+      path: "/school-fee-management-software-qatar";
+      fullPath: "/school-fee-management-software-qatar";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-kuwait": {
+      id: "/school-fee-management-software-kuwait";
+      path: "/school-fee-management-software-kuwait";
+      fullPath: "/school-fee-management-software-kuwait";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-oman": {
+      id: "/school-fee-management-software-oman";
+      path: "/school-fee-management-software-oman";
+      fullPath: "/school-fee-management-software-oman";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/school-fee-management-software-bahrain": {
+      id: "/school-fee-management-software-bahrain";
+      path: "/school-fee-management-software-bahrain";
+      fullPath: "/school-fee-management-software-bahrain";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
     "/blog": {
       id: "/blog";
       path: "/blog";
@@ -225,6 +281,27 @@ declare module "@tanstack/react-router" {
       id: "/super-admin/blogs/$blogId";
       path: "/$blogId";
       fullPath: "/super-admin/blogs/$blogId";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/super-admin/leads": {
+      id: "/super-admin/leads";
+      path: "/leads";
+      fullPath: "/super-admin/leads";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/super-admin/leads/": {
+      id: "/super-admin/leads/";
+      path: "/";
+      fullPath: "/super-admin/leads/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/super-admin/leads/$leadId": {
+      id: "/super-admin/leads/$leadId";
+      path: "/$leadId";
+      fullPath: "/super-admin/leads/$leadId";
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };

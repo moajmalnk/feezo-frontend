@@ -3,7 +3,6 @@ import { ArrowLeft, LifeBuoy, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { LeadsView } from "@/components/admin/LeadsView";
 import { SettlementSetupView } from "@/components/admin/SettlementSetupView";
 import { mobileChatViewportClass } from "@/components/layout/MobileTabBar";
 import {
@@ -31,7 +30,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { usePinnedChatFrame } from "@/hooks/usePinnedChatFrame";
 import { ApiError, getApiToken } from "@/lib/api/client";
-import { fetchLeadSummary, type LeadSummary } from "@/lib/api/leads";
 import {
   deleteSuperAdminSupportMessage,
   editSuperAdminSupportMessage,
@@ -54,14 +52,13 @@ import { formatChatStamp } from "@/lib/dates";
 import { phoneDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
-type Section = "messages" | "autoReply" | "help" | "contact" | "leads" | "settlement";
+type Section = "messages" | "autoReply" | "help" | "contact" | "settlement";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "messages", label: "Messages" },
   { id: "autoReply", label: "Auto Reply" },
   { id: "help", label: "Help answers" },
   { id: "contact", label: "Contact" },
-  { id: "leads", label: "Leads" },
   { id: "settlement", label: "Settlement" },
 ];
 
@@ -70,7 +67,6 @@ const SUPPORT_SECTION_HREF: Record<Exclude<Section, "messages">, string> = {
   autoReply: "/super-admin/support/auto-reply",
   help: "/super-admin/support/help",
   contact: "/super-admin/support/contact",
-  leads: "/super-admin/support/leads",
   settlement: "/super-admin/support/settlement-setup",
 };
 
@@ -126,7 +122,6 @@ function keywordsFromQuestion(question: string): string {
 function supportLocation(pathname: string): { section: Section; ticketId?: string } {
   if (pathname.endsWith("/help")) return { section: "help" };
   if (pathname.endsWith("/contact")) return { section: "contact" };
-  if (pathname.endsWith("/leads")) return { section: "leads" };
   if (pathname.endsWith("/settlement-setup")) return { section: "settlement" };
   if (pathname.endsWith("/auto-reply")) return { section: "autoReply" };
   const prefix = "/super-admin/support/";
@@ -162,7 +157,6 @@ export function SupportDeskView() {
   const [autoReplyEvents, setAutoReplyEvents] = useState<SupportAutoReplyEvent[]>([]);
   const [autoReplyTenantId, setAutoReplyTenantId] = useState<string | null>(null);
   const [autoReplyLoading, setAutoReplyLoading] = useState(false);
-  const [leadSummary, setLeadSummary] = useState<LeadSummary | null>(null);
   const [status, setStatus] = useState<"all" | SupportTicketStatus>("all");
   const [loading, setLoading] = useState(true);
   const [savingChannels, setSavingChannels] = useState(false);
@@ -275,11 +269,6 @@ export function SupportDeskView() {
           setAutoReplyTenantId((prev) => prev ?? tenants[0].tenantId);
         }
       }
-      void fetchLeadSummary()
-        .then(setLeadSummary)
-        .catch(() => {
-          /* leads badge is optional — older API without leads.php */
-        });
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Could not load support";
       toast.error("Support unavailable", { description: msg });
@@ -685,21 +674,6 @@ export function SupportDeskView() {
                     )}
                   >
                     {autoReplyCount > 99 ? "99+" : autoReplyCount}
-                  </span>
-                ) : null}
-                {item.id === "leads" && leadSummary ? (
-                  <span
-                    title={`${leadSummary.unreadCount} unread · ${leadSummary.counts.all} total`}
-                    className={cn(
-                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-bold",
-                      section === item.id
-                        ? "bg-white/20 text-white"
-                        : leadSummary.unreadCount > 0
-                          ? "bg-sky-600 text-white"
-                          : "bg-black/[0.06] text-black/55",
-                    )}
-                  >
-                    {leadSummary.unreadCount > 0 ? leadSummary.unreadCount : leadSummary.counts.all}
                   </span>
                 ) : null}
               </button>
@@ -1267,8 +1241,6 @@ export function SupportDeskView() {
             </div>
           </OrganicCard>
         ) : null}
-
-        {section === "leads" ? <LeadsView onSummary={setLeadSummary} /> : null}
 
         {section === "settlement" ? <SettlementSetupView /> : null}
 

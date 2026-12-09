@@ -3,11 +3,12 @@ import {
   CreditCard,
   LayoutDashboard,
   LifeBuoy,
+  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
-export type ViewKey = "overview" | "tenants" | "plans" | "blogs" | "support";
+export type ViewKey = "overview" | "tenants" | "plans" | "blogs" | "leads" | "support";
 
 export type AdminNavEntry = {
   key: ViewKey;
@@ -45,6 +46,13 @@ export const ADMIN_NAV: AdminNavEntry[] = [
     shortLabel: "Blogs",
     to: "/super-admin/blogs",
     icon: BookOpen,
+  },
+  {
+    key: "leads",
+    label: "Leads",
+    shortLabel: "Leads",
+    to: "/super-admin/leads",
+    icon: UserPlus,
   },
   {
     key: "support",

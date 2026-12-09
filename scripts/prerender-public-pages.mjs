@@ -100,7 +100,7 @@ function corporationLd() {
       telephone: "+91-94473-39048",
       email: "info@feezo.app",
       contactType: "customer service",
-      areaServed: ["IN", "SA", "AE", "QA", "BH", "OM"],
+      areaServed: ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
       availableLanguage: ["English", "Malayalam"],
     },
     sameAs: ["https://www.instagram.com/feezo.app/"],
@@ -166,7 +166,7 @@ const HOME_FAQ = [
   },
   {
     q: "Is Feezo for schools in Kerala and the Gulf?",
-    a: "Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.",
+    a: "Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain. See https://www.feezo.app/where-we-serve for country pages.",
   },
   {
     q: "Is there a free trial?",
@@ -255,10 +255,20 @@ function contactPageLd() {
   };
 }
 
-function headTags({ title, description, canonical, ogTitle, ogDescription, ogUrl, jsonLd, noindex }) {
+function headTags({
+  title,
+  description,
+  canonical,
+  ogTitle,
+  ogDescription,
+  ogUrl,
+  ogLocale,
+  jsonLd,
+  noindex,
+}) {
   const robots = noindex
     ? `<meta name="robots" content="noindex, nofollow" />`
-    : `<meta name="robots" content="index, follow" />`;
+    : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />`;
   const ld = (jsonLd || [])
     .map(
       (block) =>
@@ -271,7 +281,7 @@ function headTags({ title, description, canonical, ogTitle, ogDescription, ogUrl
     ${robots}
     <link rel="canonical" href="${esc(canonical)}" />
     <meta property="og:site_name" content="Feezo" />
-    <meta property="og:locale" content="en_IN" />
+    <meta property="og:locale" content="${esc(ogLocale || "en_IN")}" />
     <meta property="og:title" content="${esc(ogTitle)}" />
     <meta property="og:description" content="${esc(ogDescription)}" />
     <meta property="og:type" content="website" />
@@ -321,6 +331,7 @@ function seoShell(inner) {
     <a href="/setup">Setup</a>
     <a href="/pricing">Pricing</a>
     <a href="/blog">Blog</a>
+    <a href="/where-we-serve">Locations</a>
     <a href="/contact">Contact</a>
     <a href="/signup/school" style="font-weight:600">Start free trial</a>
   </nav>
@@ -382,7 +393,7 @@ function homeBody() {
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Can fees be managed without an accountant?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is designed so a school office can handle fees, receipts and basic accounts without a separate accountant for daily entries. Schools that already have an accountant can use the reports to save time.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo for schools in Kerala and the Gulf?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain. See <a href="/where-we-serve">Where we serve</a> for country pages.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Is there a free trial?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can start a 14-day free trial from feezo.app with no card required. Create a school account, add your fee details and try the system with your own data before you decide.</p>
 `);
@@ -789,6 +800,517 @@ function pageSeo(pathName, title, description, crumbName, extraLd = []) {
   };
 }
 
+function locationPageSeo(page) {
+  const pathName = page.path;
+  const canonical = `${SITE}${pathName}`;
+  const countryName = page.crumb === "Kerala" ? "India" : page.crumb;
+  return {
+    title: page.title,
+    description: page.description,
+    canonical,
+    ogTitle: page.title,
+    ogDescription: page.description,
+    ogUrl: canonical,
+    ogLocale: page.ogLocale || "en_IN",
+    jsonLd: [
+      breadcrumbLd([
+        { name: "Feezo", path: "/" },
+        { name: "Where We Serve", path: "/where-we-serve" },
+        { name: page.crumb, path: pathName },
+      ]),
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: page.title,
+        headline: page.h1,
+        description: page.description,
+        inLanguage: "en",
+        dateModified: "2026-12-08",
+        isPartOf: { "@type": "WebSite", name: "Feezo", url: `${SITE}/` },
+        about: { "@type": "Thing", name: page.primaryKeyword },
+        primaryImageOfPage: { "@type": "ImageObject", url: OG_IMAGE },
+        speakable: {
+          "@type": "SpeakableSpecification",
+          cssSelector: ["h1", "[data-speakable='intro']"],
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "Feezo",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Android, iOS, Web",
+        url: canonical,
+        description: page.description,
+        inLanguage: "en",
+        areaServed: {
+          "@type": "Country",
+          name: countryName,
+          identifier: page.countryCode,
+        },
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: page.currency,
+          description: "14-day free trial",
+          url: `${SITE}/signup/school`,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: BRAND.operator,
+          url: SITE,
+          address: POSTAL_ADDRESS,
+        },
+      },
+      faqPageLd(page.faq),
+    ],
+  };
+}
+
+const LOCATION_HUB = {
+  path: "/where-we-serve",
+  title: "Where We Serve | School Fee Management Software | Feezo",
+  description:
+    "See where Feezo serves: school fee management software for schools, tuition centres and academies in India and the Gulf. Start a free 14-day trial.",
+  h1: "Where We Serve: Fee Management Software for India and the Gulf",
+  intro:
+    "Feezo is school fee management software for schools, tuition centres and academies that want to stop chasing payments and start working from one clear fee record. Collect fees in your local currency, send digital receipts, track dues by class or batch and see your cash position at any time. See where we serve below, or start a free 14-day trial and set up in a day.",
+  locations: [
+    {
+      path: "/school-fee-management-software-kerala",
+      label: "Kerala, India (INR)",
+      summary:
+        "Fee management for CBSE, ICSE and state syllabus schools, tuition centres and entrance academies.",
+      linkLabel: "School fee management software in Kerala",
+    },
+    {
+      path: "/school-fee-management-software-uae",
+      label: "United Arab Emirates (AED)",
+      summary:
+        "Instalments, mid-year admissions and varied fee plans for Indian curriculum and international schools and academies.",
+      linkLabel: "School fee management software in the UAE",
+    },
+    {
+      path: "/school-fee-management-software-saudi-arabia",
+      label: "Saudi Arabia (SAR)",
+      summary: "Clear records, digital receipts and fast reports for schools and academies.",
+      linkLabel: "School fee management software in Saudi Arabia",
+    },
+    {
+      path: "/school-fee-management-software-qatar",
+      label: "Qatar (QAR)",
+      summary: "A light, simple system for small and growing schools and academies.",
+      linkLabel: "School fee management software in Qatar",
+    },
+    {
+      path: "/school-fee-management-software-kuwait",
+      label: "Kuwait (KWD)",
+      summary:
+        "Accurate, easy-to-audit records for term-wise fees and families with several children.",
+      linkLabel: "School fee management software in Kuwait",
+    },
+    {
+      path: "/school-fee-management-software-oman",
+      label: "Oman (OMR)",
+      summary: "Fee administration that a small office team can run on its own.",
+      linkLabel: "School fee management software in Oman",
+    },
+    {
+      path: "/school-fee-management-software-bahrain",
+      label: "Bahrain (BHD)",
+      summary: "Dependable records and quick reports for compact schools and academies.",
+      linkLabel: "School fee management software in Bahrain",
+    },
+  ],
+  faq: [
+    {
+      q: "Which countries does Feezo support?",
+      a: "Feezo has pages for institutions in Kerala (India), the UAE, Saudi Arabia, Qatar, Kuwait, Oman and Bahrain. Feezo works in the currency of your country.",
+    },
+    {
+      q: "Which currencies can I use?",
+      a: "You can record fees in INR, AED, SAR, QAR, KWD, OMR and BHD.",
+    },
+    {
+      q: "Is Feezo only for schools?",
+      a: "No. Feezo is built for schools, tuition centres and academies. You can set up fees by class, batch or course.",
+    },
+    {
+      q: "Can I manage more than one branch?",
+      a: "Yes. Multi-branch institutions can track fee collection across branches from one account.",
+    },
+    {
+      q: "Is there a free trial?",
+      a: "Yes. You can start a free 14-day trial and set up your institution before you choose a plan.",
+    },
+  ],
+};
+
+const LOCATION_COUNTRIES = [
+  {
+    key: "kerala",
+    path: "/school-fee-management-software-kerala",
+    crumb: "Kerala",
+    currency: "INR",
+    countryCode: "IN",
+    ogLocale: "en_IN",
+    primaryKeyword: "school fee management software kerala",
+    title: "School Fee Management Software in Kerala | Feezo",
+    description:
+      "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
+    h1: "School Fee Management Software in Kerala",
+    intro:
+      "Feezo is school fee management software in Kerala built for schools, tuition centres and academies that are tired of chasing payments, writing receipts by hand and reconciling fees in Excel. Record every fee in INR, send clear receipts, see who has paid and who hasn’t, and know your cash position at any time. Start with a free 14-day trial and set up in a day.",
+    problemsH2: "Fee collection problems Kerala institutions face",
+    helpsH2: "How Feezo’s fee management software simplifies collection",
+    faq: [
+      {
+        q: "Does Feezo work for tuition centres in Kerala?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies. You can set up fees by batch or course and track monthly dues without a spreadsheet.",
+      },
+      {
+        q: "Can I use Feezo for fees in INR?",
+        a: "Yes. Feezo works in Indian rupees for institutions in Kerala and the rest of India.",
+      },
+      {
+        q: "Can I send fee receipts to parents?",
+        a: "Yes. Feezo generates a digital receipt for each payment, so you don’t have to write receipts by hand.",
+      },
+      {
+        q: "Is there a free trial?",
+        a: "Yes. You can start a free 14-day trial and set up your institution before you decide on a plan. See the Pricing page for plans.",
+      },
+      {
+        q: "Can I manage more than one branch?",
+        a: "Yes. Multi-branch institutions can track fee collection across branches from one account.",
+      },
+    ],
+  },
+  {
+    key: "uae",
+    path: "/school-fee-management-software-uae",
+    crumb: "UAE",
+    currency: "AED",
+    countryCode: "AE",
+    ogLocale: "en_AE",
+    primaryKeyword: "school fee management software uae",
+    title: "School Fee Management Software in UAE | Feezo",
+    description:
+      "School fee management software for UAE schools, tuition centres and academies. Collect fees in AED, send digital receipts, track dues. Free 14-day trial.",
+    h1: "School Fee Management Software in the UAE",
+    intro:
+      "Feezo is school fee management software for the UAE, built for schools, tuition centres and academies that want to collect fees in AED without chasing parents or maintaining spreadsheets. Record payments, issue digital receipts, track dues by class and see your cash position in one place. Try it free for 14 days.",
+    problemsH2: "Why fee collection is hard for UAE schools and academies",
+    helpsH2: "How Feezo’s fee management software helps UAE institutions",
+    faq: [
+      {
+        q: "Does Feezo support AED?",
+        a: "Yes. Feezo works in the currency of your country, so UAE institutions can record and report fees in AED.",
+      },
+      {
+        q: "Is Feezo suitable for Indian curriculum schools in the UAE?",
+        a: "Yes. Feezo is built for schools of different curricula, as well as tuition centres and academies.",
+      },
+      {
+        q: "Can I track instalments and pending fees?",
+        a: "Yes. You can record each payment and see pending dues by student, class or batch.",
+      },
+      {
+        q: "Can I send receipts to parents?",
+        a: "Yes. Feezo generates a digital receipt for every payment.",
+      },
+      {
+        q: "Can I try Feezo before choosing a plan?",
+        a: "Yes. You can start a free 14-day trial and set up your institution first.",
+      },
+    ],
+  },
+  {
+    key: "saudi",
+    path: "/school-fee-management-software-saudi-arabia",
+    crumb: "Saudi Arabia",
+    currency: "SAR",
+    countryCode: "SA",
+    ogLocale: "en_SA",
+    primaryKeyword: "school fee management software saudi arabia",
+    title: "School Fee Management Software in Saudi Arabia | Feezo",
+    description:
+      "School fee management software for Saudi Arabia. Collect fees in SAR, send digital receipts, track dues and get reports. Start a free 14-day trial.",
+    h1: "School Fee Management Software in Saudi Arabia",
+    intro:
+      "Feezo is school fee management software for Saudi Arabia, designed for schools, tuition centres and academies that collect fees in SAR and want clear, reliable records. Replace handwritten receipts and scattered spreadsheets with digital receipts, dues tracking and reports you can trust. Start a free 14-day trial today.",
+    problemsH2: "Fee management challenges in Saudi schools and academies",
+    helpsH2: "How Feezo’s fee management software helps Saudi institutions",
+    faq: [
+      {
+        q: "Does Feezo support SAR?",
+        a: "Yes. Feezo works in the currency of your country, so institutions in Saudi Arabia can record fees in SAR.",
+      },
+      {
+        q: "Is Feezo suitable for academies and tuition centres?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies, with fees set up by class, batch or course.",
+      },
+      {
+        q: "Can I see all pending fees in one place?",
+        a: "Yes. You can view pending dues by student, class or batch and follow up from there.",
+      },
+      {
+        q: "Can I generate receipts for parents?",
+        a: "Yes. Feezo generates a digital receipt for each payment.",
+      },
+      {
+        q: "Is there a free trial?",
+        a: "Yes. You can start a free 14-day trial and set up your institution before you pick a plan.",
+      },
+    ],
+  },
+  {
+    key: "qatar",
+    path: "/school-fee-management-software-qatar",
+    crumb: "Qatar",
+    currency: "QAR",
+    countryCode: "QA",
+    ogLocale: "en_QA",
+    primaryKeyword: "school fee management software qatar",
+    title: "School Fee Management Software in Qatar | Feezo",
+    description:
+      "Track school and academy fees in QAR with Feezo. Digital receipts, fee reminders and dues reports for Qatar institutions. Try free for 14 days.",
+    h1: "School and Academy Fee Management Software in Qatar",
+    intro:
+      "Feezo is school fee management software for Qatar, made for schools, tuition centres and academies that collect fees in QAR. Keep every payment, receipt and due in one clear system, follow up on pending fees without the guesswork and see your collection position whenever you need it. Start a free 14-day trial.",
+    problemsH2: "Fee collection in Qatar’s school and academy community",
+    helpsH2: "How Feezo helps Qatar institutions",
+    faq: [
+      {
+        q: "Does Feezo support QAR?",
+        a: "Yes. Feezo works in the currency of your country, so institutions in Qatar can record fees in QAR.",
+      },
+      {
+        q: "Can small academies use Feezo?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies of different sizes.",
+      },
+      {
+        q: "Can I track instalment payments?",
+        a: "Yes. You can record each payment and see what is still pending for every student.",
+      },
+      {
+        q: "Do I get receipts for parents?",
+        a: "Yes. Feezo generates a digital receipt for every payment.",
+      },
+      {
+        q: "Can I try it before I pay?",
+        a: "Yes. You can start a free 14-day trial and set up your institution first.",
+      },
+    ],
+  },
+  {
+    key: "kuwait",
+    path: "/school-fee-management-software-kuwait",
+    crumb: "Kuwait",
+    currency: "KWD",
+    countryCode: "KW",
+    ogLocale: "en_KW",
+    primaryKeyword: "school fee management software kuwait",
+    title: "School Fee Management Software in Kuwait | Feezo",
+    description:
+      "Run school and academy fee collection in KWD with Feezo. Digital receipts, fee reminders and dues reports for Kuwait schools. Try free for 14 days.",
+    h1: "School and Academy Fee Management Software in Kuwait",
+    intro:
+      "Feezo is school fee management software for Kuwait, built for schools, tuition centres and academies that collect fees in KWD and want accurate, easy-to-audit records. Replace handwritten receipts and manual lists with digital receipts, dues tracking and reports your management can rely on. Start your free 14-day trial.",
+    problemsH2: "Why accuracy matters in Kuwaiti fee collection",
+    helpsH2: "How Feezo supports Kuwait institutions",
+    faq: [
+      {
+        q: "Does Feezo support KWD?",
+        a: "Yes. Feezo works in the currency of your country, so institutions in Kuwait can record fees in KWD.",
+      },
+      {
+        q: "Is Feezo suitable for Indian curriculum schools in Kuwait?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies of different types.",
+      },
+      {
+        q: "Can I see each family’s payment history?",
+        a: "Yes. You can see every payment, receipt and pending balance for each student.",
+      },
+      {
+        q: "Can I send receipts to parents?",
+        a: "Yes. Feezo generates a digital receipt for every payment.",
+      },
+      {
+        q: "Is there a free trial?",
+        a: "Yes. You can start a free 14-day trial and set up your institution first.",
+      },
+    ],
+  },
+  {
+    key: "oman",
+    path: "/school-fee-management-software-oman",
+    crumb: "Oman",
+    currency: "OMR",
+    countryCode: "OM",
+    ogLocale: "en_OM",
+    primaryKeyword: "school fee management software oman",
+    title: "School Fee Management Software in Oman | Feezo",
+    description:
+      "Simplify school and academy fees in OMR with Feezo. Digital receipts, fee reminders and dues reports for Oman institutions. Try free for 14 days.",
+    h1: "School and Academy Fee Management Software in Oman",
+    intro:
+      "Feezo is school fee management software for Oman, made for schools, tuition centres and academies that collect fees in OMR. Keep payments, receipts and dues in one clear system, follow up on pending fees easily and give management the reports they need. Start a free 14-day trial and set up in a day.",
+    problemsH2: "Fee collection in Oman’s schools and academies",
+    helpsH2: "What Feezo does for Oman institutions",
+    faq: [
+      {
+        q: "Does Feezo support OMR?",
+        a: "Yes. Feezo works in the currency of your country, so institutions in Oman can record fees in OMR.",
+      },
+      {
+        q: "Can a small academy in Oman use Feezo?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies of different sizes.",
+      },
+      {
+        q: "Can I track pending fees by class or batch?",
+        a: "Yes. You can view pending dues by student, class or batch.",
+      },
+      {
+        q: "Do parents get receipts?",
+        a: "Yes. Feezo generates a digital receipt for every payment.",
+      },
+      {
+        q: "Can I try Feezo before choosing a plan?",
+        a: "Yes. You can start a free 14-day trial and set up your institution first.",
+      },
+    ],
+  },
+  {
+    key: "bahrain",
+    path: "/school-fee-management-software-bahrain",
+    crumb: "Bahrain",
+    currency: "BHD",
+    countryCode: "BH",
+    ogLocale: "en_BH",
+    primaryKeyword: "school fee management software bahrain",
+    title: "School Fee Management Software in Bahrain | Feezo",
+    description:
+      "Manage school and academy fees in BHD with Feezo. Digital receipts, fee reminders and dues reports for Bahrain schools. Try free for 14 days.",
+    h1: "School and Academy Fee Management Software in Bahrain",
+    intro:
+      "Feezo is school fee management software for Bahrain, designed for schools, tuition centres and academies that collect fees in BHD and want clean, dependable records. Move from registers and spreadsheets to digital receipts, dues tracking and instant reports. Start a free 14-day trial today.",
+    problemsH2: "The fee management challenge in Bahrain",
+    helpsH2: "How Feezo helps Bahrain institutions",
+    faq: [
+      {
+        q: "Does Feezo support BHD?",
+        a: "Yes. Feezo works in the currency of your country, so institutions in Bahrain can record fees in BHD.",
+      },
+      {
+        q: "Is Feezo suitable for academies and tuition centres?",
+        a: "Yes. Feezo is built for schools, tuition centres and academies, with fees set up by class, batch or course.",
+      },
+      {
+        q: "Can I follow up on pending fees?",
+        a: "Yes. You can see pending dues by student, class or batch and send reminders from there.",
+      },
+      {
+        q: "Can I generate receipts for parents?",
+        a: "Yes. Feezo generates a digital receipt for each payment.",
+      },
+      {
+        q: "Is there a free trial?",
+        a: "Yes. You can start a free 14-day trial and set up your institution before choosing a plan.",
+      },
+    ],
+  },
+];
+
+function whereWeServeBody() {
+  const p = LOCATION_HUB;
+  return seoShell(`
+  <nav aria-label="Breadcrumb" style="margin:0 0 1rem;font-size:0.85rem;color:#64748b">
+    <a href="/">Home</a> · <span>Where we serve</span>
+  </nav>
+  <h1 style="margin:0;font-size:2rem">${esc(p.h1)}</h1>
+  <p data-speakable="intro" style="margin:1rem 0 0;color:#3f3f46">${esc(p.intro)}</p>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start your free 14-day trial</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Where we serve</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${p.locations
+      .map(
+        (item) =>
+          `<li style="margin:0.5rem 0"><strong>${esc(item.label)}</strong>: ${esc(item.summary)} <a href="${item.path}">${esc(item.linkLabel)}</a></li>`,
+      )
+      .join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">What every Feezo institution gets</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Wherever you are, fee collection has the same core needs. Feezo covers fee structures, collection in local currency, digital receipts, dues tracking, reminders, reports, and expenses and cash position.</p>
+  <p style="margin:0.75rem 0 0"><a href="/features">See the full list on the Features page</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">How fee collection differs from country to country</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">The problems are similar everywhere: handwritten receipts, scattered spreadsheets, late follow-ups and slow reports. The way fees are paid is not. Feezo is built to handle these differences with your own fee structure and local currency.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Built for schools, tuition centres and academies</h2>
+  <p style="margin:0.75rem 0 0"><a href="/who-is-feezo-for">See who Feezo is for</a> · <a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee management software FAQs for India and the Gulf</h2>
+  ${p.faq
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+    )
+    .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    <li><a href="/blog/school-fee-collection-stop-chasing-payments">How schools can stop chasing fee payments every month</a></li>
+    <li><a href="/blog/track-school-fee-dues-without-excel">How to track fee dues without living inside Excel</a></li>
+    <li><a href="/blog/multi-branch-fee-collection-academies">Multi-branch fee collection for growing academies</a></li>
+  </ul>
+`);
+}
+
+function locationCountryBody(page) {
+  const siblings = LOCATION_COUNTRIES.filter((item) => item.key !== page.key).slice(0, 4);
+  return seoShell(`
+  <nav aria-label="Breadcrumb" style="margin:0 0 1rem;font-size:0.85rem;color:#64748b">
+    <a href="/">Home</a> · <a href="/where-we-serve">Where we serve</a> · <span>${esc(page.crumb)}</span>
+  </nav>
+  <h1 style="margin:0;font-size:2rem">${esc(page.h1)}</h1>
+  <p data-speakable="intro" style="margin:1rem 0 0;color:#3f3f46">${esc(page.intro)}</p>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start your free 14-day trial</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.problemsH2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Institutions still face handwritten receipts, scattered spreadsheets, late follow-ups and slow management reports.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.helpsH2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo keeps fee structures, collection, digital receipts, dues tracking, reminders, reports and cash position in one system.</p>
+  <p style="margin:0.75rem 0 0"><a href="/features">Features</a> · <a href="/product">Product</a> · <a href="/who-is-feezo-for">Who Feezo is for</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Set up in a day</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Add your classes or batches, enter your fee structure, add students and start recording payments. <a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions</h2>
+  ${page.faq
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+    )
+    .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee management in nearby regions</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${siblings
+      .map(
+        (item) =>
+          `<li><a href="${item.path}">School fee management software in ${esc(item.crumb)}</a> (${esc(item.currency)})</li>`,
+      )
+      .join("\n    ")}
+  </ul>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start free 14-day trial</a> ·
+    <a href="/where-we-serve">Where we serve</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+`);
+}
+
 const pages = {
   home: {
     title:
@@ -866,6 +1388,48 @@ const pages = {
     "Get help with Feezo school fee software: login, billing, receipts and school accounts. Email support@feezo.app, WhatsApp, or call the Malappuram, Kerala support team.",
     "Support",
   ),
+  whereWeServe: pageSeo(
+    LOCATION_HUB.path,
+    LOCATION_HUB.title,
+    LOCATION_HUB.description,
+    "Where We Serve",
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": `${SITE}/where-we-serve#webpage`,
+        url: `${SITE}/where-we-serve`,
+        name: LOCATION_HUB.title,
+        headline: LOCATION_HUB.h1,
+        description: LOCATION_HUB.description,
+        inLanguage: "en",
+        dateModified: "2026-12-08",
+        isPartOf: { "@type": "WebSite", name: "Feezo", url: `${SITE}/` },
+        about: {
+          "@type": "SoftwareApplication",
+          name: "Feezo",
+          applicationCategory: "BusinessApplication",
+          areaServed: ["IN", "AE", "SA", "QA", "KW", "OM", "BH"],
+        },
+        primaryImageOfPage: { "@type": "ImageObject", url: OG_IMAGE },
+      },
+      faqPageLd(LOCATION_HUB.faq),
+      {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        name: "Feezo school fee management locations",
+        itemListOrder: "https://schema.org/ItemListOrderAscending",
+        numberOfItems: LOCATION_HUB.locations.length,
+        itemListElement: LOCATION_HUB.locations.map((item, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: item.label,
+          description: item.summary,
+          url: `${SITE}${item.path}`,
+        })),
+      },
+    ],
+  ),
 };
 
 async function writeRoute(base, routePath, seo, bodyHtml) {
@@ -895,6 +1459,10 @@ async function main() {
   await writeRoute(base, "/contact", pages.contact, contactBody());
   await writeRoute(base, "/support", pages.support, supportBody());
   await writeRoute(base, "/download", pages.download, downloadBody());
+  await writeRoute(base, "/where-we-serve", pages.whereWeServe, whereWeServeBody());
+  for (const location of LOCATION_COUNTRIES) {
+    await writeRoute(base, location.path, locationPageSeo(location), locationCountryBody(location));
+  }
 
   const notFound = `<!doctype html>
 <html lang="en">
@@ -918,7 +1486,7 @@ async function main() {
   await unlink(path.join(dist, "404.html")).catch(() => undefined);
 
   console.log(
-    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /blog, /contact, /support, /download, not-found.html",
+    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /blog, /contact, /support, /download, /where-we-serve, location pages, not-found.html",
   );
 }
 

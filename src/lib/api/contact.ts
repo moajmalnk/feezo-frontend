@@ -33,6 +33,9 @@ export const PHONE_COUNTRY_CODES = [
   { code: "+61", label: "AU +61" },
 ] as const;
 
+/** Distinguishes home demo bookings from /contact enquiries in team emails. */
+export type ContactLeadSource = "home_demo" | "contact";
+
 export type ContactPayload = {
   topic: ContactTopic;
   name: string;
@@ -47,6 +50,8 @@ export type ContactPayload = {
   /** Time from first render to submit; very fast posts are treated as bots. */
   elapsedMs: number;
   page?: string;
+  /** Explicit source for separate home vs contact lead emails. */
+  leadSource?: ContactLeadSource;
 };
 
 export type ContactResult = { message: string; reference: string };

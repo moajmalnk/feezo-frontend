@@ -115,7 +115,7 @@ export const HOME_PAGE = {
         },
         {
           q: "Is Feezo for schools in Kerala and the Gulf?",
-          a: "Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.",
+          a: "Yes. Feezo is operated from Malappuram, Kerala and is used by schools and academies across India, plus institutes serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain. See https://www.feezo.app/where-we-serve for country pages.",
         },
         {
           q: "Is there a free trial?",
@@ -262,15 +262,19 @@ export const WHO_ITS_FOR_PAGE = {
   },
   region: {
     h2: "Designed for Academies in Kerala and the Gulf",
-    body: "Feezo is built by a team in Malappuram, Kerala, and shaped around how academies here actually work: monthly fee cycles, parent follow-ups over phone and WhatsApp, and admins who handle everything themselves.",
+    body: "Feezo is built by a team in Malappuram, Kerala, and shaped around how academies here actually work: monthly fee cycles, parent follow-ups over phone and WhatsApp, and admins who handle everything themselves. See every country we serve on the Where we serve page.",
+    locationsHref: "/where-we-serve",
+    locationsLinkLabel: "See where Feezo serves",
     items: [
       {
         title: "Kerala",
         body: "Local support from a team that understands your market and speaks your language.",
+        href: "/school-fee-management-software-kerala",
       },
       {
         title: "GCC",
         body: "Built for academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.",
+        href: "/where-we-serve",
       },
       {
         title: "Support",

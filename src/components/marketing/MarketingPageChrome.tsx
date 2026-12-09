@@ -31,15 +31,62 @@ export function MarketingPageChrome({
   return <div className={cn("relative overflow-hidden", className)}>{children}</div>;
 }
 
+export function MarketingSeoBreadcrumbs({
+  items,
+}: {
+  items: { label: string; href?: string }[];
+}) {
+  return (
+    <nav
+      aria-label="Breadcrumb"
+      className="relative mx-auto max-w-4xl px-5 pt-8 sm:px-8 lg:px-10"
+    >
+      <ol className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-[var(--mkt-muted)] sm:gap-2">
+        {items.map((item, index) => {
+          const isLast = index === items.length - 1;
+          return (
+            <li key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5 sm:gap-2">
+              {index > 0 ? (
+                <ArrowRight className="h-3 w-3 shrink-0 opacity-50" aria-hidden />
+              ) : null}
+              {item.href && !isLast ? (
+                <a
+                  href={item.href}
+                  className="transition-colors hover:text-[var(--mkt-green-deep)]"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <span
+                  className={isLast ? "text-[var(--mkt-ink)]" : undefined}
+                  aria-current={isLast ? "page" : undefined}
+                >
+                  {item.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 export function MarketingPageHero({
   eyebrow,
   title,
   lead,
+  speakableLead,
+  compactTop,
   children,
 }: {
   eyebrow?: string;
   title: ReactNode;
   lead?: ReactNode;
+  /** Marks the lead for SpeakableSpecification / answer engines. */
+  speakableLead?: boolean;
+  /** Use when breadcrumbs sit above the hero. */
+  compactTop?: boolean;
   children?: ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -63,7 +110,12 @@ export function MarketingPageHero({
         className="pointer-events-none absolute -left-16 top-40 h-44 w-44 rounded-full bg-[var(--mkt-green)]/10 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-4xl px-5 pb-10 pt-12 text-center sm:px-8 sm:pb-14 sm:pt-16 lg:px-10">
+      <div
+        className={cn(
+          "relative mx-auto max-w-4xl px-5 pb-10 text-center sm:px-8 sm:pb-14 lg:px-10",
+          compactTop ? "pt-4 sm:pt-6" : "pt-12 sm:pt-16",
+        )}
+      >
         {eyebrow ? (
           <motion.p
             initial={reduce ? false : { opacity: 0, y: 12 }}
@@ -84,6 +136,7 @@ export function MarketingPageHero({
         </motion.h1>
         {lead ? (
           <motion.p
+            data-speakable={speakableLead ? "intro" : undefined}
             initial={reduce ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: easeOutExpo, delay: 0.12 }}

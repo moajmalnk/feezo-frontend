@@ -17,8 +17,11 @@ import {
 import { useAuth } from "@/lib/auth";
 
 function deriveActive(pathname: string): ViewKey {
-  const match = ADMIN_NAV.find((n) => pathname.startsWith(n.to));
-  return match?.key ?? "overview";
+  // Prefer the longest matching path so /leads does not lose to a shorter prefix.
+  const match = [...ADMIN_NAV]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((n) => pathname === n.to || pathname.startsWith(`${n.to}/`));
+  return match?.key ?? (pathname.startsWith("/super-admin/leads") ? "leads" : "overview");
 }
 
 export function TopNav() {

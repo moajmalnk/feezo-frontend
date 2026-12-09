@@ -1,6 +1,13 @@
 import { BRAND } from "@/lib/brand";
 import { MARKETING } from "@/lib/marketing-content";
 import {
+  LOCATION_CONTENT_UPDATED,
+  LOCATION_PAGES,
+  WHERE_WE_SERVE_PAGE,
+  type LocationCountryKey,
+  type LocationCountryPage,
+} from "@/lib/seo/location-pages-content";
+import {
   CONTACT_PAGE_SEO,
   DOWNLOAD_PAGE,
   FEATURES_PAGE,
@@ -29,7 +36,15 @@ export type PublicPageKey =
   | "download"
   | "contact"
   | "support"
-  | "signup";
+  | "signup"
+  | "whereWeServe"
+  | "locationKerala"
+  | "locationUae"
+  | "locationSaudiArabia"
+  | "locationQatar"
+  | "locationKuwait"
+  | "locationOman"
+  | "locationBahrain";
 
 export type PublicPageSeo = {
   path: string;
@@ -40,9 +55,13 @@ export type PublicPageSeo = {
   ogDescription: string;
   ogUrl: string;
   ogImage: string;
+  /** Open Graph locale override (default en_IN). */
+  ogLocale?: string;
   noindex?: boolean;
   jsonLd: Record<string, unknown>[];
 };
+
+const JSON_LD_ATTR = "data-feezo-jsonld";
 
 const postalAddressLd = {
   "@type": "PostalAddress",
@@ -65,7 +84,7 @@ const corporationLd = {
     telephone: "+91-94473-39048",
     email: "info@feezo.app",
     contactType: "customer service",
-    areaServed: ["IN", "SA", "AE", "QA", "BH", "OM"],
+    areaServed: ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
     availableLanguage: ["English", "Malayalam"],
   },
   sameAs: ["https://www.instagram.com/feezo.app/"],
@@ -170,6 +189,153 @@ function pageSeo(
   };
 }
 
+function locationSoftwareLd(page: LocationCountryPage) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Feezo",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Android, iOS, Web",
+    url: `${SITE_ORIGIN}${page.path}`,
+    description: page.description,
+    inLanguage: "en",
+    areaServed: {
+      "@type": "Country",
+      name: page.crumbName === "Kerala" ? "India" : page.crumbName,
+      identifier: page.countryCode,
+    },
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: page.currency,
+      description: "14-day free trial",
+      url: `${SITE_ORIGIN}/signup/school`,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: BRAND.legal.operator,
+      url: SITE_ORIGIN,
+      address: postalAddressLd,
+    },
+  };
+}
+
+function locationWebPageLd(page: LocationCountryPage) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${SITE_ORIGIN}${page.path}#webpage`,
+    url: `${SITE_ORIGIN}${page.path}`,
+    name: page.title,
+    headline: page.h1,
+    description: page.description,
+    inLanguage: "en",
+    dateModified: LOCATION_CONTENT_UPDATED,
+    isPartOf: {
+      "@type": "WebSite",
+      name: "Feezo",
+      url: `${SITE_ORIGIN}/`,
+    },
+    about: {
+      "@type": "Thing",
+      name: page.primaryKeyword,
+    },
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: OG_IMAGE_URL,
+    },
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["h1", "[data-speakable='intro']"],
+    },
+  };
+}
+
+function locationPageSeo(page: LocationCountryPage): PublicPageSeo {
+  const canonical = `${SITE_ORIGIN}${page.path}`;
+  return {
+    path: page.path,
+    canonical,
+    title: page.title,
+    description: page.description,
+    ogTitle: page.title,
+    ogDescription: page.description,
+    ogUrl: canonical,
+    ogImage: OG_IMAGE_URL,
+    ogLocale: page.ogLocale,
+    jsonLd: [
+      breadcrumbLd([
+        { name: "Feezo", path: "/" },
+        { name: "Where We Serve", path: "/where-we-serve" },
+        { name: page.crumbName, path: page.path },
+      ]),
+      locationWebPageLd(page),
+      locationSoftwareLd(page),
+      faqPageLd(page.faq.items),
+    ],
+  };
+}
+
+function whereWeServeItemListLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Feezo school fee management locations",
+    itemListOrder: "https://schema.org/ItemListOrderAscending",
+    numberOfItems: WHERE_WE_SERVE_PAGE.locations.items.length,
+    itemListElement: WHERE_WE_SERVE_PAGE.locations.items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.label,
+      description: item.summary,
+      url: `${SITE_ORIGIN}${LOCATION_PAGES[item.key].path}`,
+    })),
+  };
+}
+
+function whereWeServeWebPageLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${SITE_ORIGIN}/where-we-serve#webpage`,
+    url: `${SITE_ORIGIN}/where-we-serve`,
+    name: WHERE_WE_SERVE_PAGE.title,
+    headline: WHERE_WE_SERVE_PAGE.h1,
+    description: WHERE_WE_SERVE_PAGE.description,
+    inLanguage: "en",
+    dateModified: LOCATION_CONTENT_UPDATED,
+    isPartOf: {
+      "@type": "WebSite",
+      name: "Feezo",
+      url: `${SITE_ORIGIN}/`,
+    },
+    about: {
+      "@type": "SoftwareApplication",
+      name: "Feezo",
+      applicationCategory: "BusinessApplication",
+      areaServed: ["IN", "AE", "SA", "QA", "KW", "OM", "BH"],
+    },
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: OG_IMAGE_URL,
+    },
+  };
+}
+
+const LOCATION_SEO_KEYS: Record<LocationCountryKey, PublicPageKey> = {
+  kerala: "locationKerala",
+  uae: "locationUae",
+  saudiArabia: "locationSaudiArabia",
+  qatar: "locationQatar",
+  kuwait: "locationKuwait",
+  oman: "locationOman",
+  bahrain: "locationBahrain",
+};
+
+export function publicPageKeyForLocation(key: LocationCountryKey): PublicPageKey {
+  return LOCATION_SEO_KEYS[key];
+}
+
 export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   home: {
     path: "/",
@@ -220,6 +386,24 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     noindex: true,
     jsonLd: [],
   },
+  whereWeServe: pageSeo(
+    "/where-we-serve",
+    WHERE_WE_SERVE_PAGE.title,
+    WHERE_WE_SERVE_PAGE.description,
+    "Where We Serve",
+    [
+      whereWeServeWebPageLd(),
+      faqPageLd(WHERE_WE_SERVE_PAGE.faq.items),
+      whereWeServeItemListLd(),
+    ],
+  ),
+  locationKerala: locationPageSeo(LOCATION_PAGES.kerala),
+  locationUae: locationPageSeo(LOCATION_PAGES.uae),
+  locationSaudiArabia: locationPageSeo(LOCATION_PAGES.saudiArabia),
+  locationQatar: locationPageSeo(LOCATION_PAGES.qatar),
+  locationKuwait: locationPageSeo(LOCATION_PAGES.kuwait),
+  locationOman: locationPageSeo(LOCATION_PAGES.oman),
+  locationBahrain: locationPageSeo(LOCATION_PAGES.bahrain),
 };
 
 export const WHATSAPP_PREFILL =
@@ -250,6 +434,7 @@ function seoMain(inner: string): string {
     <a href="/setup">Setup</a>
     <a href="/pricing">Pricing</a>
     <a href="/blog">Blog</a>
+    <a href="/where-we-serve">Locations</a>
     <a href="/contact">Contact</a>
     <a href="/signup/school" style="font-weight:600">Start free trial</a>
   </nav>
@@ -568,7 +753,126 @@ export function notFoundPrerenderBodyHtml(): string {
 </main>`.trim();
 }
 
-/** Apply public-page meta tags in the browser after client navigations. */
+export function whereWeServePrerenderBodyHtml(): string {
+  const p = WHERE_WE_SERVE_PAGE;
+  return seoMain(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(p.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(p.intro)}</p>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start your free 14-day trial</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.locations.h2)}</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${p.locations.items
+      .map((item) => {
+        const country = LOCATION_PAGES[item.key];
+        return `<li style="margin:0.5rem 0"><strong>${escapeHtml(item.label)}</strong>: ${escapeHtml(item.summary)} <a href="${country.path}">${escapeHtml(item.linkLabel)}</a></li>`;
+      })
+      .join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.essentials.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.essentials.intro)}</p>
+  ${p.essentials.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.title)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.body)}</p>`,
+    )
+    .join("\n  ")}
+  <p style="margin:0.75rem 0 0"><a href="/features">${escapeHtml(p.essentials.featuresLinkLabel)}</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.differences.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.differences.body)}</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.differences.detail)}</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.differences.closing)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.builtFor.h2)}</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${p.builtFor.items.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.body)}</li>`).join("\n    ")}
+  </ul>
+  <p style="margin:0.75rem 0 0"><a href="/who-is-feezo-for">${escapeHtml(p.builtFor.whoLinkLabel)}</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.setup.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.setup.body)}</p>
+  <p style="margin:0.5rem 0 0"><a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.faq.h2)}</h2>
+  ${p.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${p.blogLinks.map((blog) => `<li><a href="/blog/${blog.slug}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.finalCta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.finalCta.body)}</p>
+  <p style="margin:1rem 0 0">
+    <a href="/signup/school">Start free 14-day trial</a> ·
+    <a href="/contact">Contact</a> ·
+    <a href="/product">Product</a> ·
+    <a href="/features">Features</a>
+  </p>
+`);
+}
+
+export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): string {
+  return seoMain(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(page.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(page.intro)}</p>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start your free 14-day trial</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.problems.h2)}</h2>
+  ${page.problems.intro ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.problems.intro)}</p>` : ""}
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${page.problems.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.helps.h2)}</h2>
+  ${page.helps.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.title)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.body)}</p>`,
+    )
+    .join("\n  ")}
+  <p style="margin:0.75rem 0 0"><a href="${page.helps.featuresHref}">${escapeHtml(page.helps.featuresLinkLabel)}</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.audience.h2)}</h2>
+  ${page.audience.intro ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.audience.intro)}</p>` : ""}
+  ${page.audience.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.title)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.body)}</p>`,
+    )
+    .join("\n  ")}
+  <p style="margin:0.75rem 0 0"><a href="/who-is-feezo-for">${escapeHtml(page.audience.whoLinkLabel)}</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.insight.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.insight.body)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.setup.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.setup.body)}</p>
+  <p style="margin:0.5rem 0 0"><a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.faq.h2)}</h2>
+  ${page.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${page.blogLinks.map((blog) => `<li><a href="/blog/${blog.slug}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.finalCta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.finalCta.body)}</p>
+  <p style="margin:1rem 0 0">
+    <a href="/signup/school">Start free 14-day trial</a> ·
+    <a href="/contact">Contact</a> ·
+    <a href="/where-we-serve">Where we serve</a> ·
+    <a href="/product">Product</a> ·
+    <a href="/features">Features</a>
+  </p>
+`);
+}
+
+/** Apply public-page meta tags + JSON-LD in the browser after client navigations. */
 export function applyDocumentSeo(page: PublicPageSeo): void {
   if (typeof document === "undefined") return;
   document.title = page.title;
@@ -577,6 +881,9 @@ export function applyDocumentSeo(page: PublicPageSeo): void {
   setMeta('meta[property="og:description"]', "content", page.ogDescription);
   setMeta('meta[property="og:url"]', "content", page.ogUrl);
   setMeta('meta[property="og:image"]', "content", page.ogImage);
+  setMeta('meta[property="og:type"]', "content", "website");
+  setMeta('meta[property="og:site_name"]', "content", "Feezo");
+  setMeta('meta[property="og:locale"]', "content", page.ogLocale ?? "en_IN");
   setMeta('meta[name="twitter:card"]', "content", "summary_large_image");
   setMeta('meta[name="twitter:image"]', "content", page.ogImage);
   setMeta('meta[name="twitter:title"]', "content", page.ogTitle);
@@ -585,10 +892,26 @@ export function applyDocumentSeo(page: PublicPageSeo): void {
   if (page.noindex) {
     setMeta('meta[name="robots"]', "content", "noindex, nofollow");
   } else {
-    const robots = document.querySelector('meta[name="robots"]');
-    if (robots?.getAttribute("content")?.includes("noindex")) {
-      robots.setAttribute("content", "index, follow");
-    }
+    setMeta(
+      'meta[name="robots"]',
+      "content",
+      "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+    );
+  }
+  applyJsonLd(page.jsonLd);
+}
+
+function applyJsonLd(blocks: Record<string, unknown>[]): void {
+  // Replace prerendered and prior SPA JSON-LD so client navigations never duplicate.
+  document
+    .querySelectorAll(`script[type="application/ld+json"], script[${JSON_LD_ATTR}]`)
+    .forEach((el) => el.remove());
+  for (const block of blocks) {
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.setAttribute(JSON_LD_ATTR, "1");
+    script.text = JSON.stringify(block).replace(/</g, "\\u003c");
+    document.head.appendChild(script);
   }
 }
 

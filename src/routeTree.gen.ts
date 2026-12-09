@@ -11,12 +11,20 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WhyFeezoRouteImport } from './routes/why-feezo'
 import { Route as WhoIsFeezoForRouteImport } from './routes/who-is-feezo-for'
+import { Route as WhereWeServeRouteImport } from './routes/where-we-serve'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TenantRouteImport } from './routes/tenant'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as SchoolFeeManagementSoftwareUaeRouteImport } from './routes/school-fee-management-software-uae'
+import { Route as SchoolFeeManagementSoftwareSaudiArabiaRouteImport } from './routes/school-fee-management-software-saudi-arabia'
+import { Route as SchoolFeeManagementSoftwareQatarRouteImport } from './routes/school-fee-management-software-qatar'
+import { Route as SchoolFeeManagementSoftwareOmanRouteImport } from './routes/school-fee-management-software-oman'
+import { Route as SchoolFeeManagementSoftwareKuwaitRouteImport } from './routes/school-fee-management-software-kuwait'
+import { Route as SchoolFeeManagementSoftwareKeralaRouteImport } from './routes/school-fee-management-software-kerala'
+import { Route as SchoolFeeManagementSoftwareBahrainRouteImport } from './routes/school-fee-management-software-bahrain'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ProductRouteImport } from './routes/product'
@@ -55,6 +63,7 @@ import { Route as SuperAdminTenantsRouteImport } from './routes/super-admin/tena
 import { Route as SuperAdminSupportRouteImport } from './routes/super-admin/support'
 import { Route as SuperAdminPlansRouteImport } from './routes/super-admin/plans'
 import { Route as SuperAdminOverviewRouteImport } from './routes/super-admin/overview'
+import { Route as SuperAdminLeadsRouteImport } from './routes/super-admin/leads'
 import { Route as SuperAdminBlogsRouteImport } from './routes/super-admin/blogs'
 import { Route as SignupStepRouteImport } from './routes/signup/$step'
 import { Route as FamilySettingsRouteImport } from './routes/family/settings'
@@ -66,6 +75,7 @@ import { Route as FamilyAttendanceRouteImport } from './routes/family/attendance
 import { Route as FamilyAcademicsRouteImport } from './routes/family/academics'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as SuperAdminSupportIndexRouteImport } from './routes/super-admin/support/index'
+import { Route as SuperAdminLeadsIndexRouteImport } from './routes/super-admin/leads/index'
 import { Route as SuperAdminBlogsIndexRouteImport } from './routes/super-admin/blogs/index'
 import { Route as TenantStudentsEditRouteImport } from './routes/tenant/students_.edit'
 import { Route as TenantStudentsAdmitRouteImport } from './routes/tenant/students_.admit'
@@ -77,6 +87,7 @@ import { Route as SuperAdminSupportHelpRouteImport } from './routes/super-admin/
 import { Route as SuperAdminSupportContactRouteImport } from './routes/super-admin/support/contact'
 import { Route as SuperAdminSupportAutoReplyRouteImport } from './routes/super-admin/support/auto-reply'
 import { Route as SuperAdminSupportTicketIdRouteImport } from './routes/super-admin/support/$ticketId'
+import { Route as SuperAdminLeadsLeadIdRouteImport } from './routes/super-admin/leads/$leadId'
 import { Route as SuperAdminBlogsSeoRouteImport } from './routes/super-admin/blogs/seo'
 import { Route as SuperAdminBlogsNewRouteImport } from './routes/super-admin/blogs/new'
 import { Route as SuperAdminBlogsGrowthRouteImport } from './routes/super-admin/blogs/growth'
@@ -95,6 +106,11 @@ const WhyFeezoRoute = WhyFeezoRouteImport.update({
 const WhoIsFeezoForRoute = WhoIsFeezoForRouteImport.update({
   id: '/who-is-feezo-for',
   path: '/who-is-feezo-for',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhereWeServeRoute = WhereWeServeRouteImport.update({
+  id: '/where-we-serve',
+  path: '/where-we-serve',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -127,6 +143,48 @@ const SetupRoute = SetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SchoolFeeManagementSoftwareUaeRoute =
+  SchoolFeeManagementSoftwareUaeRouteImport.update({
+    id: '/school-fee-management-software-uae',
+    path: '/school-fee-management-software-uae',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareSaudiArabiaRoute =
+  SchoolFeeManagementSoftwareSaudiArabiaRouteImport.update({
+    id: '/school-fee-management-software-saudi-arabia',
+    path: '/school-fee-management-software-saudi-arabia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareQatarRoute =
+  SchoolFeeManagementSoftwareQatarRouteImport.update({
+    id: '/school-fee-management-software-qatar',
+    path: '/school-fee-management-software-qatar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareOmanRoute =
+  SchoolFeeManagementSoftwareOmanRouteImport.update({
+    id: '/school-fee-management-software-oman',
+    path: '/school-fee-management-software-oman',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareKuwaitRoute =
+  SchoolFeeManagementSoftwareKuwaitRouteImport.update({
+    id: '/school-fee-management-software-kuwait',
+    path: '/school-fee-management-software-kuwait',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareKeralaRoute =
+  SchoolFeeManagementSoftwareKeralaRouteImport.update({
+    id: '/school-fee-management-software-kerala',
+    path: '/school-fee-management-software-kerala',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SchoolFeeManagementSoftwareBahrainRoute =
+  SchoolFeeManagementSoftwareBahrainRouteImport.update({
+    id: '/school-fee-management-software-bahrain',
+    path: '/school-fee-management-software-bahrain',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -317,6 +375,11 @@ const SuperAdminOverviewRoute = SuperAdminOverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => SuperAdminRoute,
 } as any)
+const SuperAdminLeadsRoute = SuperAdminLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
+  getParentRoute: () => SuperAdminRoute,
+} as any)
 const SuperAdminBlogsRoute = SuperAdminBlogsRouteImport.update({
   id: '/blogs',
   path: '/blogs',
@@ -371,6 +434,11 @@ const SuperAdminSupportIndexRoute = SuperAdminSupportIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => SuperAdminSupportRoute,
+} as any)
+const SuperAdminLeadsIndexRoute = SuperAdminLeadsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SuperAdminLeadsRoute,
 } as any)
 const SuperAdminBlogsIndexRoute = SuperAdminBlogsIndexRouteImport.update({
   id: '/',
@@ -431,6 +499,11 @@ const SuperAdminSupportTicketIdRoute =
     path: '/$ticketId',
     getParentRoute: () => SuperAdminSupportRoute,
   } as any)
+const SuperAdminLeadsLeadIdRoute = SuperAdminLeadsLeadIdRouteImport.update({
+  id: '/$leadId',
+  path: '/$leadId',
+  getParentRoute: () => SuperAdminLeadsRoute,
+} as any)
 const SuperAdminBlogsSeoRoute = SuperAdminBlogsSeoRouteImport.update({
   id: '/seo',
   path: '/seo',
@@ -497,12 +570,20 @@ export interface FileRoutesByFullPath {
   '/product': typeof ProductRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-fee-management-software-bahrain': typeof SchoolFeeManagementSoftwareBahrainRoute
+  '/school-fee-management-software-kerala': typeof SchoolFeeManagementSoftwareKeralaRoute
+  '/school-fee-management-software-kuwait': typeof SchoolFeeManagementSoftwareKuwaitRoute
+  '/school-fee-management-software-oman': typeof SchoolFeeManagementSoftwareOmanRoute
+  '/school-fee-management-software-qatar': typeof SchoolFeeManagementSoftwareQatarRoute
+  '/school-fee-management-software-saudi-arabia': typeof SchoolFeeManagementSoftwareSaudiArabiaRoute
+  '/school-fee-management-software-uae': typeof SchoolFeeManagementSoftwareUaeRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRouteWithChildren
   '/super-admin': typeof SuperAdminRouteWithChildren
   '/support': typeof SupportRoute
   '/tenant': typeof TenantRouteWithChildren
   '/terms': typeof TermsRoute
+  '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -515,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/family/settings': typeof FamilySettingsRoute
   '/signup/$step': typeof SignupStepRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
+  '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
   '/super-admin/overview': typeof SuperAdminOverviewRoute
   '/super-admin/plans': typeof SuperAdminPlansRoute
   '/super-admin/support': typeof SuperAdminSupportRouteWithChildren
@@ -543,6 +625,7 @@ export interface FileRoutesByFullPath {
   '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthRouteWithChildren
   '/super-admin/blogs/new': typeof SuperAdminBlogsNewRoute
   '/super-admin/blogs/seo': typeof SuperAdminBlogsSeoRoute
+  '/super-admin/leads/$leadId': typeof SuperAdminLeadsLeadIdRoute
   '/super-admin/support/$ticketId': typeof SuperAdminSupportTicketIdRoute
   '/super-admin/support/auto-reply': typeof SuperAdminSupportAutoReplyRoute
   '/super-admin/support/contact': typeof SuperAdminSupportContactRoute
@@ -554,6 +637,7 @@ export interface FileRoutesByFullPath {
   '/tenant/students/admit': typeof TenantStudentsAdmitRoute
   '/tenant/students/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs/': typeof SuperAdminBlogsIndexRoute
+  '/super-admin/leads/': typeof SuperAdminLeadsIndexRoute
   '/super-admin/support/': typeof SuperAdminSupportIndexRoute
   '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
   '/super-admin/blogs/growth/': typeof SuperAdminBlogsGrowthIndexRoute
@@ -574,9 +658,17 @@ export interface FileRoutesByTo {
   '/product': typeof ProductRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-fee-management-software-bahrain': typeof SchoolFeeManagementSoftwareBahrainRoute
+  '/school-fee-management-software-kerala': typeof SchoolFeeManagementSoftwareKeralaRoute
+  '/school-fee-management-software-kuwait': typeof SchoolFeeManagementSoftwareKuwaitRoute
+  '/school-fee-management-software-oman': typeof SchoolFeeManagementSoftwareOmanRoute
+  '/school-fee-management-software-qatar': typeof SchoolFeeManagementSoftwareQatarRoute
+  '/school-fee-management-software-saudi-arabia': typeof SchoolFeeManagementSoftwareSaudiArabiaRoute
+  '/school-fee-management-software-uae': typeof SchoolFeeManagementSoftwareUaeRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -614,6 +706,7 @@ export interface FileRoutesByTo {
   '/super-admin/blogs/$blogId': typeof SuperAdminBlogsBlogIdRoute
   '/super-admin/blogs/new': typeof SuperAdminBlogsNewRoute
   '/super-admin/blogs/seo': typeof SuperAdminBlogsSeoRoute
+  '/super-admin/leads/$leadId': typeof SuperAdminLeadsLeadIdRoute
   '/super-admin/support/$ticketId': typeof SuperAdminSupportTicketIdRoute
   '/super-admin/support/auto-reply': typeof SuperAdminSupportAutoReplyRoute
   '/super-admin/support/contact': typeof SuperAdminSupportContactRoute
@@ -625,6 +718,7 @@ export interface FileRoutesByTo {
   '/tenant/students/admit': typeof TenantStudentsAdmitRoute
   '/tenant/students/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs': typeof SuperAdminBlogsIndexRoute
+  '/super-admin/leads': typeof SuperAdminLeadsIndexRoute
   '/super-admin/support': typeof SuperAdminSupportIndexRoute
   '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
   '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthIndexRoute
@@ -648,12 +742,20 @@ export interface FileRoutesById {
   '/product': typeof ProductRoute
   '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/school-fee-management-software-bahrain': typeof SchoolFeeManagementSoftwareBahrainRoute
+  '/school-fee-management-software-kerala': typeof SchoolFeeManagementSoftwareKeralaRoute
+  '/school-fee-management-software-kuwait': typeof SchoolFeeManagementSoftwareKuwaitRoute
+  '/school-fee-management-software-oman': typeof SchoolFeeManagementSoftwareOmanRoute
+  '/school-fee-management-software-qatar': typeof SchoolFeeManagementSoftwareQatarRoute
+  '/school-fee-management-software-saudi-arabia': typeof SchoolFeeManagementSoftwareSaudiArabiaRoute
+  '/school-fee-management-software-uae': typeof SchoolFeeManagementSoftwareUaeRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRouteWithChildren
   '/super-admin': typeof SuperAdminRouteWithChildren
   '/support': typeof SupportRoute
   '/tenant': typeof TenantRouteWithChildren
   '/terms': typeof TermsRoute
+  '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -666,6 +768,7 @@ export interface FileRoutesById {
   '/family/settings': typeof FamilySettingsRoute
   '/signup/$step': typeof SignupStepRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
+  '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
   '/super-admin/overview': typeof SuperAdminOverviewRoute
   '/super-admin/plans': typeof SuperAdminPlansRoute
   '/super-admin/support': typeof SuperAdminSupportRouteWithChildren
@@ -694,6 +797,7 @@ export interface FileRoutesById {
   '/super-admin/blogs/growth': typeof SuperAdminBlogsGrowthRouteWithChildren
   '/super-admin/blogs/new': typeof SuperAdminBlogsNewRoute
   '/super-admin/blogs/seo': typeof SuperAdminBlogsSeoRoute
+  '/super-admin/leads/$leadId': typeof SuperAdminLeadsLeadIdRoute
   '/super-admin/support/$ticketId': typeof SuperAdminSupportTicketIdRoute
   '/super-admin/support/auto-reply': typeof SuperAdminSupportAutoReplyRoute
   '/super-admin/support/contact': typeof SuperAdminSupportContactRoute
@@ -705,6 +809,7 @@ export interface FileRoutesById {
   '/tenant/students_/admit': typeof TenantStudentsAdmitRoute
   '/tenant/students_/edit': typeof TenantStudentsEditRoute
   '/super-admin/blogs/': typeof SuperAdminBlogsIndexRoute
+  '/super-admin/leads/': typeof SuperAdminLeadsIndexRoute
   '/super-admin/support/': typeof SuperAdminSupportIndexRoute
   '/super-admin/blogs/growth/$tab': typeof SuperAdminBlogsGrowthTabRoute
   '/super-admin/blogs/growth/': typeof SuperAdminBlogsGrowthIndexRoute
@@ -729,12 +834,20 @@ export interface FileRouteTypes {
     | '/product'
     | '/refund-policy'
     | '/reset-password'
+    | '/school-fee-management-software-bahrain'
+    | '/school-fee-management-software-kerala'
+    | '/school-fee-management-software-kuwait'
+    | '/school-fee-management-software-oman'
+    | '/school-fee-management-software-qatar'
+    | '/school-fee-management-software-saudi-arabia'
+    | '/school-fee-management-software-uae'
     | '/setup'
     | '/signup'
     | '/super-admin'
     | '/support'
     | '/tenant'
     | '/terms'
+    | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
     | '/blog/$slug'
@@ -747,6 +860,7 @@ export interface FileRouteTypes {
     | '/family/settings'
     | '/signup/$step'
     | '/super-admin/blogs'
+    | '/super-admin/leads'
     | '/super-admin/overview'
     | '/super-admin/plans'
     | '/super-admin/support'
@@ -775,6 +889,7 @@ export interface FileRouteTypes {
     | '/super-admin/blogs/growth'
     | '/super-admin/blogs/new'
     | '/super-admin/blogs/seo'
+    | '/super-admin/leads/$leadId'
     | '/super-admin/support/$ticketId'
     | '/super-admin/support/auto-reply'
     | '/super-admin/support/contact'
@@ -786,6 +901,7 @@ export interface FileRouteTypes {
     | '/tenant/students/admit'
     | '/tenant/students/edit'
     | '/super-admin/blogs/'
+    | '/super-admin/leads/'
     | '/super-admin/support/'
     | '/super-admin/blogs/growth/$tab'
     | '/super-admin/blogs/growth/'
@@ -806,9 +922,17 @@ export interface FileRouteTypes {
     | '/product'
     | '/refund-policy'
     | '/reset-password'
+    | '/school-fee-management-software-bahrain'
+    | '/school-fee-management-software-kerala'
+    | '/school-fee-management-software-kuwait'
+    | '/school-fee-management-software-oman'
+    | '/school-fee-management-software-qatar'
+    | '/school-fee-management-software-saudi-arabia'
+    | '/school-fee-management-software-uae'
     | '/setup'
     | '/support'
     | '/terms'
+    | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
     | '/blog/$slug'
@@ -846,6 +970,7 @@ export interface FileRouteTypes {
     | '/super-admin/blogs/$blogId'
     | '/super-admin/blogs/new'
     | '/super-admin/blogs/seo'
+    | '/super-admin/leads/$leadId'
     | '/super-admin/support/$ticketId'
     | '/super-admin/support/auto-reply'
     | '/super-admin/support/contact'
@@ -857,6 +982,7 @@ export interface FileRouteTypes {
     | '/tenant/students/admit'
     | '/tenant/students/edit'
     | '/super-admin/blogs'
+    | '/super-admin/leads'
     | '/super-admin/support'
     | '/super-admin/blogs/growth/$tab'
     | '/super-admin/blogs/growth'
@@ -879,12 +1005,20 @@ export interface FileRouteTypes {
     | '/product'
     | '/refund-policy'
     | '/reset-password'
+    | '/school-fee-management-software-bahrain'
+    | '/school-fee-management-software-kerala'
+    | '/school-fee-management-software-kuwait'
+    | '/school-fee-management-software-oman'
+    | '/school-fee-management-software-qatar'
+    | '/school-fee-management-software-saudi-arabia'
+    | '/school-fee-management-software-uae'
     | '/setup'
     | '/signup'
     | '/super-admin'
     | '/support'
     | '/tenant'
     | '/terms'
+    | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
     | '/blog/$slug'
@@ -897,6 +1031,7 @@ export interface FileRouteTypes {
     | '/family/settings'
     | '/signup/$step'
     | '/super-admin/blogs'
+    | '/super-admin/leads'
     | '/super-admin/overview'
     | '/super-admin/plans'
     | '/super-admin/support'
@@ -925,6 +1060,7 @@ export interface FileRouteTypes {
     | '/super-admin/blogs/growth'
     | '/super-admin/blogs/new'
     | '/super-admin/blogs/seo'
+    | '/super-admin/leads/$leadId'
     | '/super-admin/support/$ticketId'
     | '/super-admin/support/auto-reply'
     | '/super-admin/support/contact'
@@ -936,6 +1072,7 @@ export interface FileRouteTypes {
     | '/tenant/students_/admit'
     | '/tenant/students_/edit'
     | '/super-admin/blogs/'
+    | '/super-admin/leads/'
     | '/super-admin/support/'
     | '/super-admin/blogs/growth/$tab'
     | '/super-admin/blogs/growth/'
@@ -959,12 +1096,20 @@ export interface RootRouteChildren {
   ProductRoute: typeof ProductRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SchoolFeeManagementSoftwareBahrainRoute: typeof SchoolFeeManagementSoftwareBahrainRoute
+  SchoolFeeManagementSoftwareKeralaRoute: typeof SchoolFeeManagementSoftwareKeralaRoute
+  SchoolFeeManagementSoftwareKuwaitRoute: typeof SchoolFeeManagementSoftwareKuwaitRoute
+  SchoolFeeManagementSoftwareOmanRoute: typeof SchoolFeeManagementSoftwareOmanRoute
+  SchoolFeeManagementSoftwareQatarRoute: typeof SchoolFeeManagementSoftwareQatarRoute
+  SchoolFeeManagementSoftwareSaudiArabiaRoute: typeof SchoolFeeManagementSoftwareSaudiArabiaRoute
+  SchoolFeeManagementSoftwareUaeRoute: typeof SchoolFeeManagementSoftwareUaeRoute
   SetupRoute: typeof SetupRoute
   SignupRoute: typeof SignupRouteWithChildren
   SuperAdminRoute: typeof SuperAdminRouteWithChildren
   SupportRoute: typeof SupportRoute
   TenantRoute: typeof TenantRouteWithChildren
   TermsRoute: typeof TermsRoute
+  WhereWeServeRoute: typeof WhereWeServeRoute
   WhoIsFeezoForRoute: typeof WhoIsFeezoForRoute
   WhyFeezoRoute: typeof WhyFeezoRoute
   ParentStudentTokenRoute: typeof ParentStudentTokenRoute
@@ -985,6 +1130,13 @@ declare module '@tanstack/react-router' {
       path: '/who-is-feezo-for'
       fullPath: '/who-is-feezo-for'
       preLoaderRoute: typeof WhoIsFeezoForRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/where-we-serve': {
+      id: '/where-we-serve'
+      path: '/where-we-serve'
+      fullPath: '/where-we-serve'
+      preLoaderRoute: typeof WhereWeServeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1027,6 +1179,55 @@ declare module '@tanstack/react-router' {
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-uae': {
+      id: '/school-fee-management-software-uae'
+      path: '/school-fee-management-software-uae'
+      fullPath: '/school-fee-management-software-uae'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareUaeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-saudi-arabia': {
+      id: '/school-fee-management-software-saudi-arabia'
+      path: '/school-fee-management-software-saudi-arabia'
+      fullPath: '/school-fee-management-software-saudi-arabia'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareSaudiArabiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-qatar': {
+      id: '/school-fee-management-software-qatar'
+      path: '/school-fee-management-software-qatar'
+      fullPath: '/school-fee-management-software-qatar'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareQatarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-oman': {
+      id: '/school-fee-management-software-oman'
+      path: '/school-fee-management-software-oman'
+      fullPath: '/school-fee-management-software-oman'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareOmanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-kuwait': {
+      id: '/school-fee-management-software-kuwait'
+      path: '/school-fee-management-software-kuwait'
+      fullPath: '/school-fee-management-software-kuwait'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareKuwaitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-kerala': {
+      id: '/school-fee-management-software-kerala'
+      path: '/school-fee-management-software-kerala'
+      fullPath: '/school-fee-management-software-kerala'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareKeralaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/school-fee-management-software-bahrain': {
+      id: '/school-fee-management-software-bahrain'
+      path: '/school-fee-management-software-bahrain'
+      fullPath: '/school-fee-management-software-bahrain'
+      preLoaderRoute: typeof SchoolFeeManagementSoftwareBahrainRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -1295,6 +1496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminOverviewRouteImport
       parentRoute: typeof SuperAdminRoute
     }
+    '/super-admin/leads': {
+      id: '/super-admin/leads'
+      path: '/leads'
+      fullPath: '/super-admin/leads'
+      preLoaderRoute: typeof SuperAdminLeadsRouteImport
+      parentRoute: typeof SuperAdminRoute
+    }
     '/super-admin/blogs': {
       id: '/super-admin/blogs'
       path: '/blogs'
@@ -1372,6 +1580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminSupportIndexRouteImport
       parentRoute: typeof SuperAdminSupportRoute
     }
+    '/super-admin/leads/': {
+      id: '/super-admin/leads/'
+      path: '/'
+      fullPath: '/super-admin/leads/'
+      preLoaderRoute: typeof SuperAdminLeadsIndexRouteImport
+      parentRoute: typeof SuperAdminLeadsRoute
+    }
     '/super-admin/blogs/': {
       id: '/super-admin/blogs/'
       path: '/'
@@ -1448,6 +1663,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/super-admin/support/$ticketId'
       preLoaderRoute: typeof SuperAdminSupportTicketIdRouteImport
       parentRoute: typeof SuperAdminSupportRoute
+    }
+    '/super-admin/leads/$leadId': {
+      id: '/super-admin/leads/$leadId'
+      path: '/$leadId'
+      fullPath: '/super-admin/leads/$leadId'
+      preLoaderRoute: typeof SuperAdminLeadsLeadIdRouteImport
+      parentRoute: typeof SuperAdminLeadsRoute
     }
     '/super-admin/blogs/seo': {
       id: '/super-admin/blogs/seo'
@@ -1602,6 +1824,20 @@ const SuperAdminBlogsRouteWithChildren = SuperAdminBlogsRoute._addFileChildren(
   SuperAdminBlogsRouteChildren,
 )
 
+interface SuperAdminLeadsRouteChildren {
+  SuperAdminLeadsLeadIdRoute: typeof SuperAdminLeadsLeadIdRoute
+  SuperAdminLeadsIndexRoute: typeof SuperAdminLeadsIndexRoute
+}
+
+const SuperAdminLeadsRouteChildren: SuperAdminLeadsRouteChildren = {
+  SuperAdminLeadsLeadIdRoute: SuperAdminLeadsLeadIdRoute,
+  SuperAdminLeadsIndexRoute: SuperAdminLeadsIndexRoute,
+}
+
+const SuperAdminLeadsRouteWithChildren = SuperAdminLeadsRoute._addFileChildren(
+  SuperAdminLeadsRouteChildren,
+)
+
 interface SuperAdminSupportRouteChildren {
   SuperAdminSupportTicketIdRoute: typeof SuperAdminSupportTicketIdRoute
   SuperAdminSupportAutoReplyRoute: typeof SuperAdminSupportAutoReplyRoute
@@ -1627,6 +1863,7 @@ const SuperAdminSupportRouteWithChildren =
 
 interface SuperAdminRouteChildren {
   SuperAdminBlogsRoute: typeof SuperAdminBlogsRouteWithChildren
+  SuperAdminLeadsRoute: typeof SuperAdminLeadsRouteWithChildren
   SuperAdminOverviewRoute: typeof SuperAdminOverviewRoute
   SuperAdminPlansRoute: typeof SuperAdminPlansRoute
   SuperAdminSupportRoute: typeof SuperAdminSupportRouteWithChildren
@@ -1636,6 +1873,7 @@ interface SuperAdminRouteChildren {
 
 const SuperAdminRouteChildren: SuperAdminRouteChildren = {
   SuperAdminBlogsRoute: SuperAdminBlogsRouteWithChildren,
+  SuperAdminLeadsRoute: SuperAdminLeadsRouteWithChildren,
   SuperAdminOverviewRoute: SuperAdminOverviewRoute,
   SuperAdminPlansRoute: SuperAdminPlansRoute,
   SuperAdminSupportRoute: SuperAdminSupportRouteWithChildren,
@@ -1708,12 +1946,24 @@ const rootRouteChildren: RootRouteChildren = {
   ProductRoute: ProductRoute,
   RefundPolicyRoute: RefundPolicyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SchoolFeeManagementSoftwareBahrainRoute:
+    SchoolFeeManagementSoftwareBahrainRoute,
+  SchoolFeeManagementSoftwareKeralaRoute:
+    SchoolFeeManagementSoftwareKeralaRoute,
+  SchoolFeeManagementSoftwareKuwaitRoute:
+    SchoolFeeManagementSoftwareKuwaitRoute,
+  SchoolFeeManagementSoftwareOmanRoute: SchoolFeeManagementSoftwareOmanRoute,
+  SchoolFeeManagementSoftwareQatarRoute: SchoolFeeManagementSoftwareQatarRoute,
+  SchoolFeeManagementSoftwareSaudiArabiaRoute:
+    SchoolFeeManagementSoftwareSaudiArabiaRoute,
+  SchoolFeeManagementSoftwareUaeRoute: SchoolFeeManagementSoftwareUaeRoute,
   SetupRoute: SetupRoute,
   SignupRoute: SignupRouteWithChildren,
   SuperAdminRoute: SuperAdminRouteWithChildren,
   SupportRoute: SupportRoute,
   TenantRoute: TenantRouteWithChildren,
   TermsRoute: TermsRoute,
+  WhereWeServeRoute: WhereWeServeRoute,
   WhoIsFeezoForRoute: WhoIsFeezoForRoute,
   WhyFeezoRoute: WhyFeezoRoute,
   ParentStudentTokenRoute: ParentStudentTokenRoute,

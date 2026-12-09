@@ -11,7 +11,16 @@ export const LEAD_STATUSES = [
   { id: "spam", label: "Spam" },
 ] as const;
 
+export const LEAD_SOURCES = [
+  { id: "home_demo", label: "Home demo", shortLabel: "Home" },
+  { id: "contact", label: "Contact page", shortLabel: "Contact" },
+  { id: "blog_popup", label: "Blog popup", shortLabel: "Blog" },
+  { id: "blog_cta", label: "Blog CTA", shortLabel: "CTA" },
+] as const;
+
 export type LeadStatus = (typeof LEAD_STATUSES)[number]["id"];
+export type LeadSource = (typeof LEAD_SOURCES)[number]["id"];
+export type LeadSourceFilter = "all" | LeadSource;
 export type LeadPriority = "low" | "normal" | "high";
 export type LeadChannel = "email" | "whatsapp" | "call";
 export type LeadFilter = "all" | "open" | "followup" | LeadStatus;
@@ -27,10 +36,13 @@ export type LeadEvent = {
 export type Lead = {
   id: string;
   topic: ContactTopic;
+  leadSource: LeadSource;
   name: string;
   email: string;
   phone: string | null;
   school: string | null;
+  cityCountry?: string | null;
+  instituteType?: string | null;
   message: string;
   page: string | null;
   status: LeadStatus;
@@ -49,8 +61,13 @@ export type LeadDetail = Lead & {
 };
 
 export type LeadCounts = Record<LeadFilter, number>;
+export type LeadSourceCounts = Record<LeadSourceFilter, number>;
 
-export type LeadSummary = { counts: LeadCounts; unreadCount: number };
+export type LeadSummary = {
+  counts: LeadCounts;
+  bySource: LeadSourceCounts;
+  unreadCount: number;
+};
 
 const EMPTY_COUNTS: LeadCounts = {
   all: 0,
@@ -65,10 +82,31 @@ const EMPTY_COUNTS: LeadCounts = {
   spam: 0,
 };
 
+const EMPTY_BY_SOURCE: LeadSourceCounts = {
+  all: 0,
+  home_demo: 0,
+  contact: 0,
+  blog_popup: 0,
+  blog_cta: 0,
+};
+
 function normalizeSummary(data: Partial<LeadSummary> | undefined): LeadSummary {
   return {
     counts: { ...EMPTY_COUNTS, ...(data?.counts ?? {}) },
+    bySource: { ...EMPTY_BY_SOURCE, ...(data?.bySource ?? {}) },
     unreadCount: Number(data?.unreadCount) || 0,
+  };
+}
+
+function normalizeLeadSource(raw: unknown): LeadSource {
+  const value = typeof raw === "string" ? raw : "";
+  return (LEAD_SOURCES.find((s) => s.id === value)?.id ?? "contact") as LeadSource;
+}
+
+function normalizeLead(raw: Lead): Lead {
+  return {
+    ...raw,
+    leadSource: normalizeLeadSource(raw.leadSource),
   };
 }
 
@@ -80,6 +118,26 @@ export function leadTopicLabel(topic: string): string {
   return CONTACT_TOPICS.find((t) => t.id === topic)?.label ?? "Other";
 }
 
+export function leadSourceLabel(source: string): string {
+  return LEAD_SOURCES.find((s) => s.id === source)?.label ?? "Lead";
+}
+
+export function leadSourceShortLabel(source: string): string {
+  return LEAD_SOURCES.find((s) => s.id === source)?.shortLabel ?? "Lead";
+}
+
+/** Hide synthetic CRM placeholders used when blog forms omit email. */
+export function isPlaceholderLeadEmail(email: string | null | undefined): boolean {
+  return Boolean(email && /@noreply\.feezo\.app$/i.test(email));
+}
+
+export function leadPageHref(page: string | null | undefined): string | null {
+  if (!page) return null;
+  if (page.startsWith("http://") || page.startsWith("https://")) return page;
+  if (page.startsWith("/")) return `https://www.feezo.app${page}`;
+  return null;
+}
+
 export async function fetchLeadSummary(): Promise<LeadSummary> {
   return normalizeSummary(await apiRequest<LeadSummary>("/api/super-admin/leads.php?summary=1"));
 }
@@ -87,24 +145,32 @@ export async function fetchLeadSummary(): Promise<LeadSummary> {
 export async function fetchLeads(input: {
   status?: LeadFilter;
   topic?: ContactTopic | "all";
+  source?: LeadSourceFilter;
   q?: string;
 }): Promise<LeadSummary & { leads: Lead[] }> {
   const params = new URLSearchParams();
   if (input.status && input.status !== "all") params.set("status", input.status);
   if (input.topic && input.topic !== "all") params.set("topic", input.topic);
+  if (input.source && input.source !== "all") params.set("source", input.source);
   if (input.q?.trim()) params.set("q", input.q.trim());
   const qs = params.toString();
   const data = await apiRequest<LeadSummary & { leads: Lead[] }>(
     `/api/super-admin/leads.php${qs ? `?${qs}` : ""}`,
   );
-  return { leads: Array.isArray(data.leads) ? data.leads : [], ...normalizeSummary(data) };
+  return {
+    leads: Array.isArray(data.leads) ? data.leads.map(normalizeLead) : [],
+    ...normalizeSummary(data),
+  };
 }
 
 export async function fetchLead(id: string): Promise<LeadSummary & { lead: LeadDetail }> {
   const data = await apiRequest<LeadSummary & { lead: LeadDetail }>(
     `/api/super-admin/leads.php?id=${encodeURIComponent(id)}`,
   );
-  return { lead: data.lead, ...normalizeSummary(data) };
+  return {
+    lead: { ...data.lead, leadSource: normalizeLeadSource(data.lead?.leadSource) },
+    ...normalizeSummary(data),
+  };
 }
 
 async function postLead<T>(body: Record<string, unknown>): Promise<T & LeadSummary> {

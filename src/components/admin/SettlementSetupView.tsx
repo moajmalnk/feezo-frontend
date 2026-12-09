@@ -510,7 +510,7 @@ export function SettlementSetupView() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild type="button" variant="outline" className="h-9 rounded-full">
-              <Link to="/super-admin/support/leads">Leads</Link>
+              <Link to={"/super-admin/leads" as never}>Leads</Link>
             </Button>
             <Button
               asChild
