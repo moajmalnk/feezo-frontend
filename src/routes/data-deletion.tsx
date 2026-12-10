@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { apiRequestDataDeletion } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
+import { applyDocumentSeo, PUBLIC_PAGE_SEO } from "@/lib/seo/public-pages";
 
 export const Route = createFileRoute("/data-deletion")({
   component: DataDeletionPage,
@@ -19,10 +20,7 @@ function DataDeletionPage() {
   const supportEmail = BRAND.legal.supportEmail;
 
   useEffect(() => {
-    document.title = `Account & data deletion · ${BRAND.name}`;
-    return () => {
-      document.title = BRAND.name;
-    };
+    applyDocumentSeo(PUBLIC_PAGE_SEO.dataDeletion);
   }, []);
 
   const [fullName, setFullName] = useState(session?.displayName ?? "");

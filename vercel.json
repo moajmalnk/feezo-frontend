@@ -232,6 +232,14 @@
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
+    },
+    {
+      "source": "/(super-admin|tenant|family|login|impersonate|signup|forgot-password|reset-password|staff|parent)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(super-admin|tenant|family|login|impersonate|signup|forgot-password|reset-password|staff|parent)/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ],
   "rewrites": [

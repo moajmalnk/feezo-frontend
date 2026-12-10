@@ -21,7 +21,222 @@ export type SeoGrowthSuggestion = {
   queryText: string | null;
   blogId: number | null;
   status: string;
+  owner: "SEO" | "DEV";
+  impact: "high" | "medium" | "low";
+  impressions: number;
   createdAt: string;
+};
+
+export type SeoPageMover = {
+  page: string;
+  path: string;
+  isPriority: boolean;
+  clicksTw: number;
+  clicksLw: number;
+  clicksDeltaPct: number | null;
+  imprTw: number;
+  imprLw: number;
+  ctrTw: number;
+  ctrLw: number;
+  posTw: number | null;
+  posLw: number | null;
+  move: "grown" | "dropped" | null;
+  blogId: number | null;
+  topQuery?: string | null;
+  reason?: string;
+  reasonLabel?: string;
+  fixes?: string[];
+};
+
+export type SeoQueryMover = {
+  query: string;
+  isBrand: boolean;
+  page: string;
+  pageLw: string;
+  clicksTw: number;
+  clicksLw: number;
+  clicksDeltaPct: number | null;
+  imprTw: number;
+  imprLw: number;
+  posTw: number | null;
+  posLw: number | null;
+  reason?: string;
+  reasonLabel?: string;
+  fixes?: string[];
+};
+
+export type SeoSegmentRow = {
+  key: string;
+  label: string;
+  thisWeek: SeoGrowthKpis;
+  lastWeek: SeoGrowthKpis;
+  clicksDeltaPct: number | null;
+};
+
+export type SeoUrlInspection = {
+  url: string;
+  path: string;
+  isPriority: boolean;
+  reason: "priority" | "dropped" | string;
+  coverageState: string;
+  indexed: boolean;
+  lastCrawlTime: string | null;
+  googleCanonical: string;
+  userCanonical: string;
+  error: string;
+  checkedAt: string;
+};
+
+export type SeoGa4Kpis = {
+  sessions: number;
+  users: number;
+  engagedSessions: number;
+  engagementRate: number;
+  avgEngagementSeconds: number;
+  keyEvents: number;
+  keyEventRate: number;
+  days: number;
+};
+
+export type SeoGa4Counts = { sessions: number; engagedSessions: number; keyEvents: number };
+
+export type SeoSyncSource = {
+  kind: string;
+  status: string;
+  message: string;
+  errors: string[];
+  createdAt: string;
+} | null;
+
+export type SeoAuthoritySnapshot = {
+  day: string;
+  domainAuthority: number | null;
+  pageAuthority: number | null;
+  linkingRootDomains: number | null;
+  externalPages: number | null;
+  spamScore: number | null;
+};
+
+export type SeoBacklinkSourceKey = "moz" | "bing" | "ahrefs";
+
+export type SeoLinkingDomain = {
+  domain: string;
+  /** Moz Domain Authority. */
+  domainAuthority: number | null;
+  /** Ahrefs Domain Rating. */
+  domainRating: number | null;
+  spamScore: number | null;
+  links: number;
+  dofollowLinks: number | null;
+  /** Referring domain's estimated organic traffic (Ahrefs API). */
+  traffic: number | null;
+  anchor: string;
+  sampleUrl: string;
+  sources: SeoBacklinkSourceKey[];
+  toxicReason: string;
+  firstSeen: string;
+  isNew: boolean;
+};
+
+export type SeoBacklinkSource = {
+  configured: boolean;
+  current: SeoAuthoritySnapshot | null;
+  previous: SeoAuthoritySnapshot | null;
+  change: { authority: number | null; linkingRootDomains: number | null };
+};
+
+export type SeoAhrefsCompetitor = {
+  domain: string;
+  dr: number | null;
+  refdomains: number | null;
+  backlinks: number | null;
+  orgTraffic: number | null;
+  orgKeywords: number | null;
+  orgKeywordsTop3: number | null;
+};
+
+export type SeoAhrefs = {
+  configured: boolean;
+  plan: "free" | "paid";
+  attribution: string;
+  day: string | null;
+  domainRating: number | null;
+  ahrefsRank: number | null;
+  backlinks: {
+    live: number;
+    allTime: number;
+    refdomainsLive: number;
+    refdomainsAllTime: number;
+  } | null;
+  organic: {
+    traffic: number;
+    keywords: number;
+    keywordsTop3: number;
+    valueCents: number | null;
+  } | null;
+  anchors: Array<{
+    anchor: string;
+    refdomains: number;
+    links: number;
+    dofollow: number;
+    topDr: number | null;
+    spam: boolean;
+  }>;
+  brokenBacklinks: Array<{
+    from: string;
+    to: string;
+    anchor: string;
+    dr: number | null;
+    httpCode: number | null;
+    dofollow: boolean;
+  }>;
+  drHistory: Array<{ date: string; value: number }>;
+  refdomainsHistory: Array<{ date: string; value: number }>;
+  audit: {
+    projectId: string;
+    healthScore: number | null;
+    crawled: number | null;
+    errors: number | null;
+    warnings: number | null;
+    notices: number | null;
+    date: string | null;
+    issues: Array<{
+      name: string;
+      category: string;
+      importance: "Error" | "Warning";
+      urls: number;
+      new: number | null;
+      change: number | null;
+    }>;
+  } | null;
+  competitors: SeoAhrefsCompetitor[];
+  units: {
+    used: number | null;
+    limit: number | null;
+    resetDate: string;
+    subscription: string;
+    thisSync: number | null;
+  } | null;
+};
+
+export type SeoAuthority = {
+  configured: boolean;
+  target: string;
+  sources: Record<SeoBacklinkSourceKey, SeoBacklinkSource>;
+  /** Moz snapshot. */
+  current: SeoAuthoritySnapshot | null;
+  previous: SeoAuthoritySnapshot | null;
+  change: { domainAuthority: number | null; linkingRootDomains: number | null };
+  totalDomains: number;
+  linkingDomains: SeoLinkingDomain[];
+  toxicDomains: SeoLinkingDomain[];
+  newDomains: SeoLinkingDomain[];
+  lostDomains: Array<{
+    domain: string;
+    sources: SeoBacklinkSourceKey[];
+    domainRating: number | null;
+  }>;
+  ahrefs: SeoAhrefs;
 };
 
 export type SeoGrowthReport = {
@@ -34,6 +249,8 @@ export type SeoGrowthReport = {
     ga4PropertyId: string | null;
     tenantId: number | null;
     isPrimary: boolean;
+    brandTerms: string[];
+    priorityPages: string[];
   };
   measurement: {
     gscConfigured: boolean;
@@ -42,41 +259,79 @@ export type SeoGrowthReport = {
     ga4Configured: boolean;
     ga4PropertyId: string | null;
     pageSpeedConfigured?: boolean;
+    mozConfigured?: boolean;
+    bingConfigured?: boolean;
+    ahrefsConfigured?: boolean;
+    ahrefsPlan?: "free" | "paid";
     gtmContainer: string;
   };
   ranges: {
     thisWeek: { start: string; end: string };
     lastWeek: { start: string; end: string };
     days28: { start: string; end: string };
+    prev28: { start: string; end: string };
   };
   rag: {
     status: SeoRagStatus;
     reasons: string[];
+    alerts: string[];
+    lowVolume: boolean;
+    /** Non-brand clicks WoW. */
     clicksDeltaPct: number | null;
+    totalClicksDeltaPct: number | null;
   };
   kpis: {
     thisWeek: SeoGrowthKpis;
     lastWeek: SeoGrowthKpis;
     days28: SeoGrowthKpis;
+    prev28: SeoGrowthKpis;
+    brand: { thisWeek: SeoGrowthKpis; lastWeek: SeoGrowthKpis };
+    nonBrand: { thisWeek: SeoGrowthKpis; lastWeek: SeoGrowthKpis };
+    change: Record<
+      | "clicks"
+      | "impressions"
+      | "ctr"
+      | "position"
+      | "nonBrandClicks"
+      | "brandClicks"
+      | "clicks28"
+      | "impressions28",
+      number | null
+    >;
+    note: string;
   };
-  gainedPages: Array<{
+  gainedPages: SeoPageMover[];
+  droppedPages: SeoPageMover[];
+  queryMovers: {
+    grown: SeoQueryMover[];
+    dropped: SeoQueryMover[];
+    new: SeoQueryMover[];
+    lost: SeoQueryMover[];
+  };
+  quickWins: Array<{
+    query: string;
     page: string;
-    clicksTw: number;
-    clicksLw: number;
-    clicksDeltaPct: number | null;
-    imprTw: number;
-    imprLw: number;
-    posTw: number;
-    posLw: number | null;
-    blogId: number | null;
+    impressions: number;
+    clicks: number;
+    ctr: number;
+    position: number;
+    change: string;
   }>;
-  droppedPages: Array<{
+  lowCtr: Array<{
+    query: string;
     page: string;
-    clicksTw: number;
-    clicksLw: number;
-    clicksDeltaPct: number | null;
-    blogId: number | null;
+    impressions: number;
+    ctr: number;
+    peerCtr: number;
+    position: number;
+    title: string;
+    meta: string;
   }>;
+  segments: {
+    device: { rows: SeoSegmentRow[]; hasData: boolean };
+    country: { rows: SeoSegmentRow[]; hasData: boolean };
+  };
+  inspections: SeoUrlInspection[];
   topQueries: Array<{
     query: string;
     clicks: number;
@@ -88,6 +343,31 @@ export type SeoGrowthReport = {
   topActions: SeoGrowthSuggestion[];
   ga4: {
     configured: boolean;
+    hasData: boolean;
+    channel: string;
+    thisWeek: SeoGa4Kpis;
+    lastWeek: SeoGa4Kpis;
+    days28: SeoGa4Kpis;
+    prev28: SeoGa4Kpis;
+    change: Record<keyof Omit<SeoGa4Kpis, "days">, number | null>;
+    landings: Array<{
+      path: string;
+      thisWeek: SeoGa4Counts & { engagementRate: number };
+      lastWeek: SeoGa4Counts & { engagementRate: number };
+      sessionsDeltaPct: number | null;
+    }>;
+    landingsNoConversion: Array<{
+      path: string;
+      thisWeek: SeoGa4Counts & { engagementRate: number };
+      lastWeek: SeoGa4Counts & { engagementRate: number };
+      sessionsDeltaPct: number | null;
+    }>;
+    aiReferrals: Array<{
+      source: string;
+      thisWeek: SeoGa4Counts;
+      lastWeek: SeoGa4Counts;
+      sessionsDeltaPct: number | null;
+    }>;
     sessions: number;
     users: number;
     keyEvents: number;
@@ -112,6 +392,15 @@ export type SeoGrowthReport = {
       checkedAt: string;
       blogId: number | null;
     }>;
+  };
+  authority?: SeoAuthority;
+  sources: {
+    gsc: SeoSyncSource;
+    ga4: SeoSyncSource;
+    moz?: SeoSyncSource;
+    bing?: SeoSyncSource;
+    ahrefs?: SeoSyncSource;
+    ahrefsApi?: SeoSyncSource;
   };
   synced: { kind: string; status: string; message: string; createdAt: string } | null;
 };
@@ -166,12 +455,12 @@ export type SeoGrowthSite = {
   ga4PropertyId: string | null;
   tenantId: number | null;
   isPrimary: boolean;
+  brandTerms: string[];
+  priorityPages: string[];
 };
 
 export async function fetchSeoGrowthReport() {
-  return apiRequest<{ report: SeoGrowthReport }>(
-    "/api/super-admin/seo-growth.php?action=report",
-  );
+  return apiRequest<{ report: SeoGrowthReport }>("/api/super-admin/seo-growth.php?action=report");
 }
 
 export async function syncSeoGrowthAll() {
@@ -182,8 +471,56 @@ export async function syncSeoGrowthAll() {
   }>("/api/super-admin/seo-growth.php", {
     method: "POST",
     body: { action: "syncAll" },
-    // GSC + GA4 + PageSpeed can exceed the default 12s client timeout.
-    timeoutMs: 120_000,
+    // GSC + GA4 + PageSpeed + backlink sources can exceed the default 12s client timeout.
+    timeoutMs: 180_000,
+  });
+}
+
+export async function syncSeoGrowthBing() {
+  return apiRequest<{ sync: unknown; report: SeoGrowthReport }>("/api/super-admin/seo-growth.php", {
+    method: "POST",
+    body: { action: "syncBing", force: true },
+    timeoutMs: 90_000,
+  });
+}
+
+export async function syncSeoGrowthAhrefs() {
+  return apiRequest<{ sync: unknown; report: SeoGrowthReport }>("/api/super-admin/seo-growth.php", {
+    method: "POST",
+    body: { action: "syncAhrefs", force: true },
+    timeoutMs: 180_000,
+  });
+}
+
+export async function testAhrefsConnection() {
+  return apiRequest<{
+    test: {
+      ok: boolean;
+      error: string | null;
+      target: string;
+      domainRating: number | null;
+      plan: string;
+      limits: { subscription: string; unitsUsed: number | null; unitsLimit: number | null } | null;
+      limitsError: string | null;
+    };
+  }>("/api/super-admin/seo-growth.php", {
+    method: "POST",
+    body: { action: "testAhrefs" },
+    timeoutMs: 60_000,
+  });
+}
+
+export async function importAhrefsBacklinks(payload: {
+  fileBase64: string;
+  domainRating?: number;
+}) {
+  return apiRequest<{
+    import: { kind: string; domains: number; links: number };
+    report: SeoGrowthReport;
+  }>("/api/super-admin/seo-growth.php", {
+    method: "POST",
+    body: { action: "importAhrefs", ...payload },
+    timeoutMs: 90_000,
   });
 }
 
@@ -199,9 +536,7 @@ export async function sendSeoGrowthDigest() {
 }
 
 export async function fetchSeoKeywords() {
-  return apiRequest<{ keywords: SeoKeyword[] }>(
-    "/api/super-admin/seo-growth.php?action=keywords",
-  );
+  return apiRequest<{ keywords: SeoKeyword[] }>("/api/super-admin/seo-growth.php?action=keywords");
 }
 
 export async function saveSeoKeyword(payload: Partial<SeoKeyword> & { keyword: string }) {
@@ -242,15 +577,15 @@ export async function updateSeoSuggestionStatus(id: number, status: string) {
 }
 
 export async function fetchSeoGrowthSites() {
-  return apiRequest<{ sites: SeoGrowthSite[] }>(
-    "/api/super-admin/seo-growth.php?action=sites",
-  );
+  return apiRequest<{ sites: SeoGrowthSite[] }>("/api/super-admin/seo-growth.php?action=sites");
 }
 
-export async function saveSeoGrowthSite(payload: Partial<SeoGrowthSite> & {
-  siteKey: string;
-  siteOrigin: string;
-}) {
+export async function saveSeoGrowthSite(
+  payload: Partial<SeoGrowthSite> & {
+    siteKey: string;
+    siteOrigin: string;
+  },
+) {
   return apiRequest<{ site: SeoGrowthSite }>("/api/super-admin/seo-growth.php", {
     method: "POST",
     body: { action: "saveSite", ...payload },

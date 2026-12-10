@@ -1,75 +1,73 @@
+# Feezo — public marketing site + blog are crawlable; app, auth, token and preview URLs are not.
+# Every group repeats the same Disallow list: a crawler obeys only its most specific group.
+
 User-agent: *
 Allow: /
 Allow: /assets/
 Allow: /og/
 Allow: /blog
+Allow: /author
 Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /sitemap.txt
 Disallow: /super-admin
 Disallow: /tenant
 Disallow: /family
 Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /impersonate
+Disallow: /staff/
+Disallow: /parent/
 
 User-agent: Googlebot
 Allow: /
 Allow: /assets/
 Allow: /og/
 Allow: /blog
+Allow: /author
 Allow: /llms.txt
-Allow: /sitemap.txt
-Disallow: /super-admin
-
-# Answer engines / AI crawlers — public marketing + blog only
-User-agent: GPTBot
-Allow: /
-Allow: /blog
-Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /sitemap.txt
 Disallow: /super-admin
 Disallow: /tenant
 Disallow: /family
 Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /impersonate
+Disallow: /staff/
+Disallow: /parent/
 
+# Answer engines / AI crawlers — public marketing + blog only
+User-agent: GPTBot
 User-agent: ChatGPT-User
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-
 User-agent: OAI-SearchBot
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-
 User-agent: ClaudeBot
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-Disallow: /super-admin
-
 User-agent: anthropic-ai
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-
 User-agent: PerplexityBot
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-Disallow: /super-admin
-
 User-agent: Google-Extended
-Allow: /
-Allow: /blog
-Allow: /llms.txt
-
 User-agent: Bytespider
 Allow: /
 Allow: /blog
+Allow: /author
 Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.txt
 Disallow: /super-admin
+Disallow: /tenant
+Disallow: /family
+Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /impersonate
+Disallow: /staff/
+Disallow: /parent/
 
 Sitemap: https://www.feezo.app/sitemap.xml
 
-# Plain-text URL list (LLM / crawler convenience): https://www.feezo.app/sitemap.txt
-# LLM context file: https://www.feezo.app/llms.txt
+# LLM context (llmstxt.org): https://www.feezo.app/llms.txt
+# Full LLM context with every blog summary + FAQ: https://www.feezo.app/llms-full.txt

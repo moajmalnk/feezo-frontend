@@ -20,6 +20,9 @@ import {
   WHO_ITS_FOR_PAGE,
   WHY_FEEZO_PAGE,
 } from "@/lib/seo/marketing-pages-content";
+import { canonicalUrl } from "@/lib/seo/canonical";
+import { ENTITY_IDS, buildEntityGraph } from "@/lib/seo/entityGraph";
+import { TRUST_PAGE_SEO } from "@/lib/seo/trust-pages";
 
 export const SITE_ORIGIN = "https://www.feezo.app";
 export const OG_IMAGE_PATH = "/og/feezo-share.jpg";
@@ -38,13 +41,59 @@ export type PublicPageKey =
   | "support"
   | "signup"
   | "whereWeServe"
+  | "about"
+  | "editorialPolicy"
   | "locationKerala"
   | "locationUae"
   | "locationSaudiArabia"
   | "locationQatar"
   | "locationKuwait"
   | "locationOman"
-  | "locationBahrain";
+  | "locationBahrain"
+  | "privacy"
+  | "terms"
+  | "refundPolicy"
+  | "paymentPolicy"
+  | "dataDeletion";
+
+/** Keep in sync with LEGAL_PAGES in scripts/prerender-public-pages.mjs. */
+export const LEGAL_PAGE_SEO = {
+  privacy: {
+    path: "/privacy",
+    crumb: "Privacy Policy",
+    title: "Privacy Policy | Feezo School Fee Software",
+    description:
+      "How Feezo collects, uses, stores and protects school, staff and parent information across the Feezo website, web app and iOS and Android apps.",
+  },
+  terms: {
+    path: "/terms",
+    crumb: "Terms of Use",
+    title: "Terms of Use | Feezo School Fee Software",
+    description:
+      "The terms that govern access to and use of Feezo school fee management software by schools, staff, parents and other authorised users.",
+  },
+  refundPolicy: {
+    path: "/refund-policy",
+    crumb: "Refund Policy",
+    title: "Refund Policy | Feezo Plans & Free Trial",
+    description:
+      "How the Feezo 14-day free trial, monthly and annual subscriptions, cancellations and refunds work for school and academy plans.",
+  },
+  paymentPolicy: {
+    path: "/payment-policy",
+    crumb: "Payment Policy",
+    title: "Payment Policy | Feezo Billing & Settlements",
+    description:
+      "How payments, billing, invoices and settlements work on Feezo, including fee payments collected by schools and subscription billing by MAC ADZ.",
+  },
+  dataDeletion: {
+    path: "/data-deletion",
+    crumb: "Data Deletion",
+    title: "Account & Data Deletion | Feezo",
+    description:
+      "Request deletion of your Feezo login and associated personal data: what is deleted, what schools must retain, and how to submit a request.",
+  },
+} as const;
 
 export type PublicPageSeo = {
   path: string;
@@ -62,60 +111,6 @@ export type PublicPageSeo = {
 };
 
 const JSON_LD_ATTR = "data-feezo-jsonld";
-
-const postalAddressLd = {
-  "@type": "PostalAddress",
-  streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
-  addressLocality: "Malappuram",
-  addressRegion: "Kerala",
-  postalCode: "673641",
-  addressCountry: "IN",
-} as const;
-
-/** Homepage-only Organization/Corporation schema (not sitewide). */
-const corporationLd = {
-  "@context": "https://schema.org",
-  "@type": "Corporation",
-  name: "Feezo",
-  url: `${SITE_ORIGIN}/`,
-  logo: `${SITE_ORIGIN}${BRAND.mark}`,
-  contactPoint: {
-    "@type": "ContactPoint",
-    telephone: "+91-94473-39048",
-    email: "info@feezo.app",
-    contactType: "customer service",
-    areaServed: ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
-    availableLanguage: ["English", "Malayalam"],
-  },
-  sameAs: ["https://www.instagram.com/feezo.app/"],
-};
-
-const websiteLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "Feezo",
-  url: `${SITE_ORIGIN}/`,
-};
-
-const softwareApplicationLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: BRAND.name,
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Android, iOS, Web",
-  url: `${SITE_ORIGIN}/`,
-  description: HOME_PAGE.description,
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "INR",
-    description: "14-day free trial",
-  },
-  publisher: {
-    "@type": "Organization",
-    name: BRAND.legal.operator,
-  },
-};
 
 function faqPageLd(items: readonly { q: string; a: string }[]) {
   return {
@@ -152,13 +147,7 @@ function contactPageLd() {
     name: CONTACT_PAGE_SEO.h1,
     url: `${SITE_ORIGIN}/contact`,
     description: CONTACT_PAGE_SEO.description,
-    mainEntity: {
-      "@type": "Organization",
-      name: BRAND.name,
-      telephone: BRAND.contact.phoneE164,
-      email: BRAND.contact.email,
-      address: postalAddressLd,
-    },
+    mainEntity: { "@id": ENTITY_IDS.organization },
   };
 }
 
@@ -169,7 +158,7 @@ function pageSeo(
   crumbName: string,
   extraLd: Record<string, unknown>[] = [],
 ): PublicPageSeo {
-  const canonical = path === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${path}`;
+  const canonical = canonicalUrl(path);
   return {
     path,
     canonical,
@@ -187,6 +176,10 @@ function pageSeo(
       ...extraLd,
     ],
   };
+}
+
+function legalPageSeo(page: { path: string; crumb: string; title: string; description: string }): PublicPageSeo {
+  return pageSeo(page.path, page.title, page.description, page.crumb);
 }
 
 function locationSoftwareLd(page: LocationCountryPage) {
@@ -211,12 +204,8 @@ function locationSoftwareLd(page: LocationCountryPage) {
       description: "14-day free trial",
       url: `${SITE_ORIGIN}/signup/school`,
     },
-    publisher: {
-      "@type": "Organization",
-      name: BRAND.legal.operator,
-      url: SITE_ORIGIN,
-      address: postalAddressLd,
-    },
+    publisher: { "@id": ENTITY_IDS.organization },
+    isRelatedTo: { "@id": ENTITY_IDS.software },
   };
 }
 
@@ -231,11 +220,7 @@ function locationWebPageLd(page: LocationCountryPage) {
     description: page.description,
     inLanguage: "en",
     dateModified: LOCATION_CONTENT_UPDATED,
-    isPartOf: {
-      "@type": "WebSite",
-      name: "Feezo",
-      url: `${SITE_ORIGIN}/`,
-    },
+    isPartOf: { "@id": ENTITY_IDS.website },
     about: {
       "@type": "Thing",
       name: page.primaryKeyword,
@@ -252,7 +237,7 @@ function locationWebPageLd(page: LocationCountryPage) {
 }
 
 function locationPageSeo(page: LocationCountryPage): PublicPageSeo {
-  const canonical = `${SITE_ORIGIN}${page.path}`;
+  const canonical = canonicalUrl(page.path);
   return {
     path: page.path,
     canonical,
@@ -304,11 +289,7 @@ function whereWeServeWebPageLd() {
     description: WHERE_WE_SERVE_PAGE.description,
     inLanguage: "en",
     dateModified: LOCATION_CONTENT_UPDATED,
-    isPartOf: {
-      "@type": "WebSite",
-      name: "Feezo",
-      url: `${SITE_ORIGIN}/`,
-    },
+    isPartOf: { "@id": ENTITY_IDS.website },
     about: {
       "@type": "SoftwareApplication",
       name: "Feezo",
@@ -346,12 +327,8 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     ogDescription: HOME_PAGE.description,
     ogUrl: `${SITE_ORIGIN}/`,
     ogImage: OG_IMAGE_URL,
-    jsonLd: [
-      corporationLd,
-      websiteLd,
-      softwareApplicationLd,
-      faqPageLd(HOME_PAGE.sections.faq.items),
-    ],
+    // Organization / WebSite / SoftwareApplication come from the shared entity graph.
+    jsonLd: [faqPageLd(HOME_PAGE.sections.faq.items)],
   },
   whyFeezo: pageSeo("/why-feezo", WHY_FEEZO_PAGE.title, WHY_FEEZO_PAGE.description, "Why Feezo"),
   whoItsFor: pageSeo(
@@ -397,6 +374,8 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
       whereWeServeItemListLd(),
     ],
   ),
+  about: TRUST_PAGE_SEO.about,
+  editorialPolicy: TRUST_PAGE_SEO.editorialPolicy,
   locationKerala: locationPageSeo(LOCATION_PAGES.kerala),
   locationUae: locationPageSeo(LOCATION_PAGES.uae),
   locationSaudiArabia: locationPageSeo(LOCATION_PAGES.saudiArabia),
@@ -404,6 +383,11 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   locationKuwait: locationPageSeo(LOCATION_PAGES.kuwait),
   locationOman: locationPageSeo(LOCATION_PAGES.oman),
   locationBahrain: locationPageSeo(LOCATION_PAGES.bahrain),
+  privacy: legalPageSeo(LEGAL_PAGE_SEO.privacy),
+  terms: legalPageSeo(LEGAL_PAGE_SEO.terms),
+  refundPolicy: legalPageSeo(LEGAL_PAGE_SEO.refundPolicy),
+  paymentPolicy: legalPageSeo(LEGAL_PAGE_SEO.paymentPolicy),
+  dataDeletion: legalPageSeo(LEGAL_PAGE_SEO.dataDeletion),
 };
 
 export const WHATSAPP_PREFILL =
@@ -906,13 +890,13 @@ function applyJsonLd(blocks: Record<string, unknown>[]): void {
   document
     .querySelectorAll(`script[type="application/ld+json"], script[${JSON_LD_ATTR}]`)
     .forEach((el) => el.remove());
-  for (const block of blocks) {
-    const script = document.createElement("script");
-    script.type = "application/ld+json";
-    script.setAttribute(JSON_LD_ATTR, "1");
-    script.text = JSON.stringify(block).replace(/</g, "\\u003c");
-    document.head.appendChild(script);
-  }
+  // Empty = the page injects its own graph (blog post, author profile).
+  if (!blocks.length) return;
+  const script = document.createElement("script");
+  script.type = "application/ld+json";
+  script.setAttribute(JSON_LD_ATTR, "1");
+  script.text = JSON.stringify(buildEntityGraph(blocks)).replace(/</g, "\\u003c");
+  document.head.appendChild(script);
 }
 
 export function applyNoindex(): void {

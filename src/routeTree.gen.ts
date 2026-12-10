@@ -37,10 +37,13 @@ import { Route as HomeRouteImport } from './routes/home'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as FamilyRouteImport } from './routes/family'
+import { Route as EditorialPolicyRouteImport } from './routes/editorial-policy'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as DataDeletionRouteImport } from './routes/data-deletion'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BlogRouteImport } from './routes/blog'
+import { Route as AuthorRouteImport } from './routes/author'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TenantIndexRouteImport } from './routes/tenant/index'
 import { Route as SuperAdminIndexRouteImport } from './routes/super-admin/index'
@@ -74,6 +77,7 @@ import { Route as FamilyFeesRouteImport } from './routes/family/fees'
 import { Route as FamilyAttendanceRouteImport } from './routes/family/attendance'
 import { Route as FamilyAcademicsRouteImport } from './routes/family/academics'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
+import { Route as AuthorSlugRouteImport } from './routes/author/$slug'
 import { Route as SuperAdminSupportIndexRouteImport } from './routes/super-admin/support/index'
 import { Route as SuperAdminLeadsIndexRouteImport } from './routes/super-admin/leads/index'
 import { Route as SuperAdminBlogsIndexRouteImport } from './routes/super-admin/blogs/index'
@@ -245,6 +249,11 @@ const FamilyRoute = FamilyRouteImport.update({
   path: '/family',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorialPolicyRoute = EditorialPolicyRouteImport.update({
+  id: '/editorial-policy',
+  path: '/editorial-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DownloadRoute = DownloadRouteImport.update({
   id: '/download',
   path: '/download',
@@ -263,6 +272,16 @@ const ContactRoute = ContactRouteImport.update({
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthorRoute = AuthorRouteImport.update({
+  id: '/author',
+  path: '/author',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -430,6 +449,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => BlogRoute,
 } as any)
+const AuthorSlugRoute = AuthorSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => AuthorRoute,
+} as any)
 const SuperAdminSupportIndexRoute = SuperAdminSupportIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -554,10 +578,13 @@ const SuperAdminBlogsGrowthTabRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/author': typeof AuthorRouteWithChildren
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/family': typeof FamilyRouteWithChildren
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -586,6 +613,7 @@ export interface FileRoutesByFullPath {
   '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
@@ -644,9 +672,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/author': typeof AuthorRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/home': typeof HomeRoute
@@ -671,6 +702,7 @@ export interface FileRoutesByTo {
   '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
@@ -726,10 +758,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/author': typeof AuthorRouteWithChildren
   '/blog': typeof BlogRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
+  '/editorial-policy': typeof EditorialPolicyRoute
   '/family': typeof FamilyRouteWithChildren
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -758,6 +793,7 @@ export interface FileRoutesById {
   '/where-we-serve': typeof WhereWeServeRoute
   '/who-is-feezo-for': typeof WhoIsFeezoForRoute
   '/why-feezo': typeof WhyFeezoRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
@@ -818,10 +854,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
+    | '/author'
     | '/blog'
     | '/contact'
     | '/data-deletion'
     | '/download'
+    | '/editorial-policy'
     | '/family'
     | '/features'
     | '/forgot-password'
@@ -850,6 +889,7 @@ export interface FileRouteTypes {
     | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
+    | '/author/$slug'
     | '/blog/$slug'
     | '/family/academics'
     | '/family/attendance'
@@ -908,9 +948,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
+    | '/author'
     | '/contact'
     | '/data-deletion'
     | '/download'
+    | '/editorial-policy'
     | '/features'
     | '/forgot-password'
     | '/home'
@@ -935,6 +978,7 @@ export interface FileRouteTypes {
     | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
+    | '/author/$slug'
     | '/blog/$slug'
     | '/family/academics'
     | '/family/attendance'
@@ -989,10 +1033,13 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
+    | '/author'
     | '/blog'
     | '/contact'
     | '/data-deletion'
     | '/download'
+    | '/editorial-policy'
     | '/family'
     | '/features'
     | '/forgot-password'
@@ -1021,6 +1068,7 @@ export interface FileRouteTypes {
     | '/where-we-serve'
     | '/who-is-feezo-for'
     | '/why-feezo'
+    | '/author/$slug'
     | '/blog/$slug'
     | '/family/academics'
     | '/family/attendance'
@@ -1080,10 +1128,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  AuthorRoute: typeof AuthorRouteWithChildren
   BlogRoute: typeof BlogRouteWithChildren
   ContactRoute: typeof ContactRoute
   DataDeletionRoute: typeof DataDeletionRoute
   DownloadRoute: typeof DownloadRoute
+  EditorialPolicyRoute: typeof EditorialPolicyRoute
   FamilyRoute: typeof FamilyRouteWithChildren
   FeaturesRoute: typeof FeaturesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -1314,6 +1365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamilyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/editorial-policy': {
+      id: '/editorial-policy'
+      path: '/editorial-policy'
+      fullPath: '/editorial-policy'
+      preLoaderRoute: typeof EditorialPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/download': {
       id: '/download'
       path: '/download'
@@ -1340,6 +1398,20 @@ declare module '@tanstack/react-router' {
       path: '/blog'
       fullPath: '/blog'
       preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/author': {
+      id: '/author'
+      path: '/author'
+      fullPath: '/author'
+      preLoaderRoute: typeof AuthorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -1573,6 +1645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof BlogRoute
     }
+    '/author/$slug': {
+      id: '/author/$slug'
+      path: '/$slug'
+      fullPath: '/author/$slug'
+      preLoaderRoute: typeof AuthorSlugRouteImport
+      parentRoute: typeof AuthorRoute
+    }
     '/super-admin/support/': {
       id: '/super-admin/support/'
       path: '/'
@@ -1736,6 +1815,17 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AuthorRouteChildren {
+  AuthorSlugRoute: typeof AuthorSlugRoute
+}
+
+const AuthorRouteChildren: AuthorRouteChildren = {
+  AuthorSlugRoute: AuthorSlugRoute,
+}
+
+const AuthorRouteWithChildren =
+  AuthorRoute._addFileChildren(AuthorRouteChildren)
 
 interface BlogRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
@@ -1930,10 +2020,13 @@ const TenantRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  AuthorRoute: AuthorRouteWithChildren,
   BlogRoute: BlogRouteWithChildren,
   ContactRoute: ContactRoute,
   DataDeletionRoute: DataDeletionRoute,
   DownloadRoute: DownloadRoute,
+  EditorialPolicyRoute: EditorialPolicyRoute,
   FamilyRoute: FamilyRouteWithChildren,
   FeaturesRoute: FeaturesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,

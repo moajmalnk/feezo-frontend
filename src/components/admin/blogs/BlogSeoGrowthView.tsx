@@ -1,15 +1,7 @@
 import "@/file-routes";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Loader2,
-  Mail,
-  Plus,
-  RefreshCcw,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { ArrowLeft, Loader2, Mail, Plus, RefreshCcw, Sparkles, Target } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -32,14 +24,20 @@ import {
   fetchSeoGrowthSites,
   fetchSeoKeywordBrief,
   fetchSeoKeywords,
+  importAhrefsBacklinks,
   saveSeoCompetitor,
   saveSeoGrowthSite,
   saveSeoKeyword,
   sendSeoGrowthDigest,
+  syncSeoGrowthAhrefs,
   syncSeoGrowthAll,
+  syncSeoGrowthBing,
+  testAhrefsConnection,
   updateSeoSuggestionStatus,
   type SeoCompetitor,
+  type SeoAhrefs,
   type SeoGrowthReport,
+  type SeoLinkingDomain,
   type SeoGrowthSite,
   type SeoKeyword,
   type SeoKeywordBrief,
@@ -56,25 +54,8 @@ import {
 } from "@/components/admin/blogs/blogSeoGrowthGuidance";
 import { blogAdminPathId } from "@/lib/api/blogs";
 import { cn } from "@/lib/utils";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-
-export type GrowthTab = "overview" | "keywords" | "suggestions" | "competitors" | "sites";
-
-export const GROWTH_TABS: { id: GrowthTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "keywords", label: "Keywords" },
-  { id: "suggestions", label: "Suggestions" },
-  { id: "competitors", label: "Competitors" },
-  { id: "sites", label: "Sites" },
-];
-
-export function isGrowthTab(value: string): value is GrowthTab {
-  return GROWTH_TABS.some((t) => t.id === value);
-}
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { GROWTH_TABS, type GrowthTab } from "@/components/admin/blogs/growthTabs";
 
 function ragTone(status: string) {
   switch (status) {
@@ -104,6 +85,9 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
   const [kwForm, setKwForm] = useState({ keyword: "", cluster: "general", priority: "2" });
   const [compForm, setCompForm] = useState({ domain: "", label: "", notes: "" });
   const [siteForm, setSiteForm] = useState({
+    id: 0,
+    brandTerms: "",
+    priorityPages: "",
     siteKey: "",
     label: "",
     siteOrigin: "https://",
@@ -147,7 +131,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
     try {
       const res = await syncSeoGrowthAll();
       setReport(res.report);
-      toast.success("GSC (+ GA4 if configured) synced");
+      toast.success("Synced GSC, GA4, PageSpeed and backlink sources");
       const k = await fetchSeoKeywords();
       setKeywords(k.keywords);
     } catch (err) {
@@ -202,8 +186,8 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             SEO Growth
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-black/55">
-            Weekly RAG status, keyword map, actionable fixes, and AEO-ready briefs for Feezo.app
-            — tenant sites can be added under Sites when ready.
+            Weekly RAG status, keyword map, actionable fixes, and AEO-ready briefs for Feezo.app —
+            tenant sites can be added under Sites when ready.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -214,7 +198,11 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             disabled={busy}
             onClick={() => void onDigest()}
           >
-            {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
+            {busy ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Mail className="mr-1.5 h-4 w-4" />
+            )}
             Send digest
           </Button>
           <Button
@@ -228,7 +216,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             ) : (
               <RefreshCcw className="mr-1.5 h-4 w-4" />
             )}
-            Sync GSC / GA4
+            Sync all
           </Button>
         </div>
       </div>
@@ -266,11 +254,48 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             badText="set PAGESPEED_API_KEY"
             guide={MEASUREMENT_FIX.pageSpeed}
           />
+          <span>·</span>
+          <MeasurementChip
+            label="Moz"
+            ok={Boolean(report.measurement.mozConfigured)}
+            okText={
+              report.authority?.current?.domainAuthority != null
+                ? `DA ${report.authority.current.domainAuthority}`
+                : "token set"
+            }
+            badText="set MOZ_API_TOKEN"
+            guide={MEASUREMENT_FIX.moz}
+          />
+          <span>·</span>
+          <MeasurementChip
+            label="Bing"
+            ok={Boolean(report.measurement.bingConfigured)}
+            okText={
+              report.authority?.sources?.bing?.current
+                ? `${report.authority.sources.bing.current.linkingRootDomains ?? 0} domains`
+                : "key set"
+            }
+            badText="set BING_WEBMASTER_API_KEY"
+            guide={MEASUREMENT_FIX.bing}
+          />
+          <span>·</span>
+          <MeasurementChip
+            label="Ahrefs API"
+            ok={Boolean(report.measurement.ahrefsConfigured)}
+            okText={
+              report.authority?.ahrefs?.domainRating != null
+                ? `DR ${report.authority.ahrefs.domainRating} · ${report.measurement.ahrefsPlan ?? "free"}`
+                : (report.measurement.ahrefsPlan ?? "free")
+            }
+            badText="set AHREFS_API_KEY"
+            guide={MEASUREMENT_FIX.ahrefsApi}
+          />
           {report.synced ? (
             <>
               <span>·</span>
               <span>
-                Last sync: {report.synced.status} · {new Date(report.synced.createdAt).toLocaleString()}
+                Last sync: {report.synced.status} ·{" "}
+                {new Date(report.synced.createdAt).toLocaleString()}
               </span>
             </>
           ) : null}
@@ -317,10 +342,32 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                   Status: {report.rag.status}
                 </p>
               </div>
-              <Badge variant="outline" className={cn("rounded-full capitalize", ragTone(report.rag.status))}>
-                Clicks {pct(report.rag.clicksDeltaPct)} WoW
-              </Badge>
+              <div className="flex flex-wrap gap-1.5">
+                {report.rag.lowVolume ? (
+                  <Badge
+                    variant="outline"
+                    className="rounded-full border-black/15 bg-white/60 text-black/70"
+                  >
+                    Low volume
+                  </Badge>
+                ) : null}
+                <Badge
+                  variant="outline"
+                  className={cn("rounded-full capitalize", ragTone(report.rag.status))}
+                >
+                  Non-brand clicks {pct(report.rag.clicksDeltaPct)} WoW
+                </Badge>
+              </div>
             </div>
+            {report.rag.alerts.length > 0 ? (
+              <ul className="mt-3 space-y-1 rounded-xl border border-red-200 bg-white/70 px-3 py-2">
+                {report.rag.alerts.map((a) => (
+                  <li key={a} className="list-none text-[12px] font-medium text-red-800">
+                    {a}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <ul className="mt-3 space-y-3">
               {report.rag.reasons.map((r) => {
                 const g = ragReasonGuidance(r);
@@ -341,24 +388,24 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                label: "Clicks (TW)",
-                value: report.kpis.thisWeek.clicks,
-                sub: `LW ${report.kpis.lastWeek.clicks}`,
+                label: "Non-brand clicks (TW)",
+                value: report.kpis.nonBrand.thisWeek.clicks,
+                sub: `LW ${report.kpis.nonBrand.lastWeek.clicks} (${pct(report.kpis.change.nonBrandClicks)}) · brand ${report.kpis.brand.thisWeek.clicks} (LW ${report.kpis.brand.lastWeek.clicks})`,
               },
               {
-                label: "Impressions (TW)",
-                value: report.kpis.thisWeek.impressions,
-                sub: `LW ${report.kpis.lastWeek.impressions}`,
+                label: "All clicks · impressions (TW)",
+                value: report.kpis.thisWeek.clicks,
+                sub: `LW ${report.kpis.lastWeek.clicks} (${pct(report.kpis.change.clicks)}) · ${report.kpis.thisWeek.impressions} impr (LW ${report.kpis.lastWeek.impressions})`,
               },
               {
                 label: "28-day clicks",
                 value: report.kpis.days28.clicks,
-                sub: `${report.kpis.days28.impressions} impr`,
+                sub: `prev 28d ${report.kpis.prev28.clicks} (${pct(report.kpis.change.clicks28)})`,
               },
               {
-                label: "GA4 sessions (TW)",
-                value: report.ga4.sessions,
-                sub: `${report.ga4.keyEvents} key events`,
+                label: "GA4 organic sessions (TW)",
+                value: report.ga4.thisWeek?.sessions ?? report.ga4.sessions,
+                sub: `LW ${report.ga4.lastWeek?.sessions ?? 0} · ${report.ga4.thisWeek?.keyEvents ?? report.ga4.keyEvents} key events (LW ${report.ga4.lastWeek?.keyEvents ?? 0})`,
               },
             ].map((card) => (
               <div
@@ -389,20 +436,42 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                 </li>
               ) : (
                 report.topActions.map((a, i) => (
-                  <li key={a.id} className="rounded-xl border border-[#EFEFEF] bg-white px-3 py-2.5">
-                    <p className="text-[12px] font-semibold text-black">
-                      {i + 1}. {a.title}
-                    </p>
-                    {a.reason ? (
-                      <p className="mt-1 text-[12px] text-black/55">{a.reason}</p>
-                    ) : null}
+                  <li
+                    key={a.id}
+                    className="rounded-xl border border-[#EFEFEF] bg-white px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-[12px] font-semibold text-black">
+                        {i + 1}. {a.title}
+                      </p>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "rounded-full text-[10px]",
+                          a.owner === "DEV"
+                            ? "border-sky-200 bg-sky-50 text-sky-900"
+                            : "border-violet-200 bg-violet-50 text-violet-900",
+                        )}
+                      >
+                        [{a.owner}]
+                      </Badge>
+                      <Badge variant="outline" className="rounded-full text-[10px] capitalize">
+                        {a.impact} impact
+                      </Badge>
+                    </div>
+                    {a.reason ? <p className="mt-1 text-[12px] text-black/55">{a.reason}</p> : null}
                     <GrowthFixTip
                       where={a.whereFix}
                       how={a.howFix}
                       tip="Mark Done on Suggestions after you ship the fix, then Sync."
                     >
                       {a.blogId ? (
-                        <Button asChild size="sm" variant="outline" className="h-7 rounded-full text-[11px]">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-7 rounded-full text-[11px]"
+                        >
                           <Link
                             to="/super-admin/blogs/$blogId"
                             params={{ blogId: blogAdminPathId({ id: a.blogId }) }}
@@ -418,21 +487,11 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             </ol>
           </div>
 
-          {report.ga4.topLandings.length > 0 ? (
-            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-              <h2 className="text-sm font-semibold">GA4 top landings (conversion loop)</h2>
-              <ul className="mt-2 divide-y divide-[#F1F1F1] text-sm">
-                {report.ga4.topLandings.slice(0, 8).map((l) => (
-                  <li key={l.path} className="flex justify-between gap-3 py-2">
-                    <span className="truncate text-black/70">{l.path}</span>
-                    <span className="shrink-0 tabular-nums text-black/50">
-                      {l.sessions} sess · {l.keyEvents} key
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <SegmentsCard report={report} />
+          <IndexingCard report={report} />
+          <Ga4OrganicCard report={report} />
+          <AuthorityCard report={report} onReport={setReport} />
+          <AhrefsCard report={report} onReport={setReport} />
 
           <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -459,7 +518,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             ) : report.pagespeed.pages.length === 0 ? (
               <GrowthFixTip
                 className="mt-2"
-                where="Growth → Sync GSC / GA4"
+                where="Growth → Sync all"
                 how="Click Sync — PageSpeed runs with GSC/GA4 and stores mobile grades for top URLs."
                 tip="First sync can take a minute; grades appear here afterward."
               />
@@ -509,7 +568,12 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                       }
                     >
                       {p.blogId ? (
-                        <Button asChild size="sm" variant="outline" className="h-7 rounded-full text-[11px]">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-7 rounded-full text-[11px]"
+                        >
                           <Link
                             to="/super-admin/blogs/$blogId"
                             params={{ blogId: blogAdminPathId({ id: p.blogId }) }}
@@ -665,7 +729,12 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                               <Sparkles className="mr-1 h-3 w-3" />
                               Brief
                             </Button>
-                            <Button asChild size="sm" variant="ghost" className="h-7 rounded-full text-[11px]">
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 rounded-full text-[11px]"
+                            >
                               <Link
                                 to="/super-admin/blogs/new"
                                 search={{
@@ -786,7 +855,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
           <GrowthFixTip {...GROWTH_TAB_GUIDANCE.suggestions} />
           {report.suggestions.length === 0 ? (
             <GrowthFixTip
-              where="Growth → Sync GSC / GA4"
+              where="Growth → Sync all"
               how="Sync to rebuild suggestions from GSC movers, zero-click queries, and SEO Checks fails."
               tip="Empty list after sync usually means no thresholds were hit this week — keep publishing cluster posts."
             />
@@ -849,7 +918,12 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                   }
                 >
                   {s.blogId ? (
-                    <Button asChild size="sm" variant="outline" className="h-7 rounded-full text-[11px]">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-full text-[11px]"
+                    >
                       <Link
                         to="/super-admin/blogs/$blogId"
                         params={{ blogId: blogAdminPathId({ id: s.blogId }) }}
@@ -930,22 +1004,20 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                       >
                         {c.domain}
                       </a>
-                      {c.notes ? (
-                        <p className="mt-1 text-[12px] text-black/55">{c.notes}</p>
-                      ) : null}
+                      {c.notes ? <p className="mt-1 text-[12px] text-black/55">{c.notes}</p> : null}
                     </div>
-                    <Button asChild size="sm" variant="outline" className="h-7 rounded-full text-[11px]">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-full text-[11px]"
+                    >
                       <a href={`https://${c.domain}`} target="_blank" rel="noreferrer">
                         Open site
                       </a>
                     </Button>
                   </div>
-                  <GrowthFixTip
-                    where={tip.where}
-                    how={tip.how}
-                    tip={tip.tip}
-                    className="mt-2"
-                  >
+                  <GrowthFixTip where={tip.where} how={tip.how} tip={tip.tip} className="mt-2">
                     <Button
                       asChild
                       size="sm"
@@ -974,6 +1046,9 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
               void (async () => {
                 try {
                   await saveSeoGrowthSite({
+                    ...(siteForm.id ? { id: siteForm.id } : {}),
+                    brandTerms: linesToList(siteForm.brandTerms),
+                    priorityPages: linesToList(siteForm.priorityPages),
                     siteKey: siteForm.siteKey,
                     label: siteForm.label || siteForm.siteKey,
                     siteOrigin: siteForm.siteOrigin,
@@ -1037,6 +1112,30 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                 onChange={(e) => setSiteForm((f) => ({ ...f, tenantId: e.target.value }))}
               />
             </div>
+            <div>
+              <Label className="text-[11px]">Brand terms (one per line)</Label>
+              <Textarea
+                rows={4}
+                value={siteForm.brandTerms}
+                onChange={(e) => setSiteForm((f) => ({ ...f, brandTerms: e.target.value }))}
+                placeholder={"feezo\nfeezo app\nfeezo.app"}
+              />
+              <p className="mt-1 text-[11px] text-black/40">
+                Queries containing these count as brand. Leave empty for the Feezo defaults.
+              </p>
+            </div>
+            <div>
+              <Label className="text-[11px]">Priority pages (one path per line)</Label>
+              <Textarea
+                rows={4}
+                value={siteForm.priorityPages}
+                onChange={(e) => setSiteForm((f) => ({ ...f, priorityPages: e.target.value }))}
+                placeholder={"/\n/pricing\n/contact"}
+              />
+              <p className="mt-1 text-[11px] text-black/40">
+                Always URL-inspected and exempt from the noise filter. Leave empty for the defaults.
+              </p>
+            </div>
             <div className="sm:col-span-2">
               <Label className="text-[11px]">Notes / primary</Label>
               <Textarea
@@ -1057,8 +1156,31 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             </div>
             <div className="sm:col-span-2">
               <Button type="submit" className="rounded-full">
-                Save site
+                {siteForm.id ? "Update site" : "Save site"}
               </Button>
+              {siteForm.id ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="ml-2 rounded-full"
+                  onClick={() =>
+                    setSiteForm({
+                      id: 0,
+                      brandTerms: "",
+                      priorityPages: "",
+                      siteKey: "",
+                      label: "",
+                      siteOrigin: "https://",
+                      gscProperty: "",
+                      ga4PropertyId: "",
+                      tenantId: "",
+                      isPrimary: false,
+                    })
+                  }
+                >
+                  Cancel edit
+                </Button>
+              ) : null}
             </div>
           </form>
           <ul className="divide-y rounded-2xl border border-[#E5E5E5] bg-white">
@@ -1085,19 +1207,49 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                       <p className="text-[11px] text-black/40">
                         GSC {s.gscProperty || "—"} · GA4 {s.ga4PropertyId || "—"}
                       </p>
+                      <p className="text-[11px] text-black/40">
+                        Brand: {(s.brandTerms ?? []).join(", ") || "—"}
+                      </p>
+                      <p className="text-[11px] text-black/40">
+                        Priority: {(s.priorityPages ?? []).join(", ") || "—"}
+                      </p>
                     </div>
-                    <Button asChild size="sm" variant="outline" className="h-7 rounded-full text-[11px]">
-                      <a href={s.siteOrigin} target="_blank" rel="noreferrer">
-                        Open origin
-                      </a>
-                    </Button>
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-full text-[11px]"
+                        onClick={() =>
+                          setSiteForm({
+                            id: s.id,
+                            brandTerms: (s.brandTerms ?? []).join("\n"),
+                            priorityPages: (s.priorityPages ?? []).join("\n"),
+                            siteKey: s.siteKey,
+                            label: s.label,
+                            siteOrigin: s.siteOrigin,
+                            gscProperty: s.gscProperty ?? "",
+                            ga4PropertyId: s.ga4PropertyId ?? "",
+                            tenantId: s.tenantId ? String(s.tenantId) : "",
+                            isPrimary: s.isPrimary,
+                          })
+                        }
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-full text-[11px]"
+                      >
+                        <a href={s.siteOrigin} target="_blank" rel="noreferrer">
+                          Open origin
+                        </a>
+                      </Button>
+                    </div>
                   </div>
-                  <GrowthFixTip
-                    where={tip.where}
-                    how={tip.how}
-                    tip={tip.tip}
-                    className="mt-2"
-                  >
+                  <GrowthFixTip where={tip.where} how={tip.how} tip={tip.tip} className="mt-2">
                     {s.isPrimary ? (
                       <Button
                         asChild
@@ -1171,6 +1323,9 @@ function MoversCard({
     clicksLw: number;
     clicksDeltaPct?: number | null;
     blogId?: number | null;
+    isPriority?: boolean;
+    reasonLabel?: string;
+    fixes?: string[];
   }>;
   positive: boolean;
 }) {
@@ -1186,13 +1341,26 @@ function MoversCard({
           rows.slice(0, 8).map((r) => (
             <li key={r.page} className="flex items-start justify-between gap-2 text-[12px]">
               <div className="min-w-0">
-                <p className="truncate font-medium text-black/80">{r.page.replace(/^https?:\/\//, "")}</p>
+                <p className="truncate font-medium text-black/80">
+                  {r.page.replace(/^https?:\/\//, "")}
+                </p>
                 <p className="text-black/45">
                   {r.clicksLw} → {r.clicksTw}{" "}
                   <span className={positive ? "text-emerald-700" : "text-red-700"}>
                     ({pct(r.clicksDeltaPct ?? null)})
                   </span>
+                  {r.isPriority ? <span className="ml-1 text-black/60">· priority</span> : null}
+                  {r.reasonLabel ? (
+                    <span className="ml-1 text-red-700">· {r.reasonLabel}</span>
+                  ) : null}
                 </p>
+                {r.fixes && r.fixes.length > 0 ? (
+                  <ul className="mt-1 space-y-0.5 text-[11px] text-black/60">
+                    {r.fixes.map((f) => (
+                      <li key={f}>• {f}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
               {r.blogId ? (
                 <Link
@@ -1207,6 +1375,909 @@ function MoversCard({
           ))
         )}
       </ul>
+    </div>
+  );
+}
+
+function linesToList(v: string) {
+  return v
+    .split(/[\r\n,]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function ratePct(n: number) {
+  return `${(n * 100).toFixed(1)}%`;
+}
+
+function posTxt(n: number | null | undefined) {
+  return n == null || n <= 0 ? "—" : n.toFixed(1);
+}
+
+function secsTxt(s: number) {
+  return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+}
+
+function SourceProblem({
+  source,
+  label,
+}: {
+  source: SeoGrowthReport["sources"]["gsc"];
+  label: string;
+}) {
+  if (!source || !["fail", "skipped", "partial"].includes(source.status)) return null;
+  return (
+    <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-950">
+      {label} sync {source.status}: {source.message}
+      {source.errors.length > 0 ? ` · ${source.errors.join(" · ")}` : ""}
+    </p>
+  );
+}
+
+function SegmentsCard({ report }: { report: SeoGrowthReport }) {
+  const groups = [
+    { id: "device", title: "Device", data: report.segments?.device },
+    { id: "country", title: "Country", data: report.segments?.country },
+  ] as const;
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">Device & country (GSC clicks, LW → TW)</h2>
+      <SourceProblem source={report.sources?.gsc ?? null} label="Search Console" />
+      <div className="mt-3 grid gap-4 lg:grid-cols-2">
+        {groups.map((g) => (
+          <div key={g.id}>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+              {g.title}
+            </p>
+            {!g.data?.hasData ? (
+              <p className="mt-1 text-[12px] text-black/40">
+                No {g.title.toLowerCase()} data yet — sync GSC.
+              </p>
+            ) : (
+              <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                {g.data.rows
+                  .filter((r) => r.key !== "tablet" || r.thisWeek.clicks + r.lastWeek.clicks > 0)
+                  .map((r) => (
+                    <li key={r.key} className="flex justify-between gap-3 py-1.5">
+                      <span className="text-black/70">{r.label}</span>
+                      <span className="shrink-0 tabular-nums text-black/55">
+                        {r.lastWeek.clicks} → {r.thisWeek.clicks} ({pct(r.clicksDeltaPct)}) · pos{" "}
+                        {posTxt(r.lastWeek.position)} → {posTxt(r.thisWeek.position)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function IndexingCard({ report }: { report: SeoGrowthReport }) {
+  const rows = report.inspections ?? [];
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">
+        Priority & dropped pages · URL Inspection
+      </h2>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-[12px] text-black/40">
+          No inspections yet — Sync runs URL Inspection on every priority page and dropped page.
+        </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
+          {rows.map((r) => {
+            const canonical =
+              r.googleCanonical === ""
+                ? "—"
+                : r.googleCanonical === r.url
+                  ? "self"
+                  : r.googleCanonical;
+            return (
+              <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-black/80">
+                    {r.path}
+                    {r.reason === "dropped" && !r.isPriority ? (
+                      <span className="ml-1 text-black/45">(dropped)</span>
+                    ) : null}
+                  </p>
+                  <p className="text-[11px] text-black/45">
+                    {r.coverageState || "—"} · last crawl {r.lastCrawlTime?.slice(0, 10) ?? "—"} ·
+                    Google canonical {canonical}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                    r.error
+                      ? "border-amber-200 bg-amber-50 text-amber-950"
+                      : r.indexed
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                        : "border-red-200 bg-red-50 text-red-900",
+                  )}
+                  title={r.error || undefined}
+                >
+                  {r.error ? "error" : r.indexed ? "indexed" : "not indexed"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function signed(n: number | null) {
+  return n == null ? "—" : n > 0 ? `+${n}` : String(n);
+}
+
+function downloadDisavow(domains: SeoLinkingDomain[]) {
+  const lines = [
+    "# Feezo disavow candidates — review each domain before uploading to Google Search Console",
+    `# Generated ${new Date().toISOString().slice(0, 10)}`,
+    ...domains.flatMap((d) => [`# ${d.toxicReason}`, `domain:${d.domain}`]),
+  ];
+  const url = URL.createObjectURL(new Blob([`${lines.join("\n")}\n`], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "feezo-disavow.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function toBase64(buf: ArrayBuffer) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+const BACKLINK_SOURCES = [
+  { key: "moz", label: "Moz", metric: "DA" },
+  { key: "bing", label: "Bing", metric: "" },
+  { key: "ahrefs", label: "Ahrefs", metric: "DR" },
+] as const;
+
+function AuthorityCard({
+  report,
+  onReport,
+}: {
+  report: SeoGrowthReport;
+  onReport: (r: SeoGrowthReport) => void;
+}) {
+  const [filter, setFilter] = useState<"all" | "toxic" | "new" | "lost">("all");
+  const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(50);
+  const [dr, setDr] = useState("");
+  const [busy, setBusy] = useState<"" | "upload" | "bing">("");
+  const a = report.authority;
+  if (!a) return null;
+
+  const onUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy("upload");
+    try {
+      const res = await importAhrefsBacklinks({
+        fileBase64: toBase64(await file.arrayBuffer()),
+        domainRating: dr.trim() === "" ? undefined : Number(dr),
+      });
+      onReport(res.report);
+      toast.success(`Ahrefs import: ${res.import.domains} linking domains`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Import failed");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const onSyncBing = async () => {
+    setBusy("bing");
+    try {
+      const res = await syncSeoGrowthBing();
+      onReport(res.report);
+      toast.success("Bing backlinks synced");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Bing sync failed");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const base =
+    filter === "toxic" ? a.toxicDomains : filter === "new" ? a.newDomains : a.linkingDomains;
+  const needle = q.trim().toLowerCase();
+  const rows = needle
+    ? base.filter((d) => d.domain.includes(needle) || d.anchor.toLowerCase().includes(needle))
+    : base;
+  const hasAny = BACKLINK_SOURCES.some((s) => a.sources?.[s.key]?.current);
+
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-black">Authority & backlinks · {a.target}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {report.measurement.bingConfigured ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 rounded-lg text-[11px]"
+              disabled={busy !== ""}
+              onClick={() => void onSyncBing()}
+            >
+              {busy === "bing" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+              Sync Bing
+            </Button>
+          ) : null}
+          <Input
+            value={dr}
+            onChange={(e) => setDr(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+            placeholder="Your DR"
+            className="h-7 w-20 rounded-lg text-[11px]"
+            title="Optional: your Ahrefs Domain Rating from the Overview page"
+          />
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-7 cursor-pointer rounded-lg text-[11px]"
+          >
+            <label>
+              {busy === "upload" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+              Upload Ahrefs CSV
+              <input
+                type="file"
+                accept=".csv,.tsv,.txt,text/csv"
+                className="hidden"
+                disabled={busy !== ""}
+                onChange={(e) => {
+                  void onUpload(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </Button>
+          {a.toxicDomains.length > 0 ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 rounded-lg text-[11px]"
+              onClick={() => downloadDisavow(a.toxicDomains)}
+            >
+              Download disavow ({a.toxicDomains.length})
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <SourceProblem source={report.sources?.moz ?? null} label="Moz" />
+      <SourceProblem source={report.sources?.bing ?? null} label="Bing" />
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        {BACKLINK_SOURCES.map((s) => {
+          const src = a.sources?.[s.key];
+          const cur = src?.current;
+          return (
+            <div key={s.key} className="rounded-xl border border-[#F1F1F1] px-3 py-2">
+              <p className="text-[11px] text-black/45">
+                {s.label}
+                {cur ? ` · ${cur.day}` : ""}
+              </p>
+              {cur ? (
+                <p className="text-[13px] tabular-nums text-black">
+                  {s.metric && cur.domainAuthority != null ? (
+                    <>
+                      <span className="text-lg font-semibold">
+                        {s.metric} {cur.domainAuthority}
+                      </span>
+                      <Delta n={src.change.authority} />
+                      <span className="text-black/40"> · </span>
+                    </>
+                  ) : null}
+                  <span className="font-semibold">{cur.linkingRootDomains ?? "—"}</span> domains
+                  <Delta n={src.change.linkingRootDomains} />
+                  {s.key === "moz" && cur.spamScore != null ? (
+                    <span className="text-black/45"> · spam {cur.spamScore}%</span>
+                  ) : null}
+                </p>
+              ) : (
+                <GrowthFixTip {...MEASUREMENT_FIX[s.key]} className="mt-1" />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {!hasAny ? null : (
+        <>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {(
+              [
+                ["all", `All (${a.totalDomains})`],
+                ["toxic", `Toxic (${a.toxicDomains.length})`],
+                ["new", `New (${a.newDomains.length})`],
+                ["lost", `Lost (${a.lostDomains?.length ?? 0})`],
+              ] as const
+            ).map(([k, label]) => (
+              <Button
+                key={k}
+                size="sm"
+                variant={filter === k ? "default" : "outline"}
+                className="h-7 rounded-full text-[11px]"
+                onClick={() => {
+                  setFilter(k);
+                  setLimit(50);
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+            <Input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setLimit(50);
+              }}
+              placeholder="Search domain or anchor"
+              className="h-7 w-56 rounded-lg text-[11px]"
+            />
+          </div>
+          {filter === "lost" ? (
+            (a.lostDomains ?? []).length === 0 ? (
+              <p className="mt-3 text-[12px] text-black/40">
+                No lost linking domains since the previous check.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
+                {(a.lostDomains ?? [])
+                  .filter((d) => !needle || d.domain.includes(needle))
+                  .map((d) => (
+                    <li key={d.domain} className="flex justify-between gap-2 py-1.5">
+                      <span className="text-black/75">
+                        {d.domain}
+                        <span className="ml-2 text-[10px] uppercase tracking-wide text-black/35">
+                          {d.sources.join(" · ")}
+                        </span>
+                      </span>
+                      <span className="tabular-nums text-amber-800">
+                        {d.domainRating != null ? `DR ${d.domainRating} · ` : ""}lost
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )
+          ) : rows.length === 0 ? (
+            <p className="mt-3 text-[12px] text-black/40">No linking domains match.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
+              {rows.slice(0, limit).map((d) => (
+                <li
+                  key={d.domain}
+                  className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-black/80">
+                      {d.domain}
+                      {d.isNew ? <span className="ml-1 text-emerald-700">(new)</span> : null}
+                      <span className="ml-2 text-[10px] uppercase tracking-wide text-black/35">
+                        {d.sources.join(" · ")}
+                      </span>
+                    </p>
+                    {d.anchor || d.sampleUrl ? (
+                      <p className="truncate text-[11px] text-black/45" title={d.sampleUrl}>
+                        {d.anchor ? `"${d.anchor}"` : ""}
+                        {d.anchor && d.sampleUrl ? " · " : ""}
+                        {d.sampleUrl}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="flex shrink-0 items-center gap-2 tabular-nums text-black/55">
+                    {d.domainAuthority != null ? `DA ${d.domainAuthority}` : null}
+                    {d.domainRating != null ? `DR ${d.domainRating}` : null}
+                    {d.spamScore != null ? ` · spam ${d.spamScore}` : null}
+                    {` · ${d.links} link${d.links === 1 ? "" : "s"}`}
+                    {d.traffic != null ? ` · ${d.traffic.toLocaleString()} visits/mo` : null}
+                    {d.dofollowLinks != null ? ` (${d.dofollowLinks} dofollow)` : null}
+                    {d.toxicReason ? (
+                      <span
+                        className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-900"
+                        title={d.toxicReason}
+                      >
+                        toxic
+                      </span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {filter !== "lost" && rows.length > limit ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2 h-7 text-[11px]"
+              onClick={() => setLimit((n) => n + 100)}
+            >
+              Show more ({rows.length - limit} left)
+            </Button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Sparkline({
+  points,
+  label,
+}: {
+  points: Array<{ date: string; value: number }>;
+  label: string;
+}) {
+  if (points.length < 2) return null;
+  const vals = points.map((p) => p.value);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+  const w = 220;
+  const h = 44;
+  const d = points
+    .map((p, i) => {
+      const x = (i / (points.length - 1)) * w;
+      const y = h - 4 - ((p.value - min) / span) * (h - 8);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const first = points[0];
+  const last = points[points.length - 1];
+  return (
+    <div>
+      <p className="text-[11px] text-black/45">
+        {label} · {first.date.slice(0, 7)} → {last.date.slice(0, 7)}
+      </p>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-1 h-11 w-full" role="img" aria-label={label}>
+        <path d={d} fill="none" stroke="#f97316" strokeWidth="2" />
+      </svg>
+      <p className="text-[11px] tabular-nums text-black/55">
+        {first.value} → <span className="font-semibold text-black">{last.value}</span>
+      </p>
+    </div>
+  );
+}
+
+function AhrefsCard({
+  report,
+  onReport,
+}: {
+  report: SeoGrowthReport;
+  onReport: (r: SeoGrowthReport) => void;
+}) {
+  const [busy, setBusy] = useState<"" | "sync" | "test">("");
+  const ah: SeoAhrefs | undefined = report.authority?.ahrefs;
+  if (!ah) return null;
+
+  const onSync = async () => {
+    setBusy("sync");
+    try {
+      const res = await syncSeoGrowthAhrefs();
+      onReport(res.report);
+      toast.success("Ahrefs synced");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Ahrefs sync failed");
+    } finally {
+      setBusy("");
+    }
+  };
+  const onTest = async () => {
+    setBusy("test");
+    try {
+      const { test } = await testAhrefsConnection();
+      if (test.ok) {
+        const units =
+          test.limits?.unitsLimit != null
+            ? ` · ${test.limits.unitsUsed ?? 0}/${test.limits.unitsLimit} units`
+            : "";
+        toast.success(
+          `Ahrefs key works · ${test.target} DR ${test.domainRating ?? "—"} · ${test.limits?.subscription || test.plan}${units}`,
+        );
+      } else {
+        toast.error(test.error ?? "Ahrefs key failed");
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Ahrefs test failed");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const unitsPct =
+    ah.units?.limit && ah.units.used != null
+      ? Math.min(100, Math.round((ah.units.used / ah.units.limit) * 100))
+      : null;
+  const tiles: Array<{ label: string; value: string; sub?: string }> = [
+    {
+      label: "Domain Rating",
+      value: ah.domainRating != null ? String(ah.domainRating) : "—",
+      sub: ah.ahrefsRank != null ? `Ahrefs Rank ${ah.ahrefsRank.toLocaleString()}` : undefined,
+    },
+  ];
+  if (ah.backlinks) {
+    tiles.push(
+      {
+        label: "Live backlinks",
+        value: ah.backlinks.live.toLocaleString(),
+        sub: `${ah.backlinks.allTime.toLocaleString()} all time`,
+      },
+      {
+        label: "Live referring domains",
+        value: ah.backlinks.refdomainsLive.toLocaleString(),
+        sub: `${ah.backlinks.refdomainsAllTime.toLocaleString()} all time`,
+      },
+    );
+  }
+  if (ah.organic) {
+    tiles.push({
+      label: "Organic traffic (est.)",
+      value: ah.organic.traffic.toLocaleString(),
+      sub: `${ah.organic.keywords.toLocaleString()} keywords · ${ah.organic.keywordsTop3} in top 3`,
+    });
+  }
+  if (ah.audit) {
+    tiles.push({
+      label: "Site Audit health",
+      value: ah.audit.healthScore != null ? `${ah.audit.healthScore}` : "—",
+      sub: `${ah.audit.errors ?? 0} errors · ${ah.audit.warnings ?? 0} warnings`,
+    });
+  }
+
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-black">
+          Ahrefs API
+          <span className="ml-2 rounded-full border border-[#E5E5E5] px-2 py-0.5 text-[10px] font-medium uppercase text-black/50">
+            {ah.plan}
+          </span>
+          {ah.day ? (
+            <span className="ml-2 text-[11px] font-normal text-black/40">{ah.day}</span>
+          ) : null}
+        </h2>
+        {ah.configured ? (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 rounded-lg text-[11px]"
+              disabled={busy !== ""}
+              onClick={() => void onTest()}
+            >
+              {busy === "test" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+              Test key
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 rounded-lg text-[11px]"
+              disabled={busy !== ""}
+              onClick={() => void onSync()}
+            >
+              {busy === "sync" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+              Sync Ahrefs
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <SourceProblem source={report.sources?.ahrefsApi ?? null} label="Ahrefs API" />
+
+      {!ah.configured ? (
+        <GrowthFixTip {...MEASUREMENT_FIX.ahrefsApi} className="mt-2" />
+      ) : ah.day == null ? (
+        <p className="mt-2 text-[12px] text-black/40">No Ahrefs sync yet — press Sync Ahrefs.</p>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-5">
+            {tiles.map((t) => (
+              <div key={t.label} className="rounded-xl border border-[#F1F1F1] px-3 py-2">
+                <p className="text-[11px] text-black/45">{t.label}</p>
+                <p className="text-lg font-semibold tabular-nums text-black">{t.value}</p>
+                {t.sub ? <p className="text-[11px] text-black/45">{t.sub}</p> : null}
+              </div>
+            ))}
+          </div>
+
+          {ah.drHistory.length > 1 || ah.refdomainsHistory.length > 1 ? (
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Sparkline points={ah.drHistory} label="Domain Rating, 12 months" />
+              <Sparkline points={ah.refdomainsHistory} label="Referring domains, 12 months" />
+            </div>
+          ) : null}
+
+          {ah.competitors.length > 0 ? (
+            <div className="mt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                Competitor benchmark
+              </p>
+              <div className="mt-1 overflow-x-auto">
+                <table className="w-full text-[12px]">
+                  <thead className="text-left text-[11px] text-black/45">
+                    <tr>
+                      <th className="py-1 pr-3 font-medium">Domain</th>
+                      <th className="py-1 pr-3 text-right font-medium">DR</th>
+                      <th className="py-1 pr-3 text-right font-medium">Ref. domains</th>
+                      <th className="py-1 pr-3 text-right font-medium">Org. traffic</th>
+                      <th className="py-1 text-right font-medium">Keywords (top 3)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F1F1] tabular-nums">
+                    {ah.competitors.map((c) => (
+                      <tr
+                        key={c.domain}
+                        className={c.domain === report.authority?.target ? "font-semibold" : ""}
+                      >
+                        <td className="py-1.5 pr-3 text-black/80">{c.domain}</td>
+                        <td className="py-1.5 pr-3 text-right">{c.dr ?? "—"}</td>
+                        <td className="py-1.5 pr-3 text-right">
+                          {c.refdomains?.toLocaleString() ?? "—"}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right">
+                          {c.orgTraffic?.toLocaleString() ?? "—"}
+                        </td>
+                        <td className="py-1.5 text-right">
+                          {c.orgKeywords != null
+                            ? `${c.orgKeywords.toLocaleString()} (${c.orgKeywordsTop3 ?? 0})`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {ah.brokenBacklinks.length > 0 ? (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                  Broken backlinks · 301 these URLs
+                </p>
+                <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                  {ah.brokenBacklinks.slice(0, 15).map((b) => (
+                    <li key={`${b.from}-${b.to}`} className="py-1.5">
+                      <p className="truncate text-black/80" title={b.to}>
+                        {b.to.replace(/^https?:\/\/[^/]+/, "") || "/"}
+                        <span className="ml-1 text-red-700">{b.httpCode ?? ""}</span>
+                      </p>
+                      <p className="truncate text-[11px] text-black/45" title={b.from}>
+                        from {b.from} · DR {b.dr ?? "—"}
+                        {b.dofollow ? "" : " · nofollow"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {ah.anchors.length > 0 ? (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                  Anchor text profile
+                </p>
+                <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                  {ah.anchors.slice(0, 15).map((x) => (
+                    <li key={x.anchor} className="flex justify-between gap-2 py-1.5">
+                      <span className="min-w-0 truncate text-black/75">
+                        {x.anchor || "(empty)"}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 tabular-nums text-black/55">
+                        {x.refdomains} domains · {x.links} links
+                        {x.spam ? (
+                          <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-900">
+                            spam
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {ah.audit && ah.audit.issues.length > 0 ? (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                  Site Audit issues
+                </p>
+                <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                  {ah.audit.issues.map((x) => (
+                    <li key={x.name} className="flex justify-between gap-2 py-1.5">
+                      <span className="min-w-0 truncate text-black/75">
+                        <span
+                          className={cn(
+                            "mr-1.5 inline-block h-2 w-2 rounded-full",
+                            x.importance === "Error" ? "bg-red-500" : "bg-amber-400",
+                          )}
+                        />
+                        {x.name}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-black/55">
+                        {x.urls} URLs{x.new ? ` · +${x.new} new` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+
+          {ah.plan === "free" ? (
+            <p className="mt-3 text-[11px] text-black/45">
+              Free key: Domain Rating for the site, linking domains and competitors. Set
+              AHREFS_API_PLAN=paid on an Ahrefs API plan for backlinks, anchors, broken links,
+              history, Site Audit and competitor traffic.
+            </p>
+          ) : null}
+          {unitsPct != null && ah.units ? (
+            <div className="mt-3">
+              <p className="text-[11px] text-black/45">
+                API units {ah.units.used?.toLocaleString()} / {ah.units.limit?.toLocaleString()}
+                {ah.units.thisSync != null
+                  ? ` · last sync ${ah.units.thisSync.toLocaleString()}`
+                  : ""}
+                {ah.units.resetDate ? ` · resets ${ah.units.resetDate.slice(0, 10)}` : ""}
+              </p>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/5">
+                <div
+                  className={cn("h-full", unitsPct >= 90 ? "bg-red-500" : "bg-orange-500")}
+                  style={{ width: `${unitsPct}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+      <p className="mt-3 text-[10px] text-black/35">
+        <a href="https://ahrefs.com/" target="_blank" rel="noreferrer" className="underline">
+          {ah.attribution}
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function Delta({ n }: { n: number | null }) {
+  if (n == null) return null;
+  return (
+    <span
+      className={cn(
+        "ml-1 text-[11px] font-medium",
+        n < 0 ? "text-red-700" : n > 0 ? "text-emerald-700" : "text-black/40",
+      )}
+    >
+      {signed(n)}
+    </span>
+  );
+}
+
+function Ga4OrganicCard({ report }: { report: SeoGrowthReport }) {
+  const g = report.ga4;
+  if (!g.configured) {
+    return (
+      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+        <h2 className="text-sm font-semibold text-black">GA4 · Organic Search</h2>
+        <GrowthFixTip {...MEASUREMENT_FIX.ga4} className="mt-2" />
+      </div>
+    );
+  }
+  const metrics: Array<{ label: string; lw: string; tw: string; chg: number | null }> = g.thisWeek
+    ? [
+        {
+          label: "Sessions",
+          lw: String(g.lastWeek.sessions),
+          tw: String(g.thisWeek.sessions),
+          chg: g.change.sessions,
+        },
+        {
+          label: "Users",
+          lw: String(g.lastWeek.users),
+          tw: String(g.thisWeek.users),
+          chg: g.change.users,
+        },
+        {
+          label: "Engaged sessions",
+          lw: String(g.lastWeek.engagedSessions),
+          tw: String(g.thisWeek.engagedSessions),
+          chg: g.change.engagedSessions,
+        },
+        {
+          label: "Engagement rate",
+          lw: ratePct(g.lastWeek.engagementRate),
+          tw: ratePct(g.thisWeek.engagementRate),
+          chg: g.change.engagementRate,
+        },
+        {
+          label: "Avg engagement / user",
+          lw: secsTxt(g.lastWeek.avgEngagementSeconds),
+          tw: secsTxt(g.thisWeek.avgEngagementSeconds),
+          chg: g.change.avgEngagementSeconds,
+        },
+        {
+          label: "Key events",
+          lw: String(g.lastWeek.keyEvents),
+          tw: String(g.thisWeek.keyEvents),
+          chg: g.change.keyEvents,
+        },
+        {
+          label: "Key event rate",
+          lw: ratePct(g.lastWeek.keyEventRate),
+          tw: ratePct(g.thisWeek.keyEventRate),
+          chg: g.change.keyEventRate,
+        },
+      ]
+    : [];
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">GA4 · Organic Search (LW → TW)</h2>
+      <SourceProblem source={report.sources?.ga4 ?? null} label="GA4" />
+      {!g.hasData ? (
+        <p className="mt-2 text-[12px] text-black/40">
+          No organic GA4 data synced for these weeks.
+        </p>
+      ) : (
+        <div className="mt-3 grid gap-4 lg:grid-cols-2">
+          <ul className="divide-y divide-[#F1F1F1] text-[12px]">
+            {metrics.map((m) => (
+              <li key={m.label} className="flex justify-between gap-3 py-1.5">
+                <span className="text-black/70">{m.label}</span>
+                <span className="shrink-0 tabular-nums text-black/55">
+                  {m.lw} → {m.tw} ({pct(m.chg)})
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                AI referrals (all channels)
+              </p>
+              <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                {g.aiReferrals.map((a) => (
+                  <li key={a.source} className="flex justify-between gap-3 py-1.5">
+                    <span className="text-black/70">{a.source}</span>
+                    <span className="shrink-0 tabular-nums text-black/55">
+                      {a.lastWeek.sessions} → {a.thisWeek.sessions} sess · {a.thisWeek.keyEvents}{" "}
+                      key
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/40">
+                Organic landings without key events (TW)
+              </p>
+              {g.landingsNoConversion.length === 0 ? (
+                <p className="mt-1 text-[12px] text-black/40">
+                  None — every organic landing converted.
+                </p>
+              ) : (
+                <ul className="mt-1 divide-y divide-[#F1F1F1] text-[12px]">
+                  {g.landingsNoConversion.slice(0, 8).map((l) => (
+                    <li key={l.path} className="flex justify-between gap-3 py-1.5">
+                      <span className="truncate text-black/70">{l.path}</span>
+                      <span className="shrink-0 tabular-nums text-black/55">
+                        {l.thisWeek.sessions} sess · {ratePct(l.thisWeek.engagementRate)} engaged
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

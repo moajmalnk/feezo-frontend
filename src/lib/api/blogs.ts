@@ -14,7 +14,42 @@ export type BlogAuthor = {
   id: number;
   fullName: string;
   username: string;
+  /** Set when the byline is a blog_authors entity (profile at /author/{slug}). */
+  slug?: string;
+  role?: string | null;
+  credentials?: string | null;
+  avatarUrl?: string | null;
+  linkedinUrl?: string | null;
+  bio?: string | null;
 };
+
+/** E-E-A-T author entity managed under Super Admin → Blogs → Authors. */
+export type BlogAuthorProfile = {
+  id: number;
+  slug: string;
+  name: string;
+  fullName: string;
+  role?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  linkedinUrl?: string | null;
+  credentials?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BlogAuthorInput = {
+  id?: number;
+  name: string;
+  slug?: string;
+  role?: string;
+  bio?: string;
+  avatarUrl?: string;
+  linkedinUrl?: string;
+  credentials?: string;
+};
+
+export type BlogPostType = "standard" | "glossary" | "pillar";
 
 export type TableCell = { content: string; isHeader?: boolean };
 export type TableRow = { cells: TableCell[] };
@@ -99,8 +134,15 @@ export type BlogAdmin = {
   featured: boolean;
   createdAt: string;
   updatedAt: string;
+  /** First time the post went live; null for drafts never published. */
+  publishedAt?: string | null;
   category: BlogCategory;
   author: BlogAuthor | null;
+  reviewedBy?: BlogAuthorProfile | null;
+  authorId?: number | null;
+  reviewedById?: number | null;
+  postType?: BlogPostType;
+  showToc?: boolean;
   metaTitle?: string | null;
   metaDescription?: string | null;
   focusKeyword?: string | null;
@@ -134,7 +176,64 @@ export type BlogAdminPayload = {
   contentBlocks: ContentBlockPayload[];
   faqs?: BlogFAQPayload[];
   leadPopup?: LeadPopupPayload | null;
+  postType?: BlogPostType;
+  showToc?: boolean;
+  authorId?: number | null;
+  reviewedById?: number | null;
 };
+
+export type BlogLinkSuggestion = {
+  type: "blog" | "page";
+  title: string;
+  path: string;
+  url: string;
+};
+
+export async function fetchBlogAuthors(): Promise<BlogAuthorProfile[]> {
+  const res = await apiRequest<{ authors: BlogAuthorProfile[] }>(
+    "/api/super-admin/blogs.php?action=authors",
+  );
+  return res.authors ?? [];
+}
+
+export async function saveBlogAuthor(input: BlogAuthorInput): Promise<BlogAuthorProfile> {
+  const res = await apiRequest<{ author: BlogAuthorProfile }>("/api/super-admin/blogs.php", {
+    method: "POST",
+    body: { action: "saveAuthor", ...input },
+  });
+  return res.author;
+}
+
+export async function deleteBlogAuthor(id: number): Promise<void> {
+  await apiRequest("/api/super-admin/blogs.php", {
+    method: "POST",
+    body: { action: "deleteAuthor", id },
+  });
+}
+
+export async function fetchBlogLinkSuggestions(
+  q: string,
+  excludeId?: string | number | null,
+): Promise<BlogLinkSuggestion[]> {
+  const params = new URLSearchParams({ action: "link-suggestions", q });
+  if (excludeId) params.set("exclude_id", String(excludeId));
+  const res = await apiRequest<{ suggestions: BlogLinkSuggestion[] }>(
+    `/api/super-admin/blogs.php?${params.toString()}`,
+  );
+  return res.suggestions ?? [];
+}
+
+export type BlogAuthorPublicProfile = {
+  author: BlogAuthorProfile;
+  posts: (BlogAdmin & { role: "author" | "reviewer" })[];
+};
+
+export async function fetchPublicBlogAuthor(slug: string): Promise<BlogAuthorPublicProfile> {
+  return apiRequest<BlogAuthorPublicProfile>(
+    `/api/public/blogs.php?action=author&slug=${encodeURIComponent(slug)}`,
+    { auth: false },
+  );
+}
 
 export type PaginatedBlogAdminResponse = {
   data: BlogAdmin[];

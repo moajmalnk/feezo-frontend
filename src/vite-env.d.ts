@@ -4,6 +4,7 @@
 
 /** Injected at build time by vite.config.ts */
 declare const __APP_BUILD_ID__: string;
+declare const __BUILD_DATE__: string;
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];

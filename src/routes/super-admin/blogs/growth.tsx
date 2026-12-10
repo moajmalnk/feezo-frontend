@@ -1,11 +1,8 @@
 import "@/file-routes";
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 
-import {
-  BlogSeoGrowthView,
-  isGrowthTab,
-  type GrowthTab,
-} from "@/components/admin/blogs/BlogSeoGrowthView";
+import { BlogSeoGrowthView } from "@/components/admin/blogs/BlogSeoGrowthView";
+import { isGrowthTab, type GrowthTab } from "@/components/admin/blogs/growthTabs";
 
 export const Route = createFileRoute("/super-admin/blogs/growth")({
   beforeLoad: ({ location }) => {

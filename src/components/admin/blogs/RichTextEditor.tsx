@@ -32,6 +32,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
+import { clearFocusedEditor, setFocusedEditor } from "./focusedEditor";
+
 type Props = {
   value: string;
   onChange: (html: string) => void;
@@ -75,6 +77,8 @@ export function RichTextEditor({ value, onChange, className }: Props) {
       }),
     ],
     content: value || "",
+    onFocus: ({ editor: ed }) => setFocusedEditor(ed),
+    onDestroy: () => clearFocusedEditor(),
     onUpdate: ({ editor: ed }) => {
       const html = ed.getHTML();
       lastEmitted.current = html;

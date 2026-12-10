@@ -40,7 +40,7 @@ export function GrowthFixTip({ where, how, tip, className, children }: GrowthFix
 
 export const GROWTH_TAB_GUIDANCE = {
   overview: {
-    where: "SEO Growth → Overview · Sync GSC / GA4",
+    where: "SEO Growth → Overview · Sync all",
     how: "Read RAG status + Top 3 actions. Fix each Where/How, then Sync again after publishes.",
     tip: "Red RAG usually means clicks or average position slipped WoW — prioritize dropped pages and failing SEO Checks first.",
   },
@@ -86,6 +86,29 @@ export const MEASUREMENT_FIX = {
     where: "Google Cloud → PageSpeed Insights API → API key → PAGESPEED_API_KEY",
     how: "Enable the API, create a key, set PAGESPEED_API_KEY on the API host, then Sync (includes mobile PSI).",
     tip: "PSI grades the homepage and top landing URLs — fix LCP/CLS opportunities listed under Overview.",
+  },
+  bing: {
+    where:
+      "bing.com/webmasters → Import from Google Search Console → Settings → API access → API key → BING_WEBMASTER_API_KEY",
+    how: "Import feezo.app from GSC (one click), generate the API key, set BING_WEBMASTER_API_KEY in the API .env, then press Sync Bing on the Authority card.",
+    tip: "Free. Bing lists inbound links with anchor text; refreshed weekly with the Monday digest.",
+  },
+  ahrefsApi: {
+    where:
+      "app.ahrefs.com/account/api-keys → Generate key → API .env → AHREFS_API_KEY (+ AHREFS_API_PLAN=paid on an API plan)",
+    how: "Free accounts get Domain Rating for the site, every linking domain and competitors. On a paid API plan set AHREFS_API_PLAN=paid to add backlinks, anchors, broken backlinks, DR history, Site Audit and competitor metrics.",
+    tip: "Paid calls use API units (min 50 per request); syncs run weekly and stop at 90% of the monthly allowance.",
+  },
+  ahrefs: {
+    where:
+      "Ahrefs Webmaster Tools → Site Explorer → Referring domains (or Backlinks) → Export → CSV",
+    how: "Export all rows, then Upload Ahrefs CSV on the Authority card. Add your DR from the Overview so the change is tracked.",
+    tip: "Free AWT has no API — re-upload monthly to see new and lost domains.",
+  },
+  moz: {
+    where: "moz.com → API → copy token → Hostinger API .env → MOZ_API_TOKEN",
+    how: "Set MOZ_API_TOKEN, then Sync all. Domain Authority and the top 50 linking root domains refresh weekly with the Monday digest.",
+    tip: "Moz calls use row quota — the sync runs at most once every 6 days.",
   },
 } as const;
 
@@ -138,13 +161,11 @@ export function keywordRowGuidance(
   tip: string;
 } {
   const kw = keyword?.trim() || "this keyword";
-  const suggestionTip = suggestion
-    ? `Open suggestion: ${suggestion}`
-    : null;
+  const suggestionTip = suggestion ? `Open suggestion: ${suggestion}` : null;
 
   if (!hasMetrics) {
     return {
-      where: "Growth → Sync GSC / GA4 · Keywords → Brief → Write",
+      where: "Growth → Sync all · Keywords → Brief → Write",
       how: `Sync to pull GSC metrics for “${kw}”. If still empty, create a dedicated post: Brief → Write with this as the focus keyword.`,
       tip:
         suggestionTip ||
@@ -164,17 +185,14 @@ export function keywordRowGuidance(
     return {
       where: "Editor → Update post · SEO Checks → Re-run · Sync",
       how: `Refresh meta/title for “${kw}”, add comparison or FAQ block, fix failing SEO Checks, then Sync.`,
-      tip:
-        suggestionTip ||
-        "Use refresh when position worsens or CTR stalls despite impressions.",
+      tip: suggestionTip || "Use refresh when position worsens or CTR stalls despite impressions.",
     };
   }
   return {
     where: "Live URL · Suggestions · internal links from cluster posts",
     how: `Watch Suggestions for CTR/position issues on “${kw}”. Keep seasonal fee examples fresh and link from pillar/cluster posts.`,
     tip:
-      suggestionTip ||
-      "Live pages need ongoing internal links — orphan URLs lose rankings fast.",
+      suggestionTip || "Live pages need ongoing internal links — orphan URLs lose rankings fast.",
   };
 }
 

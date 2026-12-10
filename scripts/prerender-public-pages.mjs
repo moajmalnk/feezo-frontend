@@ -11,6 +11,28 @@ const root = path.resolve(__dirname, "..");
 const dist = path.join(root, "dist");
 
 const SITE = "https://www.feezo.app";
+
+// Shared with src/lib/seo/entityGraph.ts + public-pages.ts (same JSON = same @graph / copy).
+const ENTITIES = JSON.parse(await readFile(path.join(root, "src/lib/seo/entity-graph.json"), "utf8"));
+const TRUST_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/trust-pages-content.json"), "utf8"));
+const ORG_ID = ENTITIES.organization["@id"];
+const WEBSITE_ID = ENTITIES.website["@id"];
+
+/** Mirror of buildEntityGraph(): site entities + page nodes, one script, deduped by @id. */
+function entityGraph(blocks) {
+  const nodes = [];
+  const seen = new Set();
+  for (const node of [ENTITIES.organization, ENTITIES.website, ENTITIES.software, ...blocks]) {
+    const { "@context": _ctx, ...rest } = node;
+    const id = typeof rest["@id"] === "string" ? rest["@id"] : null;
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    nodes.push(rest);
+  }
+  return { "@context": "https://schema.org", "@graph": nodes };
+}
 const OG_IMAGE = `${SITE}/og/feezo-share.jpg`;
 
 const BRAND = {
@@ -76,64 +98,6 @@ function esc(s) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-const POSTAL_ADDRESS = {
-  "@type": "PostalAddress",
-  streetAddress: "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
-  addressLocality: "Malappuram",
-  addressRegion: "Kerala",
-  postalCode: "673641",
-  addressCountry: "IN",
-};
-
-/** Homepage-only Corporation schema (not sitewide). */
-function corporationLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Corporation",
-    name: "Feezo",
-    url: `${SITE}/`,
-    logo: `${SITE}${BRAND.mark}`,
-    contactPoint: {
-      "@type": "ContactPoint",
-      telephone: "+91-94473-39048",
-      email: "info@feezo.app",
-      contactType: "customer service",
-      areaServed: ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
-      availableLanguage: ["English", "Malayalam"],
-    },
-    sameAs: ["https://www.instagram.com/feezo.app/"],
-  };
-}
-
-function websiteLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "Feezo",
-    url: `${SITE}/`,
-  };
-}
-
-function softwareLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Feezo",
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Android, iOS, Web",
-    url: `${SITE}/`,
-    description:
-      "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts.",
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "INR",
-      description: "14-day free trial",
-    },
-    publisher: { "@type": "Organization", name: BRAND.operator },
-  };
 }
 
 function faqPageLd(items) {
@@ -245,13 +209,7 @@ function contactPageLd() {
     url: `${SITE}/contact`,
     description:
       "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
-    mainEntity: {
-      "@type": "Organization",
-      name: BRAND.name,
-      telephone: BRAND.phoneE164,
-      email: BRAND.email,
-      address: POSTAL_ADDRESS,
-    },
+    mainEntity: { "@id": ORG_ID },
   };
 }
 
@@ -269,12 +227,9 @@ function headTags({
   const robots = noindex
     ? `<meta name="robots" content="noindex, nofollow" />`
     : `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />`;
-  const ld = (jsonLd || [])
-    .map(
-      (block) =>
-        `<script type="application/ld+json">${JSON.stringify(block).replace(/</g, "\\u003c")}</script>`,
-    )
-    .join("\n    ");
+  const ld = jsonLd?.length
+    ? `<script type="application/ld+json">${JSON.stringify(entityGraph(jsonLd)).replace(/</g, "\\u003c")}</script>`
+    : "";
   // Keep SEO meta near the top of <head> so view-source matches crawler-first pages (Albedo-style).
   return `<title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
@@ -610,7 +565,8 @@ function blogBody() {
   return seoShell(`
   <h1 style="margin:0;font-size:2rem">School Fee Management Blog: Receipts, Reminders &amp; Accounts</h1>
   <p style="margin:1rem 0 0;color:#3f3f46">Practical guides for schools and academies in Kerala, India and the Gulf collecting fees, issuing online receipts, and running school accounts with Feezo.</p>
-  <p style="margin:1.25rem 0 0"><a href="/blog">Browse the Feezo blog</a> · <a href="/pricing">Pricing</a> · <a href="/contact">Contact</a></p>
+  <!--feezo-blog-list-->
+  <p style="margin:1.25rem 0 0"><a href="/pricing">Pricing</a> · <a href="/features">Features</a> · <a href="/contact">Contact</a></p>
 `);
 }
 
@@ -828,7 +784,7 @@ function locationPageSeo(page) {
         description: page.description,
         inLanguage: "en",
         dateModified: "2026-12-08",
-        isPartOf: { "@type": "WebSite", name: "Feezo", url: `${SITE}/` },
+        isPartOf: { "@id": WEBSITE_ID },
         about: { "@type": "Thing", name: page.primaryKeyword },
         primaryImageOfPage: { "@type": "ImageObject", url: OG_IMAGE },
         speakable: {
@@ -857,12 +813,8 @@ function locationPageSeo(page) {
           description: "14-day free trial",
           url: `${SITE}/signup/school`,
         },
-        publisher: {
-          "@type": "Organization",
-          name: BRAND.operator,
-          url: SITE,
-          address: POSTAL_ADDRESS,
-        },
+        publisher: { "@id": ORG_ID },
+        isRelatedTo: { "@id": ENTITIES.software["@id"] },
       },
       faqPageLd(page.faq),
     ],
@@ -1323,7 +1275,7 @@ const pages = {
     ogDescription:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
-    jsonLd: [corporationLd(), websiteLd(), softwareLd(), faqPageLd(HOME_FAQ)],
+    jsonLd: [faqPageLd(HOME_FAQ)],
   },
   whyFeezo: pageSeo(
     "/why-feezo",
@@ -1363,10 +1315,11 @@ const pages = {
     "Pricing",
     [faqPageLd(PRICING_FAQ)],
   ),
+  // Must match BlogIndexPage applyDocumentSeo so the title doesn't flip after hydration.
   blog: pageSeo(
     "/blog",
-    "School Fee Management Blog | Receipts, Reminders & Accounts | Feezo",
-    "Guides on school fee collection, online receipts, parent reminders and school accounts for offices in Kerala, India and the Gulf — from the Feezo team.",
+    "Feezo Blog | School Fee Management Insights",
+    "Guides and insights on school fee collection, receipts, reminders, and accounts from the Feezo team.",
     "Blog",
   ),
   download: pageSeo(
@@ -1404,7 +1357,7 @@ const pages = {
         description: LOCATION_HUB.description,
         inLanguage: "en",
         dateModified: "2026-12-08",
-        isPartOf: { "@type": "WebSite", name: "Feezo", url: `${SITE}/` },
+        isPartOf: { "@id": WEBSITE_ID },
         about: {
           "@type": "SoftwareApplication",
           name: "Feezo",
@@ -1431,6 +1384,96 @@ const pages = {
     ],
   ),
 };
+
+function trustPageSeo(page, type) {
+  const canonical = `${SITE}${page.path}`;
+  return pageSeo(page.path, page.title, page.description, page.crumb, [
+    {
+      "@type": type,
+      "@id": `${canonical}#webpage`,
+      url: canonical,
+      name: page.title,
+      description: page.description,
+      inLanguage: "en-IN",
+      dateModified: TRUST_PAGES.updated,
+      isPartOf: { "@id": WEBSITE_ID },
+      about: { "@id": ORG_ID },
+      publisher: { "@id": ORG_ID },
+    },
+  ]);
+}
+
+function trustPageBody(page) {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(page.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(page.intro)}</p>
+  ${page.sections
+    .map(
+      (section) =>
+        `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(section.h2)}</h2>${
+          section.body ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${esc(section.body)}</p>` : ""
+        }${
+          section.items
+            ? `<ul style="margin:0.75rem 0 0;padding-left:1.25rem">${section.items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+            : ""
+        }`,
+    )
+    .join("\n  ")}
+  <p style="margin:1.25rem 0 0">${page.links.map((link) => `<a href="${link.href}">${esc(link.label)}</a>`).join(" · ")}</p>
+  <p style="margin:1rem 0 0;font-size:0.85rem;color:#64748b">Last updated ${esc(TRUST_PAGES.updated)}</p>
+`);
+}
+
+/** Keep in sync with LEGAL_PAGE_SEO in src/lib/seo/public-pages.ts. */
+const LEGAL_PAGES = [
+  {
+    path: "/privacy",
+    crumb: "Privacy Policy",
+    title: "Privacy Policy | Feezo School Fee Software",
+    description:
+      "How Feezo collects, uses, stores and protects school, staff and parent information across the Feezo website, web app and iOS and Android apps.",
+  },
+  {
+    path: "/terms",
+    crumb: "Terms of Use",
+    title: "Terms of Use | Feezo School Fee Software",
+    description:
+      "The terms that govern access to and use of Feezo school fee management software by schools, staff, parents and other authorised users.",
+  },
+  {
+    path: "/refund-policy",
+    crumb: "Refund Policy",
+    title: "Refund Policy | Feezo Plans & Free Trial",
+    description:
+      "How the Feezo 14-day free trial, monthly and annual subscriptions, cancellations and refunds work for school and academy plans.",
+  },
+  {
+    path: "/payment-policy",
+    crumb: "Payment Policy",
+    title: "Payment Policy | Feezo Billing & Settlements",
+    description:
+      "How payments, billing, invoices and settlements work on Feezo, including fee payments collected by schools and subscription billing by MAC ADZ.",
+  },
+  {
+    path: "/data-deletion",
+    crumb: "Data Deletion",
+    title: "Account & Data Deletion | Feezo",
+    description:
+      "Request deletion of your Feezo login and associated personal data: what is deleted, what schools must retain, and how to submit a request.",
+  },
+];
+
+function legalBody(page) {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem">${esc(page.crumb)}</h1>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.description)}</p>
+  <p style="margin:1.25rem 0 0">
+    ${LEGAL_PAGES.filter((p) => p.path !== page.path)
+      .map((p) => `<a href="${p.path}">${esc(p.crumb)}</a>`)
+      .join(" · ")}
+  </p>
+`);
+}
 
 async function writeRoute(base, routePath, seo, bodyHtml) {
   const dir = path.join(dist, routePath.replace(/^\//, ""));
@@ -1460,8 +1503,23 @@ async function main() {
   await writeRoute(base, "/support", pages.support, supportBody());
   await writeRoute(base, "/download", pages.download, downloadBody());
   await writeRoute(base, "/where-we-serve", pages.whereWeServe, whereWeServeBody());
+  await writeRoute(base, "/about", trustPageSeo(TRUST_PAGES.about, "AboutPage"), trustPageBody(TRUST_PAGES.about));
+  await writeRoute(
+    base,
+    "/editorial-policy",
+    trustPageSeo(TRUST_PAGES.editorialPolicy, "WebPage"),
+    trustPageBody(TRUST_PAGES.editorialPolicy),
+  );
   for (const location of LOCATION_COUNTRIES) {
     await writeRoute(base, location.path, locationPageSeo(location), locationCountryBody(location));
+  }
+  for (const legal of LEGAL_PAGES) {
+    await writeRoute(
+      base,
+      legal.path,
+      pageSeo(legal.path, legal.title, legal.description, legal.crumb),
+      legalBody(legal),
+    );
   }
 
   const notFound = `<!doctype html>
@@ -1471,7 +1529,6 @@ async function main() {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Page not found · Feezo</title>
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="canonical" href="${SITE}/404" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       html,body{margin:0;background:#fff;color:#1a1c2c}
@@ -1486,7 +1543,7 @@ async function main() {
   await unlink(path.join(dist, "404.html")).catch(() => undefined);
 
   console.log(
-    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /blog, /contact, /support, /download, /where-we-serve, location pages, not-found.html",
+    "Prerendered public pages: /, /why-feezo, /who-is-feezo-for, /product, /features, /setup, /pricing, /blog, /contact, /support, /download, /where-we-serve, /about, /editorial-policy, location pages, legal pages, not-found.html",
   );
 }
 

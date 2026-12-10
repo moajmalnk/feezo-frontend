@@ -1,0 +1,89 @@
+/**
+ * Connected schema.org graph: every page emits one `@graph` script whose nodes reference
+ * stable `@id`s for the organization, website, software and people.
+ * Edge-safe (no DOM / API client imports) — used by the app, middleware and blog renderers.
+ */
+import entities from "./entity-graph.json";
+
+export const SITE_ORIGIN_FOR_GRAPH = "https://www.feezo.app";
+
+export const ENTITY_IDS = {
+  organization: `${SITE_ORIGIN_FOR_GRAPH}/#organization`,
+  website: `${SITE_ORIGIN_FOR_GRAPH}/#website`,
+  software: `${SITE_ORIGIN_FOR_GRAPH}/#software`,
+  logo: `${SITE_ORIGIN_FOR_GRAPH}/#logo`,
+  blog: `${SITE_ORIGIN_FOR_GRAPH}/blog#blog`,
+} as const;
+
+export type LdNode = Record<string, unknown>;
+
+export function authorPageUrl(slug: string): string {
+  return `${SITE_ORIGIN_FOR_GRAPH}/author/${encodeURIComponent(slug)}`;
+}
+
+export function personId(slug: string): string {
+  return `${authorPageUrl(slug)}/#person`;
+}
+
+export function articleId(canonical: string): string {
+  return `${canonical.replace(/\/+$/, "")}/#article`;
+}
+
+/** Organization, WebSite (with SearchAction) and SoftwareApplication nodes. */
+export function siteEntityNodes(): LdNode[] {
+  return [entities.organization, entities.website, entities.software].map((node) => ({ ...node }));
+}
+
+export type PersonInput = {
+  slug?: string;
+  name: string;
+  role?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  linkedinUrl?: string | null;
+  credentials?: string | null;
+};
+
+export function personNode(person: PersonInput): LdNode {
+  const node: LdNode = {
+    "@type": "Person",
+    name: person.name,
+    worksFor: { "@id": ENTITY_IDS.organization },
+  };
+  if (person.slug) {
+    node["@id"] = personId(person.slug);
+    node.url = authorPageUrl(person.slug);
+  }
+  if (person.role) node.jobTitle = person.role;
+  if (person.bio) node.description = person.bio;
+  if (person.avatarUrl) node.image = person.avatarUrl;
+  if (person.linkedinUrl) node.sameAs = [person.linkedinUrl];
+  if (person.credentials) node.hasCredential = { "@type": "EducationalOccupationalCredential", name: person.credentials };
+  return node;
+}
+
+/**
+ * Merge page nodes with the sitewide entities into one graph.
+ * Strips per-node `@context`, and drops page nodes that duplicate a site entity `@id`.
+ */
+export function buildEntityGraph(pageNodes: LdNode[], includeSite = true): LdNode {
+  const nodes: LdNode[] = [];
+  const seen = new Set<string>();
+  const push = (node: LdNode) => {
+    const { "@context": _ctx, ...rest } = node;
+    const id = typeof rest["@id"] === "string" ? (rest["@id"] as string) : null;
+    if (id) {
+      if (seen.has(id)) return;
+      seen.add(id);
+    }
+    nodes.push(rest);
+  };
+  if (includeSite) siteEntityNodes().forEach(push);
+  pageNodes.forEach(push);
+  return { "@context": "https://schema.org", "@graph": nodes };
+}
+
+export function entityGraphScript(pageNodes: LdNode[], includeSite = true): string {
+  const graph = buildEntityGraph(pageNodes, includeSite);
+  return `<script type="application/ld+json">${JSON.stringify(graph).replace(/</g, "\\u003c")}</script>`;
+}

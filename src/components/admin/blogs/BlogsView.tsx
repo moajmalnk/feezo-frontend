@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Trash2,
   Tag,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -41,6 +42,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { BlogAuthorsDialog } from "@/components/admin/blogs/BlogAuthorsDialog";
 import { BlogsViewSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import {
   activateBlogCategory,
@@ -146,6 +148,7 @@ export function BlogsView() {
   const hasLoadedOnceRef = useRef(false);
 
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [authorsOpen, setAuthorsOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<BlogCategory | null>(null);
   const [categoryName, setCategoryName] = useState("");
   const [categoryDesc, setCategoryDesc] = useState("");
@@ -345,6 +348,15 @@ export function BlogsView() {
           >
             <Tag className="mr-1.5 h-4 w-4" />
             Add Category
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-full"
+            onClick={() => setAuthorsOpen(true)}
+          >
+            <UserRound className="mr-1.5 h-4 w-4" />
+            Authors
           </Button>
           <Button
             type="button"
@@ -856,6 +868,7 @@ export function BlogsView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <BlogAuthorsDialog open={authorsOpen} onOpenChange={setAuthorsOpen} />
     </div>
   );
 }

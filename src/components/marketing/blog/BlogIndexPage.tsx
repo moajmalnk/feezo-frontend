@@ -17,6 +17,7 @@ import {
   type BlogCategory,
 } from "@/lib/api/blogs";
 import { resolveMediaUrl } from "@/lib/media";
+import { blogPublishedAt, buildBlogIndexGraphNodes } from "@/lib/seo/blogBotHtml";
 import { applyDocumentSeo, SITE_ORIGIN } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
@@ -68,16 +69,31 @@ const categoryContentClass =
 const categoryItemClass =
   "cursor-pointer rounded-xl py-2.5 pl-3 pr-8 text-sm focus:bg-[var(--mkt-soft)] focus:text-[var(--mkt-ink)] data-[state=checked]:bg-[var(--mkt-soft)] data-[state=checked]:font-semibold";
 
-export function BlogIndexPage() {
+export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) {
   const [blogs, setBlogs] = useState<BlogAdmin[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [search, setSearch] = useState("");
+  // Seeded from /blog?q= (WebSite SearchAction target).
+  const [search, setSearch] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  const isUnfilteredFirstPage = page === 1 && !search.trim() && !category;
+
   useEffect(() => {
+    const blogLd =
+      isUnfilteredFirstPage && blogs.length > 0
+        ? buildBlogIndexGraphNodes(
+            blogs.map((b) => ({
+              title: b.title,
+              slug: b.slug,
+              publishedAt: blogPublishedAt(b),
+              updatedAt: b.updatedAt,
+              faqs: [],
+            })),
+          )
+        : [];
     applyDocumentSeo({
       path: "/blog",
       canonical: `${SITE_ORIGIN}/blog`,
@@ -89,10 +105,12 @@ export function BlogIndexPage() {
         "Guides and insights on school fee collection, receipts, reminders, and accounts.",
       ogUrl: `${SITE_ORIGIN}/blog`,
       ogImage: `${SITE_ORIGIN}/og/feezo-share.jpg`,
+      // Internal search result views are thin duplicates of /blog.
+      noindex: Boolean(search.trim()),
       jsonLd: [
         {
-          "@context": "https://schema.org/",
           "@type": "BreadcrumbList",
+          "@id": `${SITE_ORIGIN}/blog#breadcrumb`,
           itemListElement: [
             {
               "@type": "ListItem",
@@ -108,9 +126,10 @@ export function BlogIndexPage() {
             },
           ],
         },
+        ...blogLd,
       ],
     });
-  }, []);
+  }, [blogs, isUnfilteredFirstPage, search]);
 
   useEffect(() => {
     void fetchPublicBlogCategories().then(setCategories).catch(() => setCategories([]));

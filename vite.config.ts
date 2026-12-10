@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_BUILD_ID__: JSON.stringify(mode === "production" ? buildId : "dev"),
+      __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     },
     server: {
       host: "::",

@@ -24,6 +24,10 @@ export type BlogDraftSnapshot = {
   blocks: ContentBlockPayload[];
   faqs: BlogFAQPayload[];
   leadPopup: LeadPopupPayload;
+  postType?: string;
+  showToc?: boolean;
+  authorId?: string;
+  reviewedById?: string;
 };
 
 const MAX_STACK = 80;

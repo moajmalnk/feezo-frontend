@@ -24,12 +24,16 @@ import { toast } from "sonner";
 
 import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import { BlogOnPageSeoPanel } from "./BlogOnPageSeoPanel";
+import { BlogLinkSuggestions } from "./BlogLinkSuggestions";
+import { BlogPublishChecklist } from "./BlogPublishChecklist";
 import { BlogTableEditor } from "@/components/admin/blogs/BlogTableEditor";
+import { gradeBlogSeo } from "./blogSeoGradeLogic";
 import {
-  gradeBlogSeo,
-  scrollToSeoFix,
-  SEO_FIX_WHERE,
-} from "./blogSeoGradeLogic";
+  BLOG_GATE,
+  evaluatePublishGate,
+  normalizePostType,
+  type PublishGateFailure,
+} from "./blogPublishGate";
 import {
   BLOG_SERP_TITLE_MAX,
   blogMetaTitleBudget,
@@ -75,13 +79,16 @@ import {
   createBlogCategory,
   fetchAdminBlogCategories,
   fetchAdminBlogDetail,
+  fetchBlogAuthors,
   fetchBlogCtaSubmissions,
   fetchBlogLeadSubmissions,
   slugifyBlogTitle,
   updateAdminBlog,
   uploadBlogAsset,
   type BlogAdminPayload,
+  type BlogAuthorProfile,
   type BlogCategory,
+  type BlogPostType,
   type BlogFAQPayload,
   type BlogSubmissionRow,
   type ContentBlockCTAPayload,
@@ -475,6 +482,12 @@ export function BlogEditorView({
   const [blocks, setBlocks] = useState<ContentBlockPayload[]>([emptyBlock(0)]);
   const [faqs, setFaqs] = useState<BlogFAQPayload[]>([]);
   const [leadPopup, setLeadPopup] = useState<LeadPopupPayload>(emptyPopup());
+  const [postType, setPostType] = useState<BlogPostType>("standard");
+  const [showToc, setShowToc] = useState(true);
+  /** "" = default SEO byline (no author entity). */
+  const [authorId, setAuthorId] = useState("");
+  const [reviewedById, setReviewedById] = useState("");
+  const [authors, setAuthors] = useState<BlogAuthorProfile[]>([]);
   const [showLeads, setShowLeads] = useState(false);
   const [leadRows, setLeadRows] = useState<BlogSubmissionRow[]>([]);
   const [ctaRows, setCtaRows] = useState<BlogSubmissionRow[]>([]);
@@ -498,6 +511,9 @@ export function BlogEditorView({
         toast.error(err instanceof ApiError ? err.message : "Failed to load categories");
       }
     })();
+    void fetchBlogAuthors()
+      .then(setAuthors)
+      .catch(() => setAuthors([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -534,6 +550,10 @@ export function BlogEditorView({
         );
         setFaqs(blog.faqs?.map((f, i) => ({ ...f, order: i })) || []);
         setLeadPopup(blog.leadPopup || emptyPopup());
+        setPostType(blog.postType || "standard");
+        setShowToc(blog.showToc !== false);
+        setAuthorId(blog.authorId ? String(blog.authorId) : "");
+        setReviewedById(blog.reviewedById ? String(blog.reviewedById) : "");
         setBaseline(
           JSON.stringify({
             title: blog.title,
@@ -555,6 +575,10 @@ export function BlogEditorView({
               : [emptyBlock(0)],
             faqs: blog.faqs?.map((f, i) => ({ ...f, order: i })) || [],
             leadPopup: blog.leadPopup || emptyPopup(),
+            postType: blog.postType || "standard",
+            showToc: blog.showToc !== false,
+            authorId: blog.authorId ? String(blog.authorId) : "",
+            reviewedById: blog.reviewedById ? String(blog.reviewedById) : "",
           }),
         );
       } catch (err) {
@@ -608,6 +632,10 @@ export function BlogEditorView({
         blocks: [emptyBlock(0)],
         faqs: [],
         leadPopup: emptyPopup(),
+        postType: "standard",
+        showToc: true,
+        authorId: "",
+        reviewedById: "",
       }),
     );
   }, [isNew, loading, categoryId, baseline]);
@@ -690,6 +718,10 @@ export function BlogEditorView({
     contentBlocks: blocks.map((b, i) => ({ ...b, order: i })),
     faqs: faqs.map((f, i) => ({ ...f, order: i })),
     leadPopup,
+    postType,
+    showToc,
+    authorId: authorId ? Number(authorId) : null,
+    reviewedById: reviewedById ? Number(reviewedById) : null,
   });
 
   const draftSnapshot = useMemo(
@@ -712,6 +744,10 @@ export function BlogEditorView({
         blocks,
         faqs,
         leadPopup,
+        postType,
+        showToc,
+        authorId,
+        reviewedById,
       }),
     [
       title,
@@ -731,6 +767,10 @@ export function BlogEditorView({
       blocks,
       faqs,
       leadPopup,
+      postType,
+      showToc,
+      authorId,
+      reviewedById,
     ],
   );
 
@@ -763,6 +803,10 @@ export function BlogEditorView({
     setBlocks(draft.blocks);
     setFaqs(draft.faqs);
     setLeadPopup(draft.leadPopup);
+    setPostType(normalizePostType(draft.postType));
+    setShowToc(draft.showToc !== false);
+    setAuthorId(draft.authorId ?? "");
+    setReviewedById(draft.reviewedById ?? "");
   }, []);
 
   const { canUndo, canRedo, undo, redo } = useBlogDraftHistory(
@@ -872,16 +916,59 @@ export function BlogEditorView({
     ],
   );
 
-  const canPublish = seoGrade.failCount === 0;
+  /**
+   * DB-only failures from the last 422, keyed on the input that failed so they clear
+   * as soon as the editor changes that input.
+   */
+  const [serverGate, setServerGate] = useState<{
+    slugTakenFor: string | null;
+    keywordConflict: { keyword: string; title: string; slug: string } | null;
+    brokenLinks: string[];
+  }>({ slugTakenFor: null, keywordConflict: null, brokenLinks: [] });
 
-  // Never leave the Published switch on while SEO fails are open.
-  useEffect(() => {
-    if (published && !canPublish) {
-      setPublished(false);
-    }
-  }, [published, canPublish]);
+  const publishGate = useMemo(() => {
+    const kw = focusKeyword.toLowerCase().replace(/\s+/g, " ").trim();
+    return evaluatePublishGate({
+      title,
+      slug,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      thumbnail,
+      thumbnailAlt,
+      blocks,
+      leadPopup,
+      postType,
+      showToc,
+      slugTaken: serverGate.slugTakenFor !== null && serverGate.slugTakenFor === slug.trim(),
+      keywordConflict:
+        serverGate.keywordConflict && serverGate.keywordConflict.keyword === kw
+          ? serverGate.keywordConflict
+          : null,
+      brokenLinks: serverGate.brokenLinks,
+    });
+  }, [
+      title,
+      slug,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      thumbnail,
+      thumbnailAlt,
+      blocks,
+      leadPopup,
+      postType,
+      showToc,
+      serverGate,
+  ]);
+  const gateFailCount = publishGate.filter((c) => !c.passed).length;
+  const canPublish = gateFailCount === 0;
 
-  const save = async (): Promise<boolean> => {
+  /**
+   * "draft" always saves (and unpublishes a live post). "publish" requires every gate
+   * check to pass; the server re-validates and answers 422 `publish_gate_failed`.
+   */
+  const save = async (mode: "draft" | "publish" = published ? "publish" : "draft"): Promise<boolean> => {
     if (!title.trim()) {
       toast.error("Title is required");
       return false;
@@ -890,20 +977,16 @@ export function BlogEditorView({
       toast.error("Select a category");
       return false;
     }
-
-    // Drafts always save. Publish only when the grader has zero fails.
-    const wantedPublish = published;
-    const willPublish = wantedPublish && canPublish;
-    const blockedPublish = wantedPublish && !canPublish;
-
-    if (blockedPublish) {
-      toast.warning(
-        `Saved as draft — fix ${seoGrade.failCount} SEO fail${seoGrade.failCount === 1 ? "" : "s"} before publishing`,
+    const willPublish = mode === "publish";
+    if (willPublish && !canPublish) {
+      toast.error(
+        `Fix ${gateFailCount} SEO readiness check${gateFailCount === 1 ? "" : "s"} before publishing — Save draft still works`,
       );
-      setPublished(false);
-    } else if (willPublish && seoGrade.score < 75) {
+      return false;
+    }
+    if (willPublish && seoGrade.score < 75) {
       toast.warning(
-        `SEO score ${seoGrade.score}/100 — published, but rankings/CTR stay weak until warnings improve`,
+        `SEO score ${seoGrade.score}/100 — publishing, but rankings/CTR stay weak until warnings improve`,
       );
     }
 
@@ -912,13 +995,8 @@ export function BlogEditorView({
       const payload = { ...buildPayload(), published: willPublish };
       if (isNew) {
         const created = await createAdminBlog(payload);
-        toast.success(
-          willPublish
-            ? "Blog published — SEO automation queued"
-            : blockedPublish
-              ? "Draft saved (publish blocked by SEO fails)"
-              : "Blog draft created",
-        );
+        toast.success(willPublish ? "Blog published — SEO automation queued" : "Blog draft created");
+        setPublished(willPublish);
         markClean({ published: willPublish });
         allowLeaveRef.current = true;
         navigate({
@@ -928,21 +1006,63 @@ export function BlogEditorView({
         });
       } else if (routeBlogId) {
         await updateAdminBlog(routeBlogId, payload);
-        if (!blockedPublish) {
-          toast.success(
-            willPublish
-              ? "Saved — publish SEO checks will run automatically"
-              : "Changes saved",
-          );
-        }
+        toast.success(
+          willPublish
+            ? published
+              ? "Live post updated — SEO checks will run automatically"
+              : "Blog published — SEO automation queued"
+            : published
+              ? "Moved to draft — post is no longer live"
+              : "Draft saved",
+        );
+        setPublished(willPublish);
         markClean({ published: willPublish });
       }
       return true;
     } catch (err) {
+      if (err instanceof ApiError && err.code === "publish_gate_failed") {
+        handlePublishGateRejection(err);
+        return false;
+      }
       toast.error(err instanceof ApiError ? err.message : "Could not save blog");
       return false;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePublishGateRejection = (err: ApiError) => {
+    const failures = (err.details?.failures as PublishGateFailure[] | undefined) ?? [];
+    const savedBlog = err.details?.blog as { id: number; publicId?: string } | undefined;
+    const byId = new Map(failures.map((f) => [f.id, f]));
+    const conflictCtx = byId.get("keyword_cannibalization")?.context as
+      | { keyword: string; title: string; slug: string }
+      | undefined;
+    const brokenCtx = byId.get("broken_internal_links")?.context as
+      | { paths?: string[] }
+      | undefined;
+    setServerGate({
+      slugTakenFor: byId.has("slug_unique") ? slug.trim() : null,
+      keywordConflict: conflictCtx ?? null,
+      brokenLinks: brokenCtx?.paths ?? [],
+    });
+    const summary = failures.map((f) => f.label).join(" · ");
+    if (savedBlog) {
+      // Server saved the edits as a draft.
+      toast.warning(err.message, { description: summary });
+      setPublished(false);
+      markClean({ published: false });
+      if (isNew) {
+        allowLeaveRef.current = true;
+        navigate({
+          to: "/super-admin/blogs/$blogId",
+          params: { blogId: savedBlog.publicId || String(savedBlog.id) },
+          replace: true,
+        });
+      }
+    } else {
+      // Live post: nothing saved, live version unchanged.
+      toast.error(err.message, { description: summary });
     }
   };
 
@@ -1161,7 +1281,8 @@ export function BlogEditorView({
         <ul className="mt-2 space-y-1.5 leading-relaxed">
           <li className="flex gap-2">
             <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#0F766E]" />
-            Drafts always save. Fails block publish; warnings still soften CTR after go-live.
+            Drafts always save. Publish unlocks only when every SEO readiness check passes (one
+            H1, meta lengths, keyword placement, 600+ words, alt text, links, lead form).
           </li>
           <li className="flex gap-2">
             <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#0F766E]" />
@@ -1266,31 +1387,22 @@ export function BlogEditorView({
         </div>
         <div className="space-y-2">
           <div className="flex flex-wrap gap-6">
-            <div className="flex items-center gap-3">
-              <Switch
-                checked={published && canPublish}
-                disabled={!canPublish}
-                onCheckedChange={(next) => {
-                  if (next && !canPublish) {
-                    toast.error(
-                      `Fix ${seoGrade.failCount} SEO fail${seoGrade.failCount === 1 ? "" : "s"} before publishing — you can still save a draft`,
-                    );
-                    return;
-                  }
-                  setPublished(next);
-                }}
-                id="published"
-              />
-              <Label
-                htmlFor="published"
+            <div className="flex items-center gap-2 text-sm">
+              <span
                 className={cn(
-                  "font-normal",
-                  !canPublish && "text-black/45",
+                  "inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold",
+                  published ? "bg-emerald-50 text-emerald-800" : "bg-black/[0.05] text-black/60",
                 )}
               >
-                Published — visible to readers
-                {!canPublish ? " (locked)" : ""}
-              </Label>
+                {published ? "Live" : "Draft"}
+              </span>
+              <span className="text-[12px] text-black/50">
+                {published
+                  ? "Visible to readers · use Update or Move to draft below"
+                  : canPublish
+                    ? "All checks pass · Publish is unlocked"
+                    : `Publish locked · ${gateFailCount} check${gateFailCount === 1 ? "" : "s"} failing`}
+              </span>
             </div>
             <div className="flex items-center gap-3">
               <Switch checked={featured} onCheckedChange={setFeatured} id="featured" />
@@ -1298,93 +1410,83 @@ export function BlogEditorView({
                 Featured — highlight in featured sections
               </Label>
             </div>
-          </div>
-          {!canPublish ? (
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-[12px] font-semibold text-amber-950">
-                  {seoGrade.failCount} SEO fail
-                  {seoGrade.failCount === 1 ? "" : "s"} · how & where to fix
-                </p>
-                <p className="text-[11px] text-amber-900/65">
-                  Drafts still save · publish unlocks at 0 fails
-                </p>
-              </div>
-              <ol className="mt-2.5 space-y-2.5">
-                {seoGrade.checks
-                  .filter((c) => c.status === "fail")
-                  .map((item, idx) => {
-                    const where = SEO_FIX_WHERE[item.id];
-                    return (
-                      <li
-                        key={item.id}
-                        className="rounded-xl border border-amber-200/70 bg-white/80 px-3 py-2.5"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-[12px] font-semibold text-amber-950">
-                              <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-200/90 text-[10px] font-bold text-amber-950">
-                                {idx + 1}
-                              </span>
-                              {item.label}
-                            </p>
-                            {where ? (
-                              <p className="mt-1 text-[11px] font-medium text-[#0F766E]">
-                                Where: {where.section} → {where.field}
-                              </p>
-                            ) : null}
-                            <p className="mt-1 text-[12px] leading-snug text-amber-950/75">
-                              How: {item.fix || item.message}
-                            </p>
-                            {item.id === "word_count" ? (
-                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
-                                Now: {seoGrade.wordCount}/600 words
-                              </p>
-                            ) : null}
-                            {item.id === "internal_links" ? (
-                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
-                                Now: {seoGrade.internalLinkCount} internal link
-                                {seoGrade.internalLinkCount === 1 ? "" : "s"}
-                              </p>
-                            ) : null}
-                            {item.id === "title_keyword" && focusKeyword.trim() ? (
-                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
-                                Now:{" "}
-                                {keywordIdx < 0
-                                  ? "keyword missing from title"
-                                  : `at char ${keywordIdx + 1} (need ≤40)`}
-                              </p>
-                            ) : null}
-                            {item.id === "headings" ? (
-                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
-                                Now: {seoGrade.h2Count} H2 / block titles
-                              </p>
-                            ) : null}
-                            {item.id === "faqs" ? (
-                              <p className="mt-1 text-[11px] font-semibold tabular-nums text-amber-950/70">
-                                Now: {completeFaqCount} complete FAQ
-                                {completeFaqCount === 1 ? "" : "s"}
-                              </p>
-                            ) : null}
-                          </div>
-                          {where ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 shrink-0 rounded-full border-amber-300/80 bg-white px-2.5 text-[11px] text-amber-950 hover:bg-amber-50"
-                              onClick={() => scrollToSeoFix(where.anchor)}
-                            >
-                              Go there
-                            </Button>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-              </ol>
+            <div className="flex items-center gap-3">
+              <Switch checked={showToc} onCheckedChange={setShowToc} id="show-toc" />
+              <Label htmlFor="show-toc" className="font-normal">
+                Table of contents — required for {BLOG_GATE.tocMinWords}+ words or{" "}
+                {BLOG_GATE.tocMinH2}+ H2s
+              </Label>
             </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Post type</Label>
+              <Select value={postType} onValueChange={(v) => setPostType(normalizePostType(v))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="standard">
+                    Standard · {BLOG_GATE.minWordsByType.standard}+ words
+                  </SelectItem>
+                  <SelectItem value="glossary">
+                    Glossary · {BLOG_GATE.minWordsByType.glossary}+ words
+                  </SelectItem>
+                  <SelectItem value="pillar">
+                    Pillar guide · {BLOG_GATE.minWordsByType.pillar}+ words
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Author</Label>
+              <Select
+                value={authorId || "none"}
+                onValueChange={(v) => setAuthorId(v === "none" ? "" : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Default SEO byline</SelectItem>
+                  {authors.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {a.name}
+                      {a.role ? ` · ${a.role}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Reviewed by</Label>
+              <Select
+                value={reviewedById || "none"}
+                onValueChange={(v) => setReviewedById(v === "none" ? "" : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No reviewer</SelectItem>
+                  {authors
+                    .filter((a) => String(a.id) !== authorId)
+                    .map((a) => (
+                      <SelectItem key={a.id} value={String(a.id)}>
+                        {a.name}
+                        {a.credentials ? ` · ${a.credentials}` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {authors.length === 0 ? (
+            <p className="text-[11px] text-black/45">
+              Add author profiles under Blogs → Authors to show a linked byline and reviewer.
+            </p>
           ) : null}
+          <BlogPublishChecklist checks={publishGate} className="xl:hidden" />
         </div>
         <div className="space-y-1.5">
           <LabelWithCount
@@ -2505,7 +2607,12 @@ export function BlogEditorView({
       </div>
 
       <aside className="hidden min-h-0 min-w-0 xl:block xl:overflow-hidden">
-        <div className="h-full max-h-full overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <div className="h-full max-h-full space-y-4 overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <BlogPublishChecklist checks={publishGate} />
+          <BlogLinkSuggestions
+            seedQuery={focusKeyword.trim() || title.trim()}
+            excludeId={numericBlogId}
+          />
           <BlogOnPageSeoPanel
             grade={seoGrade}
             published={published}
@@ -2573,9 +2680,9 @@ export function BlogEditorView({
               <p className="truncate text-[11px] font-medium text-white/75">
                 {canPublish
                   ? seoGrade.warnCount > 0
-                    ? `${seoGrade.warnCount} warn`
+                    ? `Ready · ${seoGrade.warnCount} warn`
                     : "Ready"
-                  : `${seoGrade.failCount} fail`}
+                  : `${gateFailCount} blocking`}
               </p>
             </div>
           </div>
@@ -2590,17 +2697,31 @@ export function BlogEditorView({
           </Button>
           <Button
             type="button"
-            className={cn(
-              "h-9 rounded-full px-5 text-[13px] font-semibold shadow-none transition-colors",
-              dirty
-                ? "bg-[#8fca4a] text-[#0B1220] hover:bg-[#9fd65c]"
-                : "bg-white/12 text-white/70 hover:bg-white/12",
-            )}
-            disabled={saving || !dirty}
-            onClick={() => void save()}
+            variant="ghost"
+            className="h-9 rounded-full border border-white/15 px-4 text-[13px] font-semibold text-white/85 hover:bg-white/10 hover:text-white"
+            disabled={saving}
+            onClick={() => void save("draft")}
           >
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {dirty ? "Save draft" : "Saved"}
+            {published ? "Move to draft" : "Save draft"}
+          </Button>
+          <Button
+            type="button"
+            className={cn(
+              "h-9 rounded-full px-5 text-[13px] font-semibold shadow-none transition-colors",
+              canPublish
+                ? "bg-[#8fca4a] text-[#0B1220] hover:bg-[#9fd65c]"
+                : "bg-white/12 text-white/50 hover:bg-white/12",
+            )}
+            disabled={saving || !canPublish || (published && !dirty)}
+            title={
+              canPublish
+                ? undefined
+                : `${gateFailCount} SEO readiness check${gateFailCount === 1 ? "" : "s"} failing`
+            }
+            onClick={() => void save("publish")}
+          >
+            {published ? (dirty ? "Update" : "Live") : "Publish"}
           </Button>
         </div>
       </div>

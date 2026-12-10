@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { LegalLink, LegalSection, LegalShell } from "@/components/legal/LegalShell";
 import { BRAND } from "@/lib/brand";
+import { applyDocumentSeo, PUBLIC_PAGE_SEO } from "@/lib/seo/public-pages";
 
 export const Route = createFileRoute("/privacy")({
   component: PrivacyPolicyPage,
@@ -12,10 +13,7 @@ function PrivacyPolicyPage() {
   const email = BRAND.legal.supportEmail;
 
   useEffect(() => {
-    document.title = `Privacy Policy · ${BRAND.name}`;
-    return () => {
-      document.title = BRAND.name;
-    };
+    applyDocumentSeo(PUBLIC_PAGE_SEO.privacy);
   }, []);
 
   return (

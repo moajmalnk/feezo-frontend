@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "@tanstack/react-router";
 import { Loader2, X } from "lucide-react";
 
@@ -15,12 +15,49 @@ import {
 } from "@/lib/api/blogs";
 import { resolveMediaUrl } from "@/lib/media";
 import {
+  BLOG_BOOTSTRAP_ID,
+  BLOG_COVER_HEIGHT,
+  BLOG_COVER_WIDTH,
+  blogByline,
+  blogPublishedAt,
   buildBlogBotJsonLdScripts,
   buildBlogPostMeta,
+  formatBlogDate,
+  prepareBlogRender,
+  toIsoDateTime,
+  type BlogBylinePerson,
 } from "@/lib/seo/blogBotHtml";
 import { resolveBlogSlugRedirect } from "@/lib/seo/blogSlugRedirects";
-import { applyDocumentSeo } from "@/lib/seo/public-pages";
+import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
+
+/** Edge middleware embeds the published post so the first render skips the skeleton. */
+function readBlogBootstrap(slug: string, preview: boolean): BlogAdminDetail | null {
+  if (preview || typeof document === "undefined") return null;
+  const el = document.getElementById(BLOG_BOOTSTRAP_ID);
+  if (!el?.textContent) return null;
+  try {
+    const data = JSON.parse(el.textContent) as { slug?: string; blog?: BlogAdminDetail };
+    return data.slug === slug && data.blog ? data.blog : null;
+  } catch {
+    return null;
+  }
+}
+
+function BylinePerson({ person }: { person: BlogBylinePerson }) {
+  if (!person.href) return <>{person.name}</>;
+  const slug = person.href.replace(/^\/author\//, "");
+  return (
+    <Link
+      to="/author/$slug"
+      params={{ slug }}
+      rel="author"
+      className="font-medium text-[var(--mkt-ink)]/75 underline-offset-2 hover:underline"
+    >
+      {person.name}
+    </Link>
+  );
+}
 
 function BlogPostSkeleton() {
   return (
@@ -168,9 +205,14 @@ export function BlogPostPage({
   preview?: boolean;
 }) {
   const redirectedSlug = resolveBlogSlugRedirect(slug);
-  const [blog, setBlog] = useState<BlogAdminDetail | null>(null);
+  const bootRef = useRef<{ slug: string; blog: BlogAdminDetail } | null | undefined>(undefined);
+  if (bootRef.current === undefined) {
+    const boot = readBlogBootstrap(slug, preview);
+    bootRef.current = boot ? { slug, blog: boot } : null;
+  }
+  const [blog, setBlog] = useState<BlogAdminDetail | null>(bootRef.current?.blog ?? null);
   const [related, setRelated] = useState<BlogAdmin[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!bootRef.current);
   const [notFound, setNotFound] = useState(false);
   const [isDraftPreview, setIsDraftPreview] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
@@ -186,15 +228,16 @@ export function BlogPostPage({
     if (redirectedSlug) return;
     let cancelled = false;
     setLinkCopied(false);
+    const boot = bootRef.current?.slug === slug && !preview ? bootRef.current.blog : null;
+    bootRef.current = null;
     void (async () => {
-      setLoading(true);
+      if (!boot) setLoading(true);
       setNotFound(false);
       setIsDraftPreview(false);
       try {
-        const { blog: detail, preview: draftPreview } = await fetchPublicBlogDetail(
-          slug,
-          { preview },
-        );
+        const { blog: detail, preview: draftPreview } = boot
+          ? { blog: boot, preview: false }
+          : await fetchPublicBlogDetail(slug, { preview });
         if (cancelled) return;
         setBlog(detail);
         setIsDraftPreview(draftPreview || (preview && !detail.published));
@@ -234,6 +277,7 @@ export function BlogPostPage({
         if (!cancelled) {
           setNotFound(true);
           setBlog(null);
+          applyNoindex();
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -266,14 +310,9 @@ export function BlogPostPage({
     return () => window.clearTimeout(t);
   }, [blog, slug, redirectedSlug]);
 
-  const blocks = useMemo(
-    () => [...(blog?.contentBlocks ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [blog],
-  );
-  const faqs = useMemo(
-    () => [...(blog?.faqs ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [blog],
-  );
+  // Same ids / ToC / sanitized HTML as the edge-rendered article (blogBotHtml).
+  const prepared = useMemo(() => (blog ? prepareBlogRender(blog) : null), [blog]);
+  const faqs = prepared?.faqs ?? [];
 
   if (redirectedSlug) {
     return (
@@ -334,7 +373,7 @@ export function BlogPostPage({
     return <BlogPostSkeleton />;
   }
 
-  if (notFound || !blog) {
+  if (notFound || !blog || !prepared) {
     return (
       <main className="mx-auto max-w-xl px-4 pb-20 pt-28 text-center">
         <h1 className="text-2xl font-bold text-[var(--mkt-ink)]">Article not found</h1>
@@ -374,9 +413,12 @@ export function BlogPostPage({
               Blog
             </Link>
             <span className="mx-1.5">/</span>
-            <span className="text-black/70">{blog.title}</span>
+            <span className="text-black/70" aria-current="page">
+              {blog.title}
+            </span>
           </nav>
 
+          <article>
           <header className="mt-5 rounded-[1.75rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_18px_50px_-36px_rgba(26,28,44,0.35)] sm:px-8 sm:py-9">
             {blog.category?.name ? (
               <p className="inline-flex rounded-full bg-[var(--mkt-green)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
@@ -391,36 +433,81 @@ export function BlogPostPage({
                 {blog.excerpt}
               </p>
             ) : null}
-            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
-              <span>By {blog.author?.fullName || "Jubairiya Seo Expert"}</span>
-              {blog.readTime ? <span>· {blog.readTime}</span> : null}
-              <span>
-                · Updated{" "}
-                {new Date(blog.updatedAt).toLocaleDateString(undefined, {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
+            {(() => {
+              const { author, reviewer } = blogByline(blog);
+              return (
+                <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
+                  <span>
+                    By <BylinePerson person={author} />
+                  </span>
+                  {reviewer ? (
+                    <span>
+                      · Reviewed by <BylinePerson person={reviewer} />
+                      {reviewer.credentials ? `, ${reviewer.credentials}` : ""}
+                    </span>
+                  ) : null}
+                  {blog.readTime ? <span>· {blog.readTime}</span> : null}
+                  <span>
+                    · Published{" "}
+                    <time dateTime={toIsoDateTime(blogPublishedAt(blog))}>
+                      {formatBlogDate(blogPublishedAt(blog))}
+                    </time>
+                  </span>
+                  <span>
+                    · Updated{" "}
+                    <time dateTime={toIsoDateTime(blog.updatedAt)}>
+                      {formatBlogDate(blog.updatedAt)}
+                    </time>
+                  </span>
+                </div>
+              );
+            })()}
           </header>
 
           {blog.thumbnail ? (
             <img
               src={resolveMediaUrl(blog.thumbnail)}
               alt={blog.thumbnailAlt || blog.title}
-              className="mt-6 aspect-[16/9] w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
+              width={BLOG_COVER_WIDTH}
+              height={BLOG_COVER_HEIGHT}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="mt-6 aspect-[16/9] h-auto w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
             />
           ) : null}
 
-          <article className="mt-6 space-y-5">
-            {blocks.map((block, i) => (
+          {prepared.showToc ? (
+            <nav
+              aria-label="Table of contents"
+              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-5 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-black/40">
+                In this article
+              </p>
+              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[14px] text-[var(--mkt-green-deep)]">
+                {prepared.toc.map((item) => (
+                  <li key={item.id}>
+                    <a href={`#${item.id}`} className="hover:underline">
+                      {item.text}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
+
+          <div className="mt-6 space-y-5">
+            {prepared.sections.map(({ block, titleId, contentHtml }, i) => (
               <section
                 key={i}
                 className="min-w-0 overflow-hidden rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
               >
                 {block.title ? (
-                  <h2 className="flex items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]">
+                  <h2
+                    id={titleId ?? undefined}
+                    className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
+                  >
                     <span
                       className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
                       aria-hidden
@@ -438,10 +525,10 @@ export function BlogPostPage({
                     {block.highlightedText}
                   </p>
                 ) : null}
-                {block.content ? (
+                {contentHtml ? (
                   <div
                     className={cn("feezo-blog-prose", (block.title || block.highlightedText) && "mt-5")}
-                    dangerouslySetInnerHTML={{ __html: block.content }}
+                    dangerouslySetInnerHTML={{ __html: contentHtml }}
                   />
                 ) : null}
                 {block.table?.rows?.length ? (
@@ -505,6 +592,7 @@ export function BlogPostPage({
                     alt={img.alt || block.title || blog.title}
                     className="mt-6 w-full rounded-2xl object-cover"
                     loading="lazy"
+                    decoding="async"
                   />
                 ))}
                 {(block.videos || []).map((url, vi) => (
@@ -545,14 +633,17 @@ export function BlogPostPage({
                 ) : null}
               </section>
             ))}
-          </article>
+          </div>
 
           {faqs.length > 0 ? (
             <section
               className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
               aria-label="FAQ"
             >
-              <h2 className="flex items-start gap-3 text-[1.35rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]">
+              <h2
+                id={prepared.faqId ?? undefined}
+                className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
+              >
                 <span
                   className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
                   aria-hidden
@@ -576,9 +667,12 @@ export function BlogPostPage({
               </div>
             </section>
           ) : null}
+          </article>
 
           {related.length > 0 ? (
-            <section className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7">
+            <section
+              aria-label="Related articles"
+              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7">
               <h2 className="flex items-start gap-3 text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
                 <span
                   className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"

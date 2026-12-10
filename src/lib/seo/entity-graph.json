@@ -1,0 +1,85 @@
+{
+  "$comment": "Sitewide schema.org entities with stable @id URIs. Read by src/lib/seo/entityGraph.ts (app + middleware) and scripts/prerender-public-pages.mjs. Offer prices mirror src/lib/plan-catalog.ts.",
+  "organization": {
+    "@type": "Organization",
+    "@id": "https://www.feezo.app/#organization",
+    "name": "Feezo",
+    "url": "https://www.feezo.app/",
+    "logo": {
+      "@type": "ImageObject",
+      "@id": "https://www.feezo.app/#logo",
+      "url": "https://www.feezo.app/icons/feezo-mark.webp",
+      "caption": "Feezo"
+    },
+    "image": { "@id": "https://www.feezo.app/#logo" },
+    "email": "info@feezo.app",
+    "telephone": "+919447339048",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Building No. 15-566/G, Kuzhimanna, Melekeezhisseri",
+      "addressLocality": "Malappuram",
+      "addressRegion": "Kerala",
+      "postalCode": "673641",
+      "addressCountry": "IN"
+    },
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "telephone": "+91-94473-39048",
+      "email": "info@feezo.app",
+      "contactType": "customer service",
+      "areaServed": ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
+      "availableLanguage": ["English", "Malayalam"]
+    },
+    "parentOrganization": { "@type": "Organization", "name": "MAC ADZ" },
+    "sameAs": ["https://www.instagram.com/feezo.app/"]
+  },
+  "website": {
+    "@type": "WebSite",
+    "@id": "https://www.feezo.app/#website",
+    "name": "Feezo",
+    "url": "https://www.feezo.app/",
+    "inLanguage": "en-IN",
+    "publisher": { "@id": "https://www.feezo.app/#organization" },
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": "https://www.feezo.app/blog?q={search_term_string}"
+      },
+      "query-input": "required name=search_term_string"
+    }
+  },
+  "software": {
+    "@type": "SoftwareApplication",
+    "@id": "https://www.feezo.app/#software",
+    "name": "Feezo",
+    "applicationCategory": "BusinessApplication",
+    "applicationSubCategory": "School fee management software",
+    "operatingSystem": "Web, Android, iOS",
+    "url": "https://www.feezo.app/",
+    "description": "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts.",
+    "publisher": { "@id": "https://www.feezo.app/#organization" },
+    "sameAs": [
+      "https://play.google.com/store/apps/details?id=com.bzole.feezo",
+      "https://apps.apple.com/in/app/feezo/id6811416005"
+    ],
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "14-day free trial",
+        "price": "0",
+        "priceCurrency": "INR",
+        "url": "https://www.feezo.app/signup/school"
+      },
+      {
+        "@type": "AggregateOffer",
+        "name": "Monthly plans",
+        "lowPrice": "899",
+        "highPrice": "2299",
+        "priceCurrency": "INR",
+        "offerCount": "3",
+        "url": "https://www.feezo.app/pricing"
+      }
+    ]
+  }
+}

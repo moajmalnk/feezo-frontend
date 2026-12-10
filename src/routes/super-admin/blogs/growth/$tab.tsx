@@ -1,7 +1,7 @@
 import "@/file-routes";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { isGrowthTab } from "@/components/admin/blogs/BlogSeoGrowthView";
+import { isGrowthTab } from "@/components/admin/blogs/growthTabs";
 
 export const Route = createFileRoute("/super-admin/blogs/growth/$tab")({
   beforeLoad: ({ params }) => {

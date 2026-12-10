@@ -18,6 +18,7 @@ import { dismissBootShell } from "@/lib/boot-shell";
 import { LocaleProvider } from "@/lib/locale/LocaleProvider";
 import { OrgCurrencyBridge } from "@/lib/locale/OrgCurrencyBridge";
 import { PwaProvider } from "@/lib/pwa";
+import { applyNoindex } from "@/lib/seo/public-pages";
 import { installCheckoutReturn } from "@/lib/cashfree-checkout";
 import { applyWorkspaceThemeMode, peekStoredThemeMode } from "@/lib/workspace-theme";
 
@@ -57,6 +58,11 @@ function DeferredToaster() {
 
 function NotFoundComponent() {
   useStoredColorScheme();
+  useEffect(() => {
+    document.title = "Page not found · Feezo";
+    applyNoindex();
+    document.querySelector('link[rel="canonical"]')?.remove();
+  }, []);
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-100 px-4 dark:bg-zinc-950">
       <div className="max-w-md text-center">

@@ -248,12 +248,27 @@ export type ApiEnvelope<T> = {
 export class ApiError extends Error {
   status: number;
   code?: string;
-  constructor(message: string, status: number, code?: string) {
+  /** Full `errors` payload from the envelope (e.g. 422 validation failures). */
+  details?: Record<string, unknown>;
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
+}
+
+function envelopeErrors(payload: unknown): Record<string, unknown> | undefined {
+  const errors = (payload as { errors?: unknown } | null)?.errors;
+  return errors && typeof errors === "object" && !Array.isArray(errors)
+    ? (errors as Record<string, unknown>)
+    : undefined;
 }
 
 function envelopeCode(payload: unknown): string | undefined {
@@ -573,7 +588,7 @@ async function apiRequestOnce<T>(path: string, options: RequestOptions = {}): Pr
       }
     }
 
-    throw new ApiError(message, res.status, code);
+    throw new ApiError(message, res.status, code, envelopeErrors(payload));
   }
 
   recordNetworkSuccess();

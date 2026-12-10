@@ -1,0 +1,79 @@
+{
+  "$comment": "Single source for /about and /editorial-policy copy. Read by src/routes (React), src/lib/seo/trust-pages.ts (types + head + JSON-LD) and scripts/prerender-public-pages.mjs (static HTML).",
+  "updated": "2026-12-11",
+  "about": {
+    "path": "/about",
+    "crumb": "About",
+    "title": "About Feezo | School Fee Software from Malappuram, Kerala",
+    "description": "Feezo is school fee management software built and operated by MAC ADZ in Malappuram, Kerala, for schools and academies in India and the Gulf.",
+    "h1": "About Feezo",
+    "intro": "Feezo is school fee management software and a mini ERP for schools, tuition centres and academies. It is built and operated by MAC ADZ from Malappuram, Kerala, for institutes in India and Malayali and Indian communities across the Gulf.",
+    "sections": [
+      {
+        "h2": "What we build",
+        "body": "One system for the work that takes most of a school office's time: fee structures, fee collection, online receipts, WhatsApp fee reminders, dues tracking and day-to-day school accounts. Feezo runs on the web and on Android and iOS for staff and parents."
+      },
+      {
+        "h2": "Who we build it for",
+        "body": "Schools, pre-schools, tuition and coaching centres, madrasas, arts, sports and language academies — especially small and mid-sized institutes that run fees from paper registers, Excel sheets or phone calls today."
+      },
+      {
+        "h2": "How we work",
+        "items": [
+          "Product decisions come from school offices we support every week, not from generic ERP feature lists.",
+          "Support is run by our own team in Malappuram, Kerala, by phone, WhatsApp and email.",
+          "Every new school gets a 14-day free trial with its own data before any payment."
+        ]
+      },
+      {
+        "h2": "Company details",
+        "body": "Feezo is a product of MAC ADZ, Building No. 15-566/G, Kuzhimanna, Melekeezhisseri, Malappuram, Kerala 673641, India. Email info@feezo.app or call +91 94473 39048."
+      }
+    ],
+    "links": [
+      { "label": "Editorial policy", "href": "/editorial-policy" },
+      { "label": "Contact the team", "href": "/contact" },
+      { "label": "Where we serve", "href": "/where-we-serve" },
+      { "label": "Start a free 14-day trial", "href": "/signup/school" }
+    ]
+  },
+  "editorialPolicy": {
+    "path": "/editorial-policy",
+    "crumb": "Editorial Policy",
+    "title": "Editorial Policy | How the Feezo Blog Is Written & Reviewed",
+    "description": "How Feezo blog articles on school fee management are researched, written, reviewed, updated and corrected, and who is accountable for them.",
+    "h1": "Editorial policy",
+    "intro": "The Feezo blog publishes practical guides on school fee collection, receipts, reminders and school accounts. This page explains how those articles are produced and how to report a mistake.",
+    "sections": [
+      {
+        "h2": "Who writes our articles",
+        "body": "Every article names its author, and each author has a profile page listing their role, background and other articles. Where an article covers accounting, payments or compliance, a second person with relevant experience reviews it and is shown as the reviewer."
+      },
+      {
+        "h2": "How articles are researched",
+        "items": [
+          "We start from questions school offices actually ask our support team.",
+          "Claims about payments, regulations or taxes link to the official source (for example the payment provider or government notice).",
+          "Product steps are checked against the current version of Feezo before publishing."
+        ]
+      },
+      {
+        "h2": "Review and publishing standards",
+        "body": "Before an article is published it must pass an automated quality checklist (a single clear H1, descriptive headings, meta title and description, image alt text, working internal links and at least one cited external source) and a human review."
+      },
+      {
+        "h2": "Updates and corrections",
+        "body": "Articles show the date they were published and last updated. When a fact changes we update the article and its date. To report an error, email info@feezo.app with the article URL — we aim to review corrections within two working days."
+      },
+      {
+        "h2": "Independence and product mentions",
+        "body": "The Feezo blog is published by the company that makes Feezo. We say so plainly, and we aim for guides that are useful even if you never use Feezo."
+      }
+    ],
+    "links": [
+      { "label": "About Feezo", "href": "/about" },
+      { "label": "Read the blog", "href": "/blog" },
+      { "label": "Contact the team", "href": "/contact" }
+    ]
+  }
+}

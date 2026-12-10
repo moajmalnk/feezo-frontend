@@ -1,21 +1,43 @@
 /**
  * Serve a real HTTP 404 for unknown paths while keeping SPA routes on index.html.
  * Prerendered marketing pages are left to the filesystem.
- * Blog posts: inject page-specific meta + JSON-LD for every request (so view-source /
- * link previews match the post URL); bots also get crawlable article HTML in #root.
- * Dynamic sitemap merges published posts.
+ * Blog posts: every user agent gets the same response — page meta, one JSON-LD @graph,
+ * the server-rendered article in #root and a bootstrap JSON payload so React's first
+ * render matches (no skeleton flash). `/blog/{slug}.md` or `Accept: text/markdown`
+ * returns a Markdown version for AI agents. Author profiles at /author/{slug}.
+ * Unknown / unpublished slugs return a real 404 to every user agent.
+ * Blog index: live post list + Blog/ItemList JSON-LD in the prerendered HTML.
+ * Dynamic sitemap, llms.txt and llms-full.txt merge published posts.
  */
 
 import {
+  BLOG_SSR_STYLE,
+  blogCoverUrl,
+  buildBlogBootstrapScript,
   buildBlogBotArticleHtml,
+  buildBlogIndexGraphNodes,
+  buildBlogMarkdown,
   buildBlogBotJsonLdScripts,
+  buildBlogIndexListHtml,
   buildBlogPostMeta,
+  buildLlmsFullTxt,
   escapeHtml,
-  fetchBlogPublicDetailForBot,
-  fetchBlogSitemapForBot,
+  fetchBlogLlmsEntries,
+  fetchSitemapDataForBot,
+  lookupBlogPublicDetail,
+  replaceLlmsBlogList,
   BLOG_SITE_ORIGIN,
 } from "./src/lib/seo/blogBotHtml.js";
 import { resolveBlogSlugRedirect } from "./src/lib/seo/blogSlugRedirects.js";
+import {
+  buildAuthorBootstrapScript,
+  buildAuthorJsonLdScripts,
+  buildAuthorMeta,
+  buildAuthorPageHtml,
+  lookupBlogAuthorProfile,
+} from "./src/lib/seo/authorSeo.js";
+import { BUILD_DATE } from "./src/lib/seo/buildMeta.generated.js";
+import { entityGraphScript } from "./src/lib/seo/entityGraph.js";
 
 const PRERENDERED = new Set([
   "/",
@@ -30,6 +52,8 @@ const PRERENDERED = new Set([
   "/support",
   "/download",
   "/where-we-serve",
+  "/about",
+  "/editorial-policy",
   "/school-fee-management-software-kerala",
   "/school-fee-management-software-uae",
   "/school-fee-management-software-saudi-arabia",
@@ -57,6 +81,7 @@ const SPA_PREFIXES = [
   "/parent",
   "/home",
   "/blog",
+  "/author",
 ] as const;
 
 const BOT_USER_AGENTS = [
@@ -94,6 +119,12 @@ const BOT_USER_AGENTS = [
   "diffbot",
 ];
 
+/** Static marketing / legal lastmod = deploy date (scripts/write-build-meta.mjs). */
+const STATIC_LASTMOD = BUILD_DATE;
+
+const BLOG_POST_CACHE = "public, max-age=0, s-maxage=300, stale-while-revalidate=3600";
+
+/** Indexable routes only — noindex pages (e.g. /signup) must never be listed. */
 const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = [
   { loc: "/", changefreq: "weekly", priority: "1.0" },
   { loc: "/why-feezo", changefreq: "monthly", priority: "0.9" },
@@ -103,6 +134,8 @@ const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = 
   { loc: "/setup", changefreq: "monthly", priority: "0.8" },
   { loc: "/pricing", changefreq: "weekly", priority: "0.9" },
   { loc: "/where-we-serve", changefreq: "monthly", priority: "0.85" },
+  { loc: "/about", changefreq: "monthly", priority: "0.6" },
+  { loc: "/editorial-policy", changefreq: "yearly", priority: "0.5" },
   { loc: "/school-fee-management-software-kerala", changefreq: "monthly", priority: "0.85" },
   { loc: "/school-fee-management-software-uae", changefreq: "monthly", priority: "0.85" },
   { loc: "/school-fee-management-software-saudi-arabia", changefreq: "monthly", priority: "0.85" },
@@ -114,7 +147,6 @@ const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = 
   { loc: "/contact", changefreq: "monthly", priority: "0.7" },
   { loc: "/support", changefreq: "monthly", priority: "0.7" },
   { loc: "/blog", changefreq: "daily", priority: "0.8" },
-  { loc: "/signup", changefreq: "monthly", priority: "0.6" },
   { loc: "/terms", changefreq: "yearly", priority: "0.4" },
   { loc: "/privacy", changefreq: "yearly", priority: "0.4" },
   { loc: "/refund-policy", changefreq: "yearly", priority: "0.3" },
@@ -262,9 +294,97 @@ function stripBootShells(html: string): string {
   return next;
 }
 
+/**
+ * /blog/* rewrites to the prerendered homepage; drop its JSON-LD and #seo-content
+ * (which carries the homepage H1) so blog HTML has one H1 and one schema set.
+ */
+function stripPrerenderedHomepage(html: string): string {
+  return html
+    .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>\s*/gi, "")
+    .replace(/<(?:div|main)\s+id=["']seo-content["'][\s\S]*?(?=<div\s+id=["']root["'])/i, "");
+}
+
+function applyNoindex(html: string): string {
+  const withoutCanonical = html.replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, "");
+  return replaceOrInsert(
+    withoutCanonical,
+    /<meta\s+name=["']robots["'][^>]*>/i,
+    `<meta name="robots" content="noindex, nofollow" />`,
+  );
+}
+
+async function rewriteHtml(
+  upstream: Response,
+  transform: (html: string) => string,
+  init: { status?: number; cacheControl: string; noindex?: boolean; vary?: string },
+): Promise<Response> {
+  const contentType = upstream.headers.get("content-type") || "";
+  if (!contentType.includes("text/html")) return upstream;
+  const html = transform(await upstream.text());
+  const headers = new Headers(upstream.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  headers.set("cache-control", init.cacheControl);
+  if (init.noindex) headers.set("x-robots-tag", "noindex, nofollow");
+  if (init.vary) headers.set("vary", init.vary);
+  return new Response(html, {
+    status: init.status ?? upstream.status,
+    headers,
+  });
+}
+
+function textResponse(body: string, cacheControl = "public, max-age=3600"): Response {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": cacheControl,
+    },
+  });
+}
+
+async function notFoundPage(origin: string): Promise<Response> {
+  const page = await fetch(new URL("/not-found.html", origin));
+  return new Response(page.body, {
+    status: 404,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "max-age=0, must-revalidate",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
+/** LCP cover preload — the browser fetches it before parsing the body. */
+function coverPreloadTag(href: string | null): string {
+  return href
+    ? `<link rel="preload" as="image" href="${escapeHtml(href)}" fetchpriority="high" />`
+    : "";
+}
+
+function wantsMarkdown(request: Request): boolean {
+  const accept = (request.headers.get("accept") || "").toLowerCase();
+  return accept.includes("text/markdown") && !accept.startsWith("text/html");
+}
+
+function markdownResponse(body: string, canonical: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": "text/markdown; charset=utf-8",
+      "cache-control": BLOG_POST_CACHE,
+      link: `<${canonical}>; rel="canonical"`,
+      "x-robots-tag": "noindex",
+      vary: "Accept",
+    },
+  });
+}
+
+const INDEXNOW_KEY_RE = /^\/([A-Za-z0-9-]{8,128})\.txt$/;
+
 function injectArticleIntoRoot(html: string, articleHtml: string): string {
   if (!articleHtml) return html;
-  let next = stripBootShells(html);
+  const next = stripBootShells(html);
   if (/<div\s+id=["']root["']\s*>\s*<\/div>/i.test(next)) {
     return next.replace(
       /<div\s+id=["']root["']\s*>\s*<\/div>/i,
@@ -277,21 +397,34 @@ function injectArticleIntoRoot(html: string, articleHtml: string): string {
 async function collectSitemapEntries(): Promise<
   { loc: string; lastmod: string; changefreq: string; priority: string }[]
 > {
-  const today = new Date().toISOString().slice(0, 10);
+  const { blogs, authors } = await fetchSitemapDataForBot();
+  const newestBlog = blogs
+    .map((blog) => (blog.updatedAt || "").slice(0, 10))
+    .filter(Boolean)
+    .sort()
+    .pop();
   const entries = STATIC_SITEMAP.map((route) => ({
     loc: `${BLOG_SITE_ORIGIN}${route.loc === "/" ? "/" : route.loc}`,
-    lastmod: today,
+    lastmod:
+      route.loc === "/blog" && newestBlog && newestBlog > STATIC_LASTMOD ? newestBlog : STATIC_LASTMOD,
     changefreq: route.changefreq,
     priority: route.priority,
   }));
-  const blogs = await fetchBlogSitemapForBot();
   for (const blog of blogs) {
-    const lastmod = (blog.updatedAt || today).slice(0, 10);
+    const lastmod = (blog.updatedAt || STATIC_LASTMOD).slice(0, 10);
     entries.push({
       loc: `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(blog.slug).replace(/%2F/g, "/")}`,
       lastmod,
       changefreq: "weekly",
       priority: "0.7",
+    });
+  }
+  for (const author of authors) {
+    entries.push({
+      loc: `${BLOG_SITE_ORIGIN}/author/${encodeURIComponent(author.slug)}`,
+      lastmod: (author.lastPostAt || author.updatedAt || STATIC_LASTMOD).slice(0, 10),
+      changefreq: "monthly",
+      priority: "0.5",
     });
   }
   return entries;
@@ -322,7 +455,7 @@ async function buildSitemapTxt(): Promise<string> {
     `# Canonical host: ${BLOG_SITE_ORIGIN}`,
     `# Generated: ${new Date().toISOString().slice(0, 10)}`,
     "# Prefer https://www.feezo.app (apex redirects here).",
-    `# Also see: ${BLOG_SITE_ORIGIN}/sitemap.xml and ${BLOG_SITE_ORIGIN}/llms.txt`,
+    `# Also see: ${BLOG_SITE_ORIGIN}/sitemap.xml, ${BLOG_SITE_ORIGIN}/llms.txt and ${BLOG_SITE_ORIGIN}/llms-full.txt`,
     "",
   ];
   for (const entry of entries) {
@@ -339,7 +472,16 @@ async function buildSitemapTxt(): Promise<string> {
  * Soft 404s for unknown paths fall through to the Vite SPA rewrite.
  */
 export const config = {
-  matcher: ["/blog/:path*", "/sitemap.xml", "/sitemap.txt"],
+  matcher: [
+    "/blog/:path*",
+    "/author/:path*",
+    "/sitemap.xml",
+    "/sitemap.txt",
+    "/llms.txt",
+    "/llms-full.txt",
+    // IndexNow ownership file (key from INDEXNOW_KEY); other .txt names pass through.
+    "/:key([A-Za-z0-9-]{8,128}).txt",
+  ],
 };
 
 export default async function middleware(request: Request): Promise<Response> {
@@ -368,6 +510,49 @@ export default async function middleware(request: Request): Promise<Response> {
     });
   }
 
+  if (pathname === "/llms.txt" || pathname === "/llms-full.txt") {
+    // /llms.txt is the hand-written static file; llms-full.txt builds on it.
+    const staticRes = await fetch(
+      pathname === "/llms.txt" ? request : new URL("/llms.txt", url.origin),
+    );
+    const base = staticRes.ok ? await staticRes.text() : "";
+    const blogs = await fetchBlogLlmsEntries();
+    if (pathname === "/llms.txt") {
+      if (!base) return passthrough();
+      return textResponse(blogs ? replaceLlmsBlogList(base, blogs) : base);
+    }
+    if (!base && !blogs) return passthrough();
+    return textResponse(blogs ? buildLlmsFullTxt(base, blogs) : base);
+  }
+
+  const indexNowMatch = pathname.match(INDEXNOW_KEY_RE);
+  if (indexNowMatch) {
+    const key = (typeof process !== "undefined" ? process.env.INDEXNOW_KEY : "")?.trim();
+    if (key && indexNowMatch[1] === key) return textResponse(key, "public, max-age=86400");
+    return passthrough();
+  }
+
+  // Markdown for AI agents: /blog/{slug}.md
+  const mdMatch = pathname.match(/^\/blog\/([a-z0-9-]+)\.md$/i);
+  if (mdMatch) {
+    const slug = mdMatch[1]!.toLowerCase();
+    const redirected = resolveBlogSlugRedirect(slug);
+    if (redirected) {
+      const destination = new URL(request.url);
+      destination.pathname = `/blog/${redirected}.md`;
+      return Response.redirect(destination.toString(), 301);
+    }
+    const lookup = await lookupBlogPublicDetail(slug);
+    if (lookup.status === "found") {
+      return markdownResponse(
+        buildBlogMarkdown(lookup.blog, slug),
+        buildBlogPostMeta(lookup.blog, slug).canonical,
+      );
+    }
+    if (lookup.status === "missing") return notFoundPage(url.origin);
+    return new Response("Temporarily unavailable", { status: 503, headers: { "retry-after": "60" } });
+  }
+
   if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
     const destination = new URL(request.url);
     destination.pathname = normalizePathname(url.pathname);
@@ -390,50 +575,103 @@ export default async function middleware(request: Request): Promise<Response> {
     }
   }
 
-  // Page-specific SEO for blog posts (all UAs — fixes view-source / non-bot crawlers).
-  // Draft preview stays on the authenticated client path.
-  if (normalized.startsWith("/blog/") && !isBlogPreviewRequest(url)) {
+  // Blog index: live crawlable post list + one @graph (site entities + Blog / ItemList).
+  if (normalized === "/blog") {
+    const blogs = await fetchBlogLlmsEntries();
+    if (!blogs?.length) return passthrough();
+    const graph = entityGraphScript([
+      ...buildBlogIndexGraphNodes(blogs),
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${BLOG_SITE_ORIGIN}/blog#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Feezo", item: `${BLOG_SITE_ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "Blog", item: `${BLOG_SITE_ORIGIN}/blog` },
+        ],
+      },
+    ]);
+    return rewriteHtml(
+      await fetch(request),
+      (html) =>
+        injectHeadScripts(
+          html
+            .replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>\s*/gi, "")
+            .replace("<!--feezo-blog-list-->", buildBlogIndexListHtml(blogs)),
+          graph,
+        ),
+      { cacheControl: "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" },
+    );
+  }
+
+  if (normalized.startsWith("/author/")) {
+    const parts = normalized.split("/").filter(Boolean);
+    if (parts.length !== 2) return notFoundPage(url.origin);
+    const lookup = await lookupBlogAuthorProfile(parts[1]!);
+    if (lookup.status === "error") return passthrough();
+    if (lookup.status === "missing") return notFoundPage(url.origin);
+    const profile = lookup.profile;
+    return rewriteHtml(
+      await fetch(request),
+      (html) => {
+        let next = injectMeta(stripPrerenderedHomepage(html), buildAuthorMeta(profile));
+        next = next.replace(
+          /<meta\s+property=["']og:type["'][^>]*>/i,
+          '<meta property="og:type" content="profile" />',
+        );
+        next = injectHeadScripts(next, `${buildAuthorJsonLdScripts(profile)}\n${BLOG_SSR_STYLE}`);
+        next = injectArticleIntoRoot(next, buildAuthorPageHtml(profile));
+        return next.replace("</body>", `${buildAuthorBootstrapScript(profile)}\n</body>`);
+      },
+      { cacheControl: BLOG_POST_CACHE },
+    );
+  }
+
+  if (normalized.startsWith("/blog/")) {
     const parts = normalized.split("/").filter(Boolean);
     if (parts.length === 2) {
+      // Staff draft preview: authenticated client render, never indexable.
+      if (isBlogPreviewRequest(url)) {
+        return rewriteHtml(
+          await fetch(request),
+          (html) => applyNoindex(stripPrerenderedHomepage(html)),
+          { cacheControl: "private, no-store", noindex: true },
+        );
+      }
+
+      // Identical HTML for every user agent (rendering parity — no cloaking).
       const slug = parts[1]!;
       const bot = isBot(request.headers.get("user-agent"));
-      const blog = await fetchBlogPublicDetailForBot(slug);
-      if (!blog) {
-        // Bots get a real soft 404; browsers keep SPA client not-found UX.
-        if (!bot) return passthrough();
-        const notFoundUrl = new URL("/not-found.html", url.origin);
-        const page = await fetch(notFoundUrl);
-        return new Response(page.body, {
-          status: 404,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "cache-control": "max-age=0, must-revalidate",
-          },
-        });
+      const lookup = await lookupBlogPublicDetail(slug);
+      // API outage: serve the SPA rather than 404-ing live posts.
+      if (lookup.status === "error") return passthrough();
+      if (lookup.status === "missing") {
+        if (bot) return notFoundPage(url.origin);
+        // Browsers keep the SPA "Article not found" UX, but with a real 404 status.
+        return rewriteHtml(
+          await fetch(request),
+          (html) => applyNoindex(stripPrerenderedHomepage(html)),
+          { status: 404, cacheControl: "max-age=0, must-revalidate", noindex: true },
+        );
       }
+      const blog = lookup.blog;
       const meta = buildBlogPostMeta(blog, slug);
-      const jsonLdScripts = buildBlogBotJsonLdScripts(blog, slug);
-      const response = await fetch(request);
-      const contentType = response.headers.get("content-type") || "";
-      if (!contentType.includes("text/html")) return response;
-      let html = injectMeta(await response.text(), meta);
-      html = injectHeadScripts(html, jsonLdScripts);
-      // Article body only for bots — avoids crawlable-content flash before React paints.
-      if (bot) {
-        html = injectArticleIntoRoot(html, buildBlogBotArticleHtml(blog, slug));
-      }
-      const headers = new Headers(response.headers);
-      headers.delete("content-encoding");
-      headers.delete("content-length");
-      headers.set(
-        "cache-control",
-        "public, max-age=0, s-maxage=60, stale-while-revalidate=86400",
+      if (wantsMarkdown(request)) return markdownResponse(buildBlogMarkdown(blog, slug), meta.canonical);
+      const headScripts = [
+        coverPreloadTag(blogCoverUrl(blog)),
+        `<link rel="alternate" type="text/markdown" href="${BLOG_SITE_ORIGIN}/blog/${escapeHtml(slug)}.md" />`,
+        buildBlogBotJsonLdScripts(blog, slug),
+        BLOG_SSR_STYLE,
+      ].join("\n");
+      return rewriteHtml(
+        await fetch(request),
+        (html) => {
+          let next = injectMeta(stripPrerenderedHomepage(html), meta);
+          next = injectHeadScripts(next, headScripts);
+          next = injectArticleIntoRoot(next, buildBlogBotArticleHtml(blog, slug));
+          return next.replace("</body>", `${buildBlogBootstrapScript(blog, slug)}\n</body>`);
+        },
+        { cacheControl: BLOG_POST_CACHE, vary: "Accept" },
       );
-      return new Response(html, {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      });
     }
   }
 
@@ -441,13 +679,5 @@ export default async function middleware(request: Request): Promise<Response> {
     return passthrough();
   }
 
-  const notFoundUrl = new URL("/not-found.html", url.origin);
-  const page = await fetch(notFoundUrl);
-  return new Response(page.body, {
-    status: 404,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "max-age=0, must-revalidate",
-    },
-  });
+  return notFoundPage(url.origin);
 }
