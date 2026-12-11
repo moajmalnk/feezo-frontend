@@ -87,6 +87,9 @@ function pct(n: number | null | undefined) {
 export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [overviewTab, setOverviewTab] = useState<
+    "summary" | "traffic" | "indexing" | "authority" | "pagespeed"
+  >("summary");
   const [report, setReport] = useState<SeoGrowthReport | null>(null);
   const [keywords, setKeywords] = useState<SeoKeyword[]>([]);
   const [competitors, setCompetitors] = useState<SeoCompetitor[]>([]);
@@ -496,7 +499,38 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
 
       {tab === "overview" && report ? (
         <div className="space-y-4">
-          <GrowthFixTip {...GROWTH_TAB_GUIDANCE.overview} />
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "summary", label: "Summary & Actions" },
+                { id: "traffic", label: "Traffic & GA4" },
+                { id: "indexing", label: "Indexing" },
+                { id: "authority", label: "Authority & Backlinks" },
+                {
+                  id: "pagespeed",
+                  label: `PageSpeed${report.pagespeed?.averagePerformance != null ? ` (${report.pagespeed.averagePerformance})` : ""}`,
+                },
+              ] as const
+            ).map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setOverviewTab(sub.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-[12px] font-medium transition",
+                  overviewTab === sub.id
+                    ? "border-[#0F766E] bg-[#0F766E] text-white"
+                    : "border-[#E5E5E5] bg-white text-black/65 hover:bg-black/[0.03]",
+                )}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {overviewTab === "summary" ? (
+            <>
+              <GrowthFixTip {...GROWTH_TAB_GUIDANCE.overview} />
           <div
             className={cn(
               "rounded-2xl border px-4 py-4 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
@@ -591,11 +625,6 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <MoversCard title="Pages gaining clicks" rows={report.gainedPages} positive />
-            <MoversCard title="Pages losing clicks" rows={report.droppedPages} positive={false} />
-          </div>
-
           <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
             <h2 className="text-sm font-semibold text-black">Top 3 actions this week</h2>
             <GrowthFixTip {...GROWTH_TAB_GUIDANCE.suggestions} className="mt-2" />
@@ -656,13 +685,30 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
               )}
             </ol>
           </div>
+            </>
+          ) : null}
 
-          <SegmentsCard report={report} />
-          <IndexingCard report={report} />
-          <Ga4OrganicCard report={report} />
-          <AuthorityCard report={report} onReport={setReport} />
-          <AhrefsCard report={report} onReport={setReport} />
+          {overviewTab === "traffic" ? (
+            <>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <MoversCard title="Pages gaining clicks" rows={report.gainedPages} positive />
+                <MoversCard title="Pages losing clicks" rows={report.droppedPages} positive={false} />
+              </div>
+              <SegmentsCard report={report} />
+              <Ga4OrganicCard report={report} />
+            </>
+          ) : null}
 
+          {overviewTab === "indexing" ? <IndexingCard report={report} /> : null}
+
+          {overviewTab === "authority" ? (
+            <>
+              <AuthorityCard report={report} onReport={setReport} />
+              <AhrefsCard report={report} onReport={setReport} />
+            </>
+          ) : null}
+
+          {overviewTab === "pagespeed" ? (
           <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Automated speed grades (mobile PSI)</h2>
@@ -758,6 +804,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
               </ul>
             )}
           </div>
+          ) : null}
         </div>
       ) : null}
 
