@@ -130,6 +130,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
+    "/author/": {
+      id: "/author/";
+      path: "/";
+      fullPath: "/author/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
     "/author/$slug": {
       id: "/author/$slug";
       path: "/$slug";

@@ -50,6 +50,7 @@ import { Route as SuperAdminIndexRouteImport } from './routes/super-admin/index'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
 import { Route as FamilyIndexRouteImport } from './routes/family/index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
+import { Route as AuthorIndexRouteImport } from './routes/author/index'
 import { Route as TenantSupportRouteImport } from './routes/tenant/support'
 import { Route as TenantStudentsRouteImport } from './routes/tenant/students'
 import { Route as TenantStaffRouteImport } from './routes/tenant/staff'
@@ -313,6 +314,11 @@ const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => BlogRoute,
+} as any)
+const AuthorIndexRoute = AuthorIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthorRoute,
 } as any)
 const TenantSupportRoute = TenantSupportRouteImport.update({
   id: '/support',
@@ -641,6 +647,7 @@ export interface FileRoutesByFullPath {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/family/': typeof FamilyIndexRoute
   '/signup/': typeof SignupIndexRoute
@@ -673,7 +680,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/author': typeof AuthorRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
@@ -727,6 +733,7 @@ export interface FileRoutesByTo {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/author': typeof AuthorIndexRoute
   '/blog': typeof BlogIndexRoute
   '/family': typeof FamilyIndexRoute
   '/signup': typeof SignupIndexRoute
@@ -821,6 +828,7 @@ export interface FileRoutesById {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/family/': typeof FamilyIndexRoute
   '/signup/': typeof SignupIndexRoute
@@ -917,6 +925,7 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/author/'
     | '/blog/'
     | '/family/'
     | '/signup/'
@@ -949,7 +958,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
-    | '/author'
     | '/contact'
     | '/data-deletion'
     | '/download'
@@ -1003,6 +1011,7 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/author'
     | '/blog'
     | '/family'
     | '/signup'
@@ -1096,6 +1105,7 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/author/'
     | '/blog/'
     | '/family/'
     | '/signup/'
@@ -1455,6 +1465,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/blog/'
       preLoaderRoute: typeof BlogIndexRouteImport
       parentRoute: typeof BlogRoute
+    }
+    '/author/': {
+      id: '/author/'
+      path: '/'
+      fullPath: '/author/'
+      preLoaderRoute: typeof AuthorIndexRouteImport
+      parentRoute: typeof AuthorRoute
     }
     '/tenant/support': {
       id: '/tenant/support'
@@ -1818,10 +1835,12 @@ declare module '@tanstack/react-router' {
 
 interface AuthorRouteChildren {
   AuthorSlugRoute: typeof AuthorSlugRoute
+  AuthorIndexRoute: typeof AuthorIndexRoute
 }
 
 const AuthorRouteChildren: AuthorRouteChildren = {
   AuthorSlugRoute: AuthorSlugRoute,
+  AuthorIndexRoute: AuthorIndexRoute,
 }
 
 const AuthorRouteWithChildren =

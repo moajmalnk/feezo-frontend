@@ -67,7 +67,12 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_BUILD_ID__: JSON.stringify(mode === "production" ? buildId : "dev"),
-      __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+      __BUILD_DATE__: JSON.stringify(
+        (
+          process.env.FEEZO_BUILD_DATE ||
+          new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
+        ).slice(0, 10),
+      ),
     },
     server: {
       host: "::",

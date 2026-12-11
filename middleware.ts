@@ -474,6 +474,7 @@ async function buildSitemapTxt(): Promise<string> {
 export const config = {
   matcher: [
     "/blog/:path*",
+    "/author",
     "/author/:path*",
     "/sitemap.xml",
     "/sitemap.txt",
@@ -551,6 +552,14 @@ export default async function middleware(request: Request): Promise<Response> {
     }
     if (lookup.status === "missing") return notFoundPage(url.origin);
     return new Response("Temporarily unavailable", { status: 503, headers: { "retry-after": "60" } });
+  }
+
+  // No author index page: send /author and /author/ to the blog hub in one hop.
+  if (url.pathname === "/author" || url.pathname === "/author/") {
+    const destination = new URL(request.url);
+    destination.pathname = "/blog";
+    destination.search = "";
+    return Response.redirect(destination.toString(), 301);
   }
 
   if (url.pathname.length > 1 && url.pathname.endsWith("/")) {

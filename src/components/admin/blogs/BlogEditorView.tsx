@@ -106,6 +106,13 @@ import { cn } from "@/lib/utils";
 
 const BLOG_SITE_ORIGIN = "https://www.feezo.app";
 const BLOG_SITEMAP_URL = `${BLOG_SITE_ORIGIN}/sitemap.xml`;
+/** Mirrors BLOG_DEFAULT_ROBOTS in feezo-backend/lib/blogs.php. */
+const DEFAULT_BLOG_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1";
+
+function normalizeBlogRobots(robots: string | null | undefined): string {
+  const value = (robots ?? "").trim();
+  return !value || /^index\s*,\s*follow$/i.test(value) ? DEFAULT_BLOG_ROBOTS : value;
+}
 
 async function copyText(label: string, value: string) {
   try {
@@ -478,7 +485,7 @@ export function BlogEditorView({
   const [focusKeyword, setFocusKeyword] = useState(initialBrief?.focusKeyword ?? "");
   const [canonicalUrl, setCanonicalUrl] = useState("");
   const [ogImageUrl, setOgImageUrl] = useState("");
-  const [robots, setRobots] = useState("index, follow");
+  const [robots, setRobots] = useState(DEFAULT_BLOG_ROBOTS);
   const [blocks, setBlocks] = useState<ContentBlockPayload[]>([emptyBlock(0)]);
   const [faqs, setFaqs] = useState<BlogFAQPayload[]>([]);
   const [leadPopup, setLeadPopup] = useState<LeadPopupPayload>(emptyPopup());
@@ -542,7 +549,7 @@ export function BlogEditorView({
         setFocusKeyword(blog.focusKeyword || "");
         setCanonicalUrl(blog.canonicalUrl || "");
         setOgImageUrl(blog.ogImageUrl || "");
-        setRobots(blog.robots || "index, follow");
+        setRobots(normalizeBlogRobots(blog.robots));
         setBlocks(
           blog.contentBlocks?.length
             ? blog.contentBlocks.map((b, i) => ({ ...b, order: i }))
@@ -569,7 +576,7 @@ export function BlogEditorView({
             focusKeyword: blog.focusKeyword || "",
             canonicalUrl: blog.canonicalUrl || "",
             ogImageUrl: blog.ogImageUrl || "",
-            robots: blog.robots || "index, follow",
+            robots: normalizeBlogRobots(blog.robots),
             blocks: blog.contentBlocks?.length
               ? blog.contentBlocks.map((b, i) => ({ ...b, order: i }))
               : [emptyBlock(0)],
@@ -628,7 +635,7 @@ export function BlogEditorView({
         focusKeyword: "",
         canonicalUrl: "",
         ogImageUrl: "",
-        robots: "index, follow",
+        robots: DEFAULT_BLOG_ROBOTS,
         blocks: [emptyBlock(0)],
         faqs: [],
         leadPopup: emptyPopup(),
@@ -1696,7 +1703,9 @@ export function BlogEditorView({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="index, follow">index, follow</SelectItem>
+              <SelectItem value={DEFAULT_BLOG_ROBOTS}>
+                index, follow (large image previews)
+              </SelectItem>
               <SelectItem value="noindex, follow">noindex, follow</SelectItem>
               <SelectItem value="noindex, nofollow">noindex, nofollow</SelectItem>
             </SelectContent>
