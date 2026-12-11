@@ -1,7 +1,20 @@
-export type GrowthTab = "overview" | "keywords" | "suggestions" | "competitors" | "sites";
+export type GrowthTab =
+  | "overview"
+  | "traffic"
+  | "indexing"
+  | "authority"
+  | "pagespeed"
+  | "keywords"
+  | "suggestions"
+  | "competitors"
+  | "sites";
 
 export const GROWTH_TABS: { id: GrowthTab; label: string }[] = [
   { id: "overview", label: "Overview" },
+  { id: "traffic", label: "Traffic & GA4" },
+  { id: "indexing", label: "Indexing" },
+  { id: "authority", label: "Authority & Backlinks" },
+  { id: "pagespeed", label: "PageSpeed" },
   { id: "keywords", label: "Keywords" },
   { id: "suggestions", label: "Suggestions" },
   { id: "competitors", label: "Competitors" },
