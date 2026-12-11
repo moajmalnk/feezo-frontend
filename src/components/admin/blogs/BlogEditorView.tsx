@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import { BlogOnPageSeoPanel } from "./BlogOnPageSeoPanel";
+import { BlogExternalLinkSuggestions } from "./BlogExternalLinkSuggestions";
 import { BlogLinkSuggestions } from "./BlogLinkSuggestions";
 import { BlogPublishChecklist } from "./BlogPublishChecklist";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -2690,6 +2691,9 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
             <BlogLinkSuggestions
               seedQuery={focusKeyword.trim() || title.trim()}
               excludeId={numericBlogId}
+            />
+            <BlogExternalLinkSuggestions
+              seedQuery={focusKeyword.trim() || title.trim()}
             />
             <BlogOnPageSeoPanel grade={seoGrade} published={published} variant="sidebar" />
           </div>

@@ -146,11 +146,12 @@ const RULE_GUIDE: Record<PublishGateRuleId, RuleGuide> = {
   external_link: {
     what: "Linking to at least 1 trustworthy external source (non-Feezo, non-social-media) proves your facts are researched and boosts E-E-A-T trust.",
     steps: [
-      "Option 1 (Editor Toolbar): Highlight a phrase in any Content Block -> click the Link icon in the editor toolbar -> paste an https:// URL -> click 'Apply link'.",
-      "Option 2 (Paste directly): Highlight text in the Content Block and paste (Ctrl+V / Cmd+V) any https:// URL directly onto it.",
+      "Option 1 (One-click Sidebar): Click inside any Content Block, then scroll to 'External link suggestions' in this sidebar and click the Insert (↵) button on a topic-matched source.",
+      "Option 2 (Editor Toolbar): Highlight a phrase in any Content Block -> click the Link icon in the editor toolbar -> paste an https:// URL -> click 'Apply link'.",
+      "Option 3 (Paste directly): Highlight text in the Content Block and paste (Ctrl+V / Cmd+V) any https:// URL directly onto it.",
       "Do not use Facebook, Instagram, YouTube, X/Twitter, or LinkedIn — social links do not count.",
     ],
-    example: "https://www.cbse.gov.in/, https://udiseplus.gov.in/, or https://www.npci.org.in/",
+    example: "Use the 'External link suggestions' panel below (NPCI, RBI, CBSE, UDISE+, MoRTH, ICAI, etc.).",
   },
   lead_capture: {
     what: "Every blog post should capture leads so readers can book a demo or contact Feezo right from the article.",
