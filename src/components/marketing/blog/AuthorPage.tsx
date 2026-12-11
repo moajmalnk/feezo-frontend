@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fetchPublicBlogAuthor, type BlogAuthorPublicProfile } from "@/lib/api/blogs";
 import {
   AUTHOR_BOOTSTRAP_ID,
+  authorPostsHeading,
   buildAuthorJsonLdScripts,
   buildAuthorMeta,
 } from "@/lib/seo/authorSeo";
@@ -154,7 +155,7 @@ export function AuthorPage({ slug }: { slug: string }) {
       {posts.length > 0 ? (
         <section className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 sm:px-7">
           <h2 className="text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
-            Articles by {author.name}
+            {authorPostsHeading(author.name, posts)}
           </h2>
           <ul className="mt-5 space-y-2.5">
             {posts.map((post) => (

@@ -88,9 +88,20 @@ export function buildAuthorJsonLdScripts(profile: BlogAuthorPublicProfile): stri
   return entityGraphScript(buildAuthorGraphNodes(profile));
 }
 
+export function authorPostsHeading(authorName: string, posts: { role?: string }[]): string {
+  if (posts.length > 0 && posts.every((p) => p.role === "reviewer")) {
+    return `Articles Reviewed by ${authorName}`;
+  }
+  if (posts.some((p) => p.role === "reviewer")) {
+    return `Articles Written & Reviewed by ${authorName}`;
+  }
+  return `Articles by ${authorName}`;
+}
+
 /** Crawlable profile placed in #root (same text React renders). */
 export function buildAuthorPageHtml(profile: BlogAuthorPublicProfile): string {
   const { author, posts } = profile;
+  const heading = authorPostsHeading(author.name, posts);
   const list = posts
     .map(
       (post) =>
@@ -107,7 +118,7 @@ ${author.credentials ? `<p>${esc(author.credentials)}</p>` : ""}
 ${author.bio ? `<p>${esc(author.bio)}</p>` : ""}
 ${author.linkedinUrl ? `<p><a href="${esc(author.linkedinUrl)}" rel="me noopener">LinkedIn</a></p>` : ""}
 </header>
-${posts.length ? `<section><h2>Articles by ${esc(author.name)}</h2><ul>${list}</ul></section>` : ""}
+${posts.length ? `<section><h2>${esc(heading)}</h2><ul>${list}</ul></section>` : ""}
 <p><a href="${SITE}/editorial-policy">How Feezo researches and reviews articles</a></p>
 </main>`;
 }
