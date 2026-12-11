@@ -22,11 +22,11 @@ export function authorPageUrl(slug: string): string {
 }
 
 export function personId(slug: string): string {
-  return `${authorPageUrl(slug)}/#person`;
+  return `${authorPageUrl(slug)}#person`;
 }
 
 export function articleId(canonical: string): string {
-  return `${canonical.replace(/\/+$/, "")}/#article`;
+  return `${canonical.replace(/\/+$/, "")}#article`;
 }
 
 /** Organization, WebSite (with SearchAction) and SoftwareApplication nodes. */
