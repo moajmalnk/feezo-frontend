@@ -524,15 +524,31 @@ export async function importAhrefsBacklinks(payload: {
   });
 }
 
-export async function sendSeoGrowthDigest() {
-  return apiRequest<{ digest: { sent: number; rag?: string; subject?: string } }>(
-    "/api/super-admin/seo-growth.php",
-    {
-      method: "POST",
-      body: { action: "sendDigest" },
-      timeoutMs: 60_000,
+export type SeoDigestReportType = "daily" | "weekly" | "total" | "custom";
+
+export async function sendSeoGrowthDigest(opts?: {
+  reportType?: SeoDigestReportType;
+  startDate?: string;
+  endDate?: string;
+}) {
+  return apiRequest<{
+    digest: {
+      cadence?: SeoDigestReportType;
+      sent: number;
+      whatsapp?: { ok: boolean; status?: string | null; error?: string | null } | null;
+      rag?: string;
+      subject?: string;
+    };
+  }>("/api/super-admin/seo-growth.php", {
+    method: "POST",
+    body: {
+      action: "sendDigest",
+      reportType: opts?.reportType ?? "weekly",
+      ...(opts?.startDate ? { startDate: opts.startDate } : {}),
+      ...(opts?.endDate ? { endDate: opts.endDate } : {}),
     },
-  );
+    timeoutMs: 60_000,
+  });
 }
 
 export async function fetchSeoKeywords() {

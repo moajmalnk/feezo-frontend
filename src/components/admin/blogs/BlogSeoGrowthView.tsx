@@ -6,6 +6,14 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -41,6 +49,7 @@ import {
   type SeoGrowthSite,
   type SeoKeyword,
   type SeoKeywordBrief,
+  type SeoDigestReportType,
 } from "@/lib/api/seo-growth";
 import {
   GROWTH_TAB_GUIDANCE,
@@ -141,15 +150,40 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
     }
   };
 
+  const [digestOpen, setDigestOpen] = useState(false);
+  const [digestType, setDigestType] = useState<SeoDigestReportType>("weekly");
+  const [digestStart, setDigestStart] = useState("");
+  const [digestEnd, setDigestEnd] = useState("");
+
   const onDigest = async () => {
+    if (digestType === "custom") {
+      if (!digestStart || !digestEnd) {
+        toast.error("Select both start and end dates for a custom report");
+        return;
+      }
+      if (digestStart > digestEnd) {
+        toast.error("Start date must be on or before end date");
+        return;
+      }
+    }
     setBusy(true);
     try {
-      const res = await sendSeoGrowthDigest();
+      const res = await sendSeoGrowthDigest({
+        reportType: digestType,
+        ...(digestType === "custom" ? { startDate: digestStart, endDate: digestEnd } : {}),
+      });
+      const parts: string[] = [];
+      if (res.digest.sent > 0) parts.push(`emailed (${res.digest.sent})`);
+      if (res.digest.whatsapp?.ok) parts.push("WhatsApp PDF queued");
+      else if (res.digest.whatsapp && !res.digest.whatsapp.ok) {
+        parts.push(`WhatsApp failed: ${res.digest.whatsapp.error ?? "error"}`);
+      }
       toast.success(
-        res.digest.sent > 0
-          ? `Digest emailed (${res.digest.sent})`
-          : "No digest sent — add alert emails in SEO Checks settings",
+        parts.length > 0
+          ? `${digestType[0].toUpperCase()}${digestType.slice(1)} report: ${parts.join(" · ")}`
+          : "No digest sent — add alert emails or WhatsApp numbers",
       );
+      setDigestOpen(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Digest failed");
     } finally {
@@ -196,7 +230,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             variant="outline"
             className="rounded-full"
             disabled={busy}
-            onClick={() => void onDigest()}
+            onClick={() => setDigestOpen(true)}
           >
             {busy ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -205,6 +239,78 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             )}
             Send digest
           </Button>
+          <Dialog open={digestOpen} onOpenChange={setDigestOpen}>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Send SEO report</DialogTitle>
+                <DialogDescription>
+                  Choose which report to email and share as a WhatsApp PDF.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-1">
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: "total", label: "Total report yet", hint: "All-time cumulative" },
+                      { id: "weekly", label: "Weekly report", hint: "7-day WoW" },
+                      { id: "daily", label: "Daily report", hint: "Latest daily snapshot" },
+                      { id: "custom", label: "Custom report", hint: "Pick date range" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDigestType(opt.id)}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        digestType === opt.id
+                          ? "border-[#0F766E] bg-[#0F766E]/8 ring-1 ring-[#0F766E]"
+                          : "border-black/10 hover:border-black/25"
+                      }`}
+                    >
+                      <div className="text-sm font-medium text-black">{opt.label}</div>
+                      <div className="text-[11px] text-black/55">{opt.hint}</div>
+                    </button>
+                  ))}
+                </div>
+                {digestType === "custom" ? (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1">
+                      <Label htmlFor="digest-start" className="text-xs">Start date</Label>
+                      <Input
+                        id="digest-start"
+                        type="date"
+                        value={digestStart}
+                        onChange={(e) => setDigestStart(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="digest-end" className="text-xs">End date</Label>
+                      <Input
+                        id="digest-end"
+                        type="date"
+                        value={digestEnd}
+                        onChange={(e) => setDigestEnd(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDigestOpen(false)} disabled={busy}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-[#0F766E] text-white hover:bg-[#0d6a63]"
+                  disabled={busy}
+                  onClick={() => void onDigest()}
+                >
+                  {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
+                  Send report
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <Button
             type="button"
             className="rounded-full bg-[#0F766E] text-white hover:bg-[#0d6a63]"
