@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -154,6 +155,18 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
   const [digestType, setDigestType] = useState<SeoDigestReportType>("weekly");
   const [digestStart, setDigestStart] = useState("");
   const [digestEnd, setDigestEnd] = useState("");
+  const [digestProgress, setDigestProgress] = useState(0);
+
+  const digestStage =
+    digestProgress < 30
+      ? "Gathering GSC & GA4 metrics…"
+      : digestProgress < 60
+        ? "Rendering charts & executive PDF…"
+        : digestProgress < 85
+          ? "Sending email digest…"
+          : digestProgress < 100
+            ? "Uploading PDF to WhatsApp…"
+            : "Report delivered";
 
   const onDigest = async () => {
     if (digestType === "custom") {
@@ -167,11 +180,21 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
       }
     }
     setBusy(true);
+    setDigestProgress(8);
+    const timer = window.setInterval(() => {
+      setDigestProgress((p) => {
+        if (p >= 94) return 94;
+        const step = p < 40 ? 9 : p < 75 ? 5 : 2;
+        return Math.min(94, p + step);
+      });
+    }, 240);
     try {
       const res = await sendSeoGrowthDigest({
         reportType: digestType,
         ...(digestType === "custom" ? { startDate: digestStart, endDate: digestEnd } : {}),
       });
+      window.clearInterval(timer);
+      setDigestProgress(100);
       const parts: string[] = [];
       if (res.digest.sent > 0) parts.push(`emailed (${res.digest.sent})`);
       if (res.digest.whatsapp?.ok) parts.push("WhatsApp PDF queued");
@@ -183,8 +206,13 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
           ? `${digestType[0].toUpperCase()}${digestType.slice(1)} report: ${parts.join(" · ")}`
           : "No digest sent — add alert emails or WhatsApp numbers",
       );
-      setDigestOpen(false);
+      window.setTimeout(() => {
+        setDigestOpen(false);
+        setDigestProgress(0);
+      }, 350);
     } catch (err) {
+      window.clearInterval(timer);
+      setDigestProgress(0);
       toast.error(err instanceof ApiError ? err.message : "Digest failed");
     } finally {
       setBusy(false);
@@ -275,38 +303,73 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                 {digestType === "custom" ? (
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div className="space-y-1">
-                      <Label htmlFor="digest-start" className="text-xs">Start date</Label>
-                      <Input
-                        id="digest-start"
-                        type="date"
+                      <Label className="text-xs">Start date</Label>
+                      <DatePicker
                         value={digestStart}
-                        onChange={(e) => setDigestStart(e.target.value)}
+                        onChange={setDigestStart}
+                        placeholder="Start date"
+                        max={digestEnd || undefined}
+                        quickPicks={[
+                          { label: "-7d", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 7) },
+                          { label: "-30d", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 30) },
+                          { label: "Today", getDate: (t) => t },
+                        ]}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="digest-end" className="text-xs">End date</Label>
-                      <Input
-                        id="digest-end"
-                        type="date"
+                      <Label className="text-xs">End date</Label>
+                      <DatePicker
                         value={digestEnd}
-                        onChange={(e) => setDigestEnd(e.target.value)}
+                        onChange={setDigestEnd}
+                        placeholder="End date"
+                        min={digestStart || undefined}
+                        align="end"
+                        quickPicks={[
+                          { label: "Today", getDate: (t) => t },
+                          { label: "Yesterday", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1) },
+                        ]}
                       />
                     </div>
                   </div>
                 ) : null}
               </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDigestOpen(false)} disabled={busy}>
-                  Cancel
-                </Button>
+              {busy || digestProgress > 0 ? (
+                <div className="space-y-2 rounded-xl border border-[#0F766E]/20 bg-[#0F766E]/5 px-3.5 py-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-medium text-[#0F766E]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {digestStage}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-[#0F766E]">
+                      {digestProgress}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0F766E]/15">
+                    <div
+                      className="h-full rounded-full bg-[#0F766E] transition-all duration-200 ease-out"
+                      style={{ width: `${digestProgress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              <DialogFooter className="justify-center sm:justify-center">
                 <Button
                   type="button"
-                  className="bg-[#0F766E] text-white hover:bg-[#0d6a63]"
+                  className="bg-[#0F766E] px-6 text-white hover:bg-[#0d6a63]"
                   disabled={busy}
                   onClick={() => void onDigest()}
                 >
-                  {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
-                  Send report
+                  {busy ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                      Sending… {digestProgress}%
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="mr-1.5 h-4 w-4" />
+                      Send report
+                    </>
+                  )}
                 </Button>
               </DialogFooter>
             </DialogContent>
