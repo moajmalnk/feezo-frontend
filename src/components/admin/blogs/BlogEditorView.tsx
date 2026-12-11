@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  ChevronDown,
   Copy,
+  HelpCircle,
   Loader2,
   MoveDown,
   MoveUp,
@@ -19,6 +21,7 @@ import { BlogEditorSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import { BlogOnPageSeoPanel } from "./BlogOnPageSeoPanel";
 import { BlogLinkSuggestions } from "./BlogLinkSuggestions";
 import { BlogPublishChecklist } from "./BlogPublishChecklist";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { BlogTableEditor } from "@/components/admin/blogs/BlogTableEditor";
 import { gradeBlogSeo } from "./blogSeoGradeLogic";
 import {
@@ -446,6 +449,7 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [indexHelpOpen, setIndexHelpOpen] = useState(false);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [categorySelectOpen, setCategorySelectOpen] = useState(false);
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
@@ -1224,53 +1228,126 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
       </div>
 
       {!isNew ? (
-        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-[#E8E8E8] bg-white/80 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-black/40">
-              Google indexing
+        <TooltipProvider delayDuration={150}>
+          <div className="mt-3 rounded-2xl border border-[#E8E8E8] bg-white/80 px-3.5 py-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-black/40">
+                  <span>Google indexing</span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => setIndexHelpOpen((v) => !v)}
+                        aria-label="Explain Google indexing status"
+                        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-black/75"
+                      >
+                        <HelpCircle className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="max-w-[280px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+                    >
+                      <p className="font-semibold text-white">Why is it Not indexed?</p>
+                      <p className="mt-1 text-white/85">
+                        Google has not crawled or added this URL to its search index yet. This is
+                        normal for newly published posts until Google discovers it via sitemap,
+                        internal links, or manual URL Inspection.
+                      </p>
+                      <p className="mt-1.5 text-[10px] text-emerald-300">
+                        Click for step-by-step fix
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <div className={cn("text-sm font-semibold", indexInfo.tone)}>
+                  {indexInfo.label}
+                  {indexInfo.detail ? (
+                    <span className="ml-1.5 text-[12px] font-medium text-black/45">
+                      · {indexInfo.detail}
+                    </span>
+                  ) : null}
+                </div>
+                {seoRow?.checks?.sitemap ? (
+                  <div className="mt-0.5 text-[11px] text-black/40">
+                    Sitemap check: {String(seoRow.checks.sitemap.status)}
+                    {seoRow.checks.sitemap.message ? ` — ${seoRow.checks.sitemap.message}` : ""}
+                  </div>
+                ) : null}
+                {indexInfo.label.toLowerCase().includes("not indexed") ? (
+                  <button
+                    type="button"
+                    onClick={() => setIndexHelpOpen((v) => !v)}
+                    className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F766E] hover:underline"
+                  >
+                    {indexHelpOpen ? "Hide indexing steps" : "Why not indexed & how to fix"}
+                    <ChevronDown
+                      className={cn("h-3 w-3 transition-transform", indexHelpOpen && "rotate-180")}
+                    />
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => void copyText("Sitemap URL", BLOG_SITEMAP_URL)}
+                  title={BLOG_SITEMAP_URL}
+                >
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy sitemap URL
+                </Button>
+                {livePostUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => void copyText("Post URL", livePostUrl)}
+                    title={livePostUrl}
+                  >
+                    <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                    Copy post URL
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            <div className={cn("text-sm font-semibold", indexInfo.tone)}>
-              {indexInfo.label}
-              {indexInfo.detail ? (
-                <span className="ml-1.5 text-[12px] font-medium text-black/45">
-                  · {indexInfo.detail}
-                </span>
-              ) : null}
-            </div>
-            {seoRow?.checks?.sitemap ? (
-              <div className="mt-0.5 text-[11px] text-black/40">
-                Sitemap check: {String(seoRow.checks.sitemap.status)}
-                {seoRow.checks.sitemap.message ? ` — ${seoRow.checks.sitemap.message}` : ""}
+            {indexHelpOpen ? (
+              <div className="mt-2.5 rounded-xl border border-amber-200/80 bg-amber-50/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-black/75">
+                <p className="font-semibold text-black/85">
+                  Why &ldquo;Not indexed · URL is unknown to Google&rdquo; appears:
+                </p>
+                <p className="mt-0.5 text-black/65">
+                  Google has not crawled this URL yet (common for newly published posts, drafts, or
+                  pages with no internal links pointing to them).
+                </p>
+                <p className="mt-2 font-semibold text-black/85">How to get it indexed fast:</p>
+                <ol className="mt-1 list-decimal space-y-1 pl-4 text-black/70">
+                  <li>
+                    Ensure the post is <strong>Published</strong> (Live) and Robots is set to{" "}
+                    <code className="rounded bg-black/[0.05] px-1 text-[10.5px]">index, follow</code>.
+                  </li>
+                  <li>
+                    Click <strong>Copy post URL</strong> above → open{" "}
+                    <strong>Google Search Console → URL Inspection</strong> → paste the URL → click{" "}
+                    <strong>Request Indexing</strong>.
+                  </li>
+                  <li>
+                    Link to this post from 2+ already-indexed Feezo blogs or pillar pages so Google
+                    discovers it naturally.
+                  </li>
+                  <li>
+                    Wait 24–72 hours, then click <strong>Sync all</strong> in{" "}
+                    <strong>SEO Growth</strong> to refresh the status.
+                  </li>
+                </ol>
               </div>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => void copyText("Sitemap URL", BLOG_SITEMAP_URL)}
-              title={BLOG_SITEMAP_URL}
-            >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
-              Copy sitemap URL
-            </Button>
-            {livePostUrl ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-full"
-                onClick={() => void copyText("Post URL", livePostUrl)}
-                title={livePostUrl}
-              >
-                <Link2 className="mr-1.5 h-3.5 w-3.5" />
-                Copy post URL
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        </TooltipProvider>
       ) : null}
 
       <div className="mt-6 grid min-h-0 flex-1 items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
