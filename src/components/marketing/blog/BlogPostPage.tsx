@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "@tanstack/react-router";
 import { Loader2, X } from "lucide-react";
 
+import { MarketingSeoBreadcrumbs } from "@/components/marketing/MarketingPageChrome";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   fetchPublicBlogDetail,
@@ -22,6 +23,7 @@ import {
   blogPublishedAt,
   buildBlogBotJsonLdScripts,
   buildBlogPostMeta,
+  blogModifiedAt,
   formatBlogDate,
   prepareBlogRender,
   toIsoDateTime,
@@ -114,15 +116,17 @@ function LeadFormFields({
           required: field.required,
           placeholder: field.placeholder || undefined,
           value: values[id] || "",
-          onChange: (
-            e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-          ) => onChange(id, e.target.value),
+          onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+            onChange(id, e.target.value),
           className:
             "w-full rounded-xl border border-black/10 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--mkt-green)]",
         };
         return (
           <div key={id} className="space-y-1">
-            <label htmlFor={id} className="text-xs font-semibold uppercase tracking-wide text-black/50">
+            <label
+              htmlFor={id}
+              className="text-xs font-semibold uppercase tracking-wide text-black/50"
+            >
               {field.label}
               {field.required ? " *" : ""}
             </label>
@@ -197,13 +201,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function BlogPostPage({
-  slug,
-  preview = false,
-}: {
-  slug: string;
-  preview?: boolean;
-}) {
+export function BlogPostPage({ slug, preview = false }: { slug: string; preview?: boolean }) {
   const redirectedSlug = resolveBlogSlugRedirect(slug);
   const bootRef = useRef<{ slug: string; blog: BlogAdminDetail } | null | undefined>(undefined);
   if (bootRef.current === undefined) {
@@ -251,10 +249,7 @@ export function BlogPostPage({
           ogDescription: meta.ogDescription,
           ogUrl: meta.ogUrl,
           ogImage: meta.ogImage,
-          noindex:
-            draftPreview ||
-            preview ||
-            meta.robots.toLowerCase().includes("noindex"),
+          noindex: draftPreview || preview || meta.robots.toLowerCase().includes("noindex"),
           jsonLd: [],
         });
         // Inject JSON-LD for clients (skip structured data on draft previews)
@@ -390,10 +385,7 @@ export function BlogPostPage({
   }
 
   return (
-    <main
-      id="main"
-      className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-28 sm:px-6"
-    >
+    <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-28 sm:px-6">
       {isDraftPreview ? (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <p className="font-semibold">Draft preview</p>
@@ -404,275 +396,266 @@ export function BlogPostPage({
       ) : null}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_18.5rem]">
         <div className="min-w-0">
-          <nav aria-label="Breadcrumb" className="text-sm text-black/45">
-            <Link to="/" className="hover:text-black">
-              Feezo
-            </Link>
-            <span className="mx-1.5">/</span>
-            <Link to="/blog" className="hover:text-black">
-              Blog
-            </Link>
-            <span className="mx-1.5">/</span>
-            <span className="text-black/70" aria-current="page">
-              {blog.title}
-            </span>
-          </nav>
+          <MarketingSeoBreadcrumbs
+            inline
+            items={[
+              { label: "Home", href: "/" },
+              { label: "Blog", href: "/blog" },
+              { label: blog.title },
+            ]}
+          />
 
           <article>
-          <header className="mt-5 rounded-[1.75rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_18px_50px_-36px_rgba(26,28,44,0.35)] sm:px-8 sm:py-9">
-            {blog.category?.name ? (
-              <p className="inline-flex rounded-full bg-[var(--mkt-green)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
-                <Link to="/blog">{blog.category.name}</Link>
-              </p>
-            ) : null}
-            <h1 className="mt-4 max-w-3xl text-[1.85rem] font-bold leading-[1.15] tracking-tight text-[var(--mkt-ink)] sm:text-[2.35rem]">
-              {blog.title}
-            </h1>
-            {blog.excerpt ? (
-              <p className="mt-4 max-w-2xl text-[1.05rem] leading-relaxed text-[var(--mkt-ink)]/65 sm:text-[1.125rem]">
-                {blog.excerpt}
-              </p>
-            ) : null}
-            {(() => {
-              const { author, reviewer } = blogByline(blog);
-              return (
-                <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
-                  <span>
-                    By <BylinePerson person={author} />
-                  </span>
-                  {reviewer ? (
+            <header className="mt-5 rounded-[1.75rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_18px_50px_-36px_rgba(26,28,44,0.35)] sm:px-8 sm:py-9">
+              {blog.category?.name ? (
+                <p className="inline-flex rounded-full bg-[var(--mkt-green)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+                  <Link to="/blog">{blog.category.name}</Link>
+                </p>
+              ) : null}
+              <h1 className="mt-4 max-w-3xl text-[1.85rem] font-bold leading-[1.15] tracking-tight text-[var(--mkt-ink)] sm:text-[2.35rem]">
+                {blog.title}
+              </h1>
+              {blog.excerpt ? (
+                <p className="mt-4 max-w-2xl text-[1.05rem] leading-relaxed text-[var(--mkt-ink)]/65 sm:text-[1.125rem]">
+                  {blog.excerpt}
+                </p>
+              ) : null}
+              {(() => {
+                const { author, reviewer } = blogByline(blog);
+                return (
+                  <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-black/[0.06] pt-4 text-[13px] text-black/45">
                     <span>
-                      · Reviewed by <BylinePerson person={reviewer} />
-                      {reviewer.credentials ? `, ${reviewer.credentials}` : ""}
+                      By <BylinePerson person={author} />
                     </span>
-                  ) : null}
-                  {blog.readTime ? <span>· {blog.readTime}</span> : null}
-                  <span>
-                    · Published{" "}
-                    <time dateTime={toIsoDateTime(blogPublishedAt(blog))}>
-                      {formatBlogDate(blogPublishedAt(blog))}
-                    </time>
-                  </span>
-                  <span>
-                    · Updated{" "}
-                    <time dateTime={toIsoDateTime(blog.updatedAt)}>
-                      {formatBlogDate(blog.updatedAt)}
-                    </time>
-                  </span>
-                </div>
-              );
-            })()}
-          </header>
-
-          {blog.thumbnail ? (
-            <img
-              src={resolveMediaUrl(blog.thumbnail)}
-              alt={blog.thumbnailAlt || blog.title}
-              width={BLOG_COVER_WIDTH}
-              height={BLOG_COVER_HEIGHT}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              className="mt-6 aspect-[16/9] h-auto w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
-            />
-          ) : null}
-
-          {prepared.showToc ? (
-            <nav
-              aria-label="Table of contents"
-              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-5 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
-            >
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-black/40">
-                In this article
-              </p>
-              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[14px] text-[var(--mkt-green-deep)]">
-                {prepared.toc.map((item) => (
-                  <li key={item.id}>
-                    <a href={`#${item.id}`} className="hover:underline">
-                      {item.text}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          ) : null}
-
-          <div className="mt-6 space-y-5">
-            {prepared.sections.map(({ block, titleId, contentHtml }, i) => (
-              <section
-                key={i}
-                className="min-w-0 overflow-hidden rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
-              >
-                {block.title ? (
-                  <h2
-                    id={titleId ?? undefined}
-                    className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
-                  >
-                    <span
-                      className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
-                      aria-hidden
-                    />
-                    <span>{block.title}</span>
-                  </h2>
-                ) : null}
-                {block.highlightedText ? (
-                  <p
-                    className={cn(
-                      "rounded-2xl border border-[var(--mkt-green)]/25 bg-[var(--mkt-green)]/[0.07] px-4 py-3.5 text-[15px] font-medium leading-relaxed text-[var(--mkt-ink)]",
-                      block.title && "mt-5",
-                    )}
-                  >
-                    {block.highlightedText}
-                  </p>
-                ) : null}
-                {contentHtml ? (
-                  <div
-                    className={cn("feezo-blog-prose", (block.title || block.highlightedText) && "mt-5")}
-                    dangerouslySetInnerHTML={{ __html: contentHtml }}
-                  />
-                ) : null}
-                {block.table?.rows?.length ? (
-                  <figure className="feezo-blog-table mt-7">
-                    {block.table.caption?.trim() ? (
-                      <figcaption className="feezo-blog-table__caption">
-                        {block.table.caption}
-                      </figcaption>
+                    {reviewer ? (
+                      <span>
+                        · Reviewed by <BylinePerson person={reviewer} />
+                        {reviewer.credentials ? `, ${reviewer.credentials}` : ""}
+                      </span>
                     ) : null}
-                    <div className="feezo-blog-table__scroll">
-                      <table>
-                        {(() => {
-                          const rows = block.table!.rows;
-                          const headerRowOn =
-                            rows[0]?.cells.every((c) => c.isHeader) ?? false;
-                          const bodyRows = headerRowOn ? rows.slice(1) : rows;
-
-                          return (
-                            <>
-                              {headerRowOn ? (
-                                <thead>
-                                  <tr>
-                                    {rows[0].cells.map((cell, ci) => (
-                                      <th key={ci} scope="col">
-                                        {cell.content}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                              ) : null}
-                              <tbody>
-                                {bodyRows.map((row, ri) => (
-                                  <tr key={ri}>
-                                    {row.cells.map((cell, ci) => {
-                                      const Tag = cell.isHeader ? "th" : "td";
-                                      return (
-                                        <Tag
-                                          key={ci}
-                                          scope={
-                                            cell.isHeader ? "row" : undefined
-                                          }
-                                        >
-                                          {cell.content}
-                                        </Tag>
-                                      );
-                                    })}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </>
-                          );
-                        })()}
-                      </table>
-                    </div>
-                  </figure>
-                ) : null}
-                {(block.images || []).map((img, ii) => (
-                  <img
-                    key={ii}
-                    src={resolveMediaUrl(img.url)}
-                    alt={img.alt || block.title || blog.title}
-                    className="mt-6 w-full rounded-2xl object-cover"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ))}
-                {(block.videos || []).map((url, vi) => (
-                  <video
-                    key={vi}
-                    src={resolveMediaUrl(url)}
-                    controls
-                    className="mt-6 w-full rounded-2xl"
-                  />
-                ))}
-                {(block.ctas || []).length > 0 ? (
-                  <div className="mt-6 flex flex-wrap gap-2 border-t border-black/[0.06] pt-5">
-                    {(block.ctas || []).map((cta, ci) =>
-                      cta.ctaType === "link" && cta.url ? (
-                        <a
-                          key={ci}
-                          href={cta.url}
-                          className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
-                        >
-                          {cta.buttonText}
-                        </a>
-                      ) : (
-                        <button
-                          key={ci}
-                          type="button"
-                          className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
-                          onClick={() => {
-                            setCtaOpen(cta);
-                            setCtaValues({});
-                            setCtaDone(null);
-                          }}
-                        >
-                          {cta.buttonText}
-                        </button>
-                      ),
-                    )}
+                    {blog.readTime ? <span>· {blog.readTime}</span> : null}
+                    <span>
+                      · Published{" "}
+                      <time dateTime={toIsoDateTime(blogPublishedAt(blog))}>
+                        {formatBlogDate(blogPublishedAt(blog))}
+                      </time>
+                    </span>
+                    <span>
+                      · Updated{" "}
+                      <time dateTime={toIsoDateTime(blogModifiedAt(blog))}>
+                        {formatBlogDate(blogModifiedAt(blog))}
+                      </time>
+                    </span>
                   </div>
-                ) : null}
-              </section>
-            ))}
-          </div>
+                );
+              })()}
+            </header>
 
-          {faqs.length > 0 ? (
-            <section
-              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
-              aria-label="FAQ"
-            >
-              <h2
-                id={prepared.faqId ?? undefined}
-                className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
+            {blog.thumbnail ? (
+              <img
+                src={resolveMediaUrl(blog.thumbnail)}
+                alt={blog.thumbnailAlt || blog.title}
+                width={BLOG_COVER_WIDTH}
+                height={BLOG_COVER_HEIGHT}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
+                className="mt-6 aspect-[16/9] h-auto w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
+              />
+            ) : null}
+
+            {prepared.showToc ? (
+              <nav
+                aria-label="Table of contents"
+                className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-5 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
               >
-                <span
-                  className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
-                  aria-hidden
-                />
-                Frequently Asked Questions
-              </h2>
-              <div className="mt-6 space-y-3">
-                {faqs.map((faq, i) => (
-                  <div
-                    key={i}
-                    className="rounded-2xl border border-black/[0.06] bg-[var(--mkt-soft)]/60 px-4 py-4"
-                  >
-                    <h3 className="text-[15px] font-semibold text-[var(--mkt-ink)]">
-                      {faq.question}
-                    </h3>
-                    <p className="mt-2 text-[14px] leading-relaxed text-black/65">
-                      {faq.answer}
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-black/40">
+                  In this article
+                </p>
+                <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[14px] text-[var(--mkt-green-deep)]">
+                  {prepared.toc.map((item) => (
+                    <li key={item.id}>
+                      <a href={`#${item.id}`} className="hover:underline">
+                        {item.text}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            ) : null}
+
+            <div className="mt-6 space-y-5">
+              {prepared.sections.map(({ block, titleId, contentHtml }, i) => (
+                <section
+                  key={i}
+                  className="min-w-0 overflow-hidden rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-6 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7 sm:py-8"
+                >
+                  {block.title ? (
+                    <h2
+                      id={titleId ?? undefined}
+                      className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold leading-snug tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
+                    >
+                      <span
+                        className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                        aria-hidden
+                      />
+                      <span>{block.title}</span>
+                    </h2>
+                  ) : null}
+                  {block.highlightedText ? (
+                    <p
+                      className={cn(
+                        "rounded-2xl border border-[var(--mkt-green)]/25 bg-[var(--mkt-green)]/[0.07] px-4 py-3.5 text-[15px] font-medium leading-relaxed text-[var(--mkt-ink)]",
+                        block.title && "mt-5",
+                      )}
+                    >
+                      {block.highlightedText}
                     </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
+                  ) : null}
+                  {contentHtml ? (
+                    <div
+                      className={cn(
+                        "feezo-blog-prose",
+                        (block.title || block.highlightedText) && "mt-5",
+                      )}
+                      dangerouslySetInnerHTML={{ __html: contentHtml }}
+                    />
+                  ) : null}
+                  {block.table?.rows?.length ? (
+                    <figure className="feezo-blog-table mt-7">
+                      {block.table.caption?.trim() ? (
+                        <figcaption className="feezo-blog-table__caption">
+                          {block.table.caption}
+                        </figcaption>
+                      ) : null}
+                      <div className="feezo-blog-table__scroll">
+                        <table>
+                          {(() => {
+                            const rows = block.table!.rows;
+                            const headerRowOn = rows[0]?.cells.every((c) => c.isHeader) ?? false;
+                            const bodyRows = headerRowOn ? rows.slice(1) : rows;
+
+                            return (
+                              <>
+                                {headerRowOn ? (
+                                  <thead>
+                                    <tr>
+                                      {rows[0].cells.map((cell, ci) => (
+                                        <th key={ci} scope="col">
+                                          {cell.content}
+                                        </th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                ) : null}
+                                <tbody>
+                                  {bodyRows.map((row, ri) => (
+                                    <tr key={ri}>
+                                      {row.cells.map((cell, ci) => {
+                                        const Tag = cell.isHeader ? "th" : "td";
+                                        return (
+                                          <Tag key={ci} scope={cell.isHeader ? "row" : undefined}>
+                                            {cell.content}
+                                          </Tag>
+                                        );
+                                      })}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </>
+                            );
+                          })()}
+                        </table>
+                      </div>
+                    </figure>
+                  ) : null}
+                  {(block.images || []).map((img, ii) => (
+                    <img
+                      key={ii}
+                      src={resolveMediaUrl(img.url)}
+                      alt={img.alt || block.title || blog.title}
+                      className="mt-6 w-full rounded-2xl object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ))}
+                  {(block.videos || []).map((url, vi) => (
+                    <video
+                      key={vi}
+                      src={resolveMediaUrl(url)}
+                      controls
+                      className="mt-6 w-full rounded-2xl"
+                    />
+                  ))}
+                  {(block.ctas || []).length > 0 ? (
+                    <div className="mt-6 flex flex-wrap gap-2 border-t border-black/[0.06] pt-5">
+                      {(block.ctas || []).map((cta, ci) =>
+                        cta.ctaType === "link" && cta.url ? (
+                          <a
+                            key={ci}
+                            href={cta.url}
+                            className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                          >
+                            {cta.buttonText}
+                          </a>
+                        ) : (
+                          <button
+                            key={ci}
+                            type="button"
+                            className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                            onClick={() => {
+                              setCtaOpen(cta);
+                              setCtaValues({});
+                              setCtaDone(null);
+                            }}
+                          >
+                            {cta.buttonText}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  ) : null}
+                </section>
+              ))}
+            </div>
+
+            {faqs.length > 0 ? (
+              <section
+                className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
+                aria-label="FAQ"
+              >
+                <h2
+                  id={prepared.faqId ?? undefined}
+                  className="flex scroll-mt-28 items-start gap-3 text-[1.35rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[1.5rem]"
+                >
+                  <span
+                    className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                    aria-hidden
+                  />
+                  Frequently Asked Questions
+                </h2>
+                <div className="mt-6 space-y-3">
+                  {faqs.map((faq, i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl border border-black/[0.06] bg-[var(--mkt-soft)]/60 px-4 py-4"
+                    >
+                      <h3 className="text-[15px] font-semibold text-[var(--mkt-ink)]">
+                        {faq.question}
+                      </h3>
+                      <p className="mt-2 text-[14px] leading-relaxed text-black/65">{faq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </article>
 
           {related.length > 0 ? (
             <section
               aria-label="Related articles"
-              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7">
+              className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
+            >
               <h2 className="flex items-start gap-3 text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
                 <span
                   className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
@@ -751,8 +734,7 @@ export function BlogPostPage({
               Ready to simplify fees?
             </p>
             <p className="mt-2 text-[15px] leading-relaxed text-white/80">
-              Collect fees, send reminders, and see cash clearly — without
-              spreadsheet chaos.
+              Collect fees, send reminders, and see cash clearly — without spreadsheet chaos.
             </p>
             <Link
               to="/signup/$step"
@@ -794,9 +776,7 @@ export function BlogPostPage({
                 <LeadFormFields
                   fields={blog.leadPopup.form.fields}
                   values={popupValues}
-                  onChange={(id, value) =>
-                    setPopupValues((prev) => ({ ...prev, [id]: value }))
-                  }
+                  onChange={(id, value) => setPopupValues((prev) => ({ ...prev, [id]: value }))}
                 />
                 <button
                   type="button"
@@ -831,9 +811,7 @@ export function BlogPostPage({
                 <LeadFormFields
                   fields={ctaOpen.fields || []}
                   values={ctaValues}
-                  onChange={(id, value) =>
-                    setCtaValues((prev) => ({ ...prev, [id]: value }))
-                  }
+                  onChange={(id, value) => setCtaValues((prev) => ({ ...prev, [id]: value }))}
                 />
                 <button
                   type="button"

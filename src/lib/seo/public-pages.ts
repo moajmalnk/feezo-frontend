@@ -22,6 +22,8 @@ import {
 } from "@/lib/seo/marketing-pages-content";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { ENTITY_IDS, buildEntityGraph } from "@/lib/seo/entityGraph";
+import { FEE_REMINDER_TOOL_SEO } from "@/lib/seo/fee-reminder-tool";
+import { PILLAR_PAGE_SEO } from "@/lib/seo/pillar-pages";
 import { TRUST_PAGE_SEO } from "@/lib/seo/trust-pages";
 
 export const SITE_ORIGIN = "https://www.feezo.app";
@@ -43,6 +45,10 @@ export type PublicPageKey =
   | "whereWeServe"
   | "about"
   | "editorialPolicy"
+  | "pillarFeeManagement"
+  | "pillarSchoolAccounting"
+  | "pillarKeralaSchools"
+  | "toolFeeReminderGenerator"
   | "locationKerala"
   | "locationUae"
   | "locationSaudiArabia"
@@ -376,6 +382,10 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   ),
   about: TRUST_PAGE_SEO.about,
   editorialPolicy: TRUST_PAGE_SEO.editorialPolicy,
+  pillarFeeManagement: PILLAR_PAGE_SEO.schoolFeeManagement,
+  pillarSchoolAccounting: PILLAR_PAGE_SEO.schoolAccounting,
+  pillarKeralaSchools: PILLAR_PAGE_SEO.keralaSchools,
+  toolFeeReminderGenerator: FEE_REMINDER_TOOL_SEO,
   locationKerala: locationPageSeo(LOCATION_PAGES.kerala),
   locationUae: locationPageSeo(LOCATION_PAGES.uae),
   locationSaudiArabia: locationPageSeo(LOCATION_PAGES.saudiArabia),

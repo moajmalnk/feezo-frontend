@@ -134,6 +134,8 @@ export type BlogAdmin = {
   featured: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Last reader-visible edit (title, excerpt, blocks, FAQs); drives dateModified + sitemap lastmod. */
+  contentUpdatedAt?: string | null;
   /** First time the post went live; null for drafts never published. */
   publishedAt?: string | null;
   category: BlogCategory;

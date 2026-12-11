@@ -117,6 +117,10 @@ A: No. It is aimed at schools, academies, tuition centres, and coaching institut
 - [Who Feezo is for](https://www.feezo.app/who-is-feezo-for): Academies, institutes, schools, colleges
 - [Product](https://www.feezo.app/product): Product overview
 - [Features](https://www.feezo.app/features): Fees, receipts, reminders, reports
+- [School Fee Management (Pillar)](https://www.feezo.app/features/school-fee-management): Automated fee collection, UPI pay links, receipts and WhatsApp reminders
+- [School Accounting (Pillar)](https://www.feezo.app/features/school-accounting): Double-entry chart of accounts, expenses, GSTIN, Trial Balance, P&L and audit trail
+- [Kerala Schools (Pillar)](https://www.feezo.app/solutions/kerala-schools): Fee management software for Kerala CBSE, ICSE, State syllabus schools and madrasas
+- [Free Fee Reminder Generator](https://www.feezo.app/tools/fee-reminder-generator): Interactive WhatsApp, SMS and Email fee reminder message generator for school offices
 - [Setup](https://www.feezo.app/setup): Getting started
 - [Pricing](https://www.feezo.app/pricing): Plans and 14-day trial
 - [Where we serve](https://www.feezo.app/where-we-serve): India and Gulf location hub

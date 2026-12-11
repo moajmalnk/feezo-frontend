@@ -71,6 +71,11 @@ export function blogPublishedAt(blog: Pick<BlogAdminDetail, "publishedAt" | "cre
   return blog.publishedAt || blog.createdAt;
 }
 
+/** dateModified / lastmod: content edits only (meta, author or robots tweaks keep the old date). */
+export function blogModifiedAt(blog: { updatedAt: string; contentUpdatedAt?: string | null }): string {
+  return blog.contentUpdatedAt || blog.updatedAt;
+}
+
 /** Same output on the edge and in the browser (fixed locale + IST) so text matches. */
 export function formatBlogDate(value: string): string {
   const iso = toIsoDateTime(value);
@@ -344,7 +349,8 @@ function bylineHtml(blog: BlogAdminDetail): string {
       : escapeHtml(p.name);
   const published = blogPublishedAt(blog);
   const publishedIso = toIsoDateTime(published) || published;
-  const updatedIso = toIsoDateTime(blog.updatedAt) || blog.updatedAt;
+  const modified = blogModifiedAt(blog);
+  const updatedIso = toIsoDateTime(modified) || modified;
   const parts = [`By ${person(author)}`];
   if (reviewer) {
     parts.push(
@@ -353,7 +359,7 @@ function bylineHtml(blog: BlogAdminDetail): string {
   }
   parts.push(
     `Published <time datetime="${escapeHtml(publishedIso)}">${escapeHtml(formatBlogDate(published))}</time>`,
-    `Updated <time datetime="${escapeHtml(updatedIso)}">${escapeHtml(formatBlogDate(blog.updatedAt))}</time>`,
+    `Updated <time datetime="${escapeHtml(updatedIso)}">${escapeHtml(formatBlogDate(modified))}</time>`,
   );
   return `<p>${parts.join(" · ")}</p>`;
 }
@@ -471,7 +477,7 @@ export function buildBlogPostGraphNodes(blog: BlogAdminDetail, slug: string): Ld
       ...(image ? { primaryImageOfPage: { "@type": "ImageObject", url: image } } : {}),
       // schema.org defines reviewedBy on WebPage (not Article).
       ...(reviewer ? { reviewedBy: reviewer.ref } : {}),
-      lastReviewed: toIsoDateTime(blog.updatedAt),
+      lastReviewed: toIsoDateTime(blogModifiedAt(blog)),
     },
     {
       "@type": "BlogPosting",
@@ -480,7 +486,7 @@ export function buildBlogPostGraphNodes(blog: BlogAdminDetail, slug: string): Ld
       description: meta.description,
       image: image ? [image] : [],
       datePublished: toIsoDateTime(blogPublishedAt(blog)),
-      dateModified: toIsoDateTime(blog.updatedAt),
+      dateModified: toIsoDateTime(blogModifiedAt(blog)),
       author: [author.ref],
       ...(reviewer ? { contributor: [reviewer.ref] } : {}),
       publisher: { "@id": ENTITY_IDS.organization },
@@ -588,7 +594,12 @@ export async function fetchBlogPublicDetailForBot(
   return result.status === "found" ? result.blog : null;
 }
 
-export type BlogSitemapEntry = { slug: string; updatedAt: string; publishedAt?: string | null };
+export type BlogSitemapEntry = {
+  slug: string;
+  updatedAt: string;
+  contentUpdatedAt?: string | null;
+  publishedAt?: string | null;
+};
 export type AuthorSitemapEntry = { slug: string; lastPostAt?: string; updatedAt: string };
 
 export async function fetchSitemapDataForBot(
@@ -624,6 +635,7 @@ export type BlogLlmsEntry = {
   category?: string;
   publishedAt?: string | null;
   updatedAt: string;
+  contentUpdatedAt?: string | null;
   faqs: { question: string; answer: string }[];
 };
 
@@ -681,7 +693,7 @@ export function buildBlogIndexGraphNodes(blogs: BlogLlmsEntry[]): LdNode[] {
         headline: blog.title.slice(0, 110),
         url: blogUrl(blog.slug),
         datePublished: toIsoDateTime(blog.publishedAt || blog.updatedAt),
-        dateModified: toIsoDateTime(blog.updatedAt),
+        dateModified: toIsoDateTime(blogModifiedAt(blog)),
       })),
     },
     {
@@ -723,7 +735,7 @@ export function buildLlmsFullTxt(staticLlms: string, blogs: BlogLlmsEntry[]): st
     if (blog.category) lines.push(`Category: ${blog.category}`);
     if (blog.focusKeyword) lines.push(`Topic: ${blog.focusKeyword}`);
     lines.push(`Published: ${(blog.publishedAt || blog.updatedAt).slice(0, 10)}`);
-    lines.push(`Updated: ${blog.updatedAt.slice(0, 10)}`);
+    lines.push(`Updated: ${blogModifiedAt(blog).slice(0, 10)}`);
     const summary = blog.excerpt?.trim() || blog.metaDescription?.trim();
     if (summary) lines.push("", summary);
     if (blog.faqs.length) {
@@ -820,7 +832,7 @@ export function buildBlogMarkdown(blog: BlogAdminDetail, slug: string): string {
   const prepared = prepareBlogRender(blog);
   const { author, reviewer } = blogByline(blog);
   const published = toIsoDateTime(blogPublishedAt(blog)) || blogPublishedAt(blog);
-  const updated = toIsoDateTime(blog.updatedAt) || blog.updatedAt;
+  const updated = toIsoDateTime(blogModifiedAt(blog)) || blogModifiedAt(blog);
 
   const front = [
     "---",

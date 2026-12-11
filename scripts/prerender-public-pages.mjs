@@ -15,8 +15,10 @@ const SITE = "https://www.feezo.app";
 // Shared with src/lib/seo/entityGraph.ts + public-pages.ts (same JSON = same @graph / copy).
 const ENTITIES = JSON.parse(await readFile(path.join(root, "src/lib/seo/entity-graph.json"), "utf8"));
 const TRUST_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/trust-pages-content.json"), "utf8"));
+const PILLAR_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/pillar-pages-content.json"), "utf8"));
 const ORG_ID = ENTITIES.organization["@id"];
 const WEBSITE_ID = ENTITIES.website["@id"];
+const SOFTWARE_ID = ENTITIES.software["@id"];
 
 /** Mirror of buildEntityGraph(): site entities + page nodes, one script, deduped by @id. */
 function entityGraph(blocks) {
@@ -307,7 +309,7 @@ function homeBody() {
   // Real H1 here (boot-shell uses a visual-only heading to avoid duplicate H1 on blog bots).
   return seoShell(`
   <p style="margin:0;font-size:0.875rem;font-weight:600;color:#64748b">School fee software · Kerala &amp; India</p>
-  <h1 style="margin:0.75rem 0 0;font-size:1.75rem;line-height:1.2">School Fee Management Software for Fees, Receipts &amp; Accounts</h1>
+  <h1 style="margin:0.75rem 0 0;font-size:1.75rem;line-height:1.2">Feezo — School Fee Management &amp; Accounting Software for India</h1>
   <p style="margin:0.75rem 0 0;font-weight:600;color:#3f7a1f">Collect fees. Issue receipts. Run school accounts — without an accountant.</p>
   <p style="margin:1rem 0 0;color:#3f3f46">Feezo is school fee management software and a mini ERP for schools, tuition centres and academies. Collect fees, issue online fee receipts, send parent follow-ups and track dues and cash position in one workspace — built for school offices in Kerala, across India and for Indian communities in the Gulf.</p>
   <p style="margin:1rem 0 0">
@@ -1266,12 +1268,12 @@ function locationCountryBody(page) {
 const pages = {
   home: {
     title:
-      "School Fee Management Software for Kerala & India | Online Receipts | Feezo",
+      "Feezo — School Fee Management & Accounting Software for India",
     description:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     canonical: `${SITE}/`,
     ogTitle:
-      "School Fee Management Software for Kerala & India | Online Receipts | Feezo",
+      "Feezo — School Fee Management & Accounting Software for India",
     ogDescription:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
@@ -1424,6 +1426,152 @@ function trustPageBody(page) {
 `);
 }
 
+function pillarPageSeo(page) {
+  const canonical = `${SITE}${page.path}`;
+  return {
+    title: page.title,
+    description: page.description,
+    canonical,
+    ogTitle: page.title,
+    ogDescription: page.description,
+    ogUrl: canonical,
+    jsonLd: [
+      breadcrumbLd([
+        { name: "Feezo", path: "/" },
+        { name: page.parentCrumb.label, path: page.parentCrumb.href },
+        { name: page.crumb, path: page.path },
+      ]),
+      {
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: page.title,
+        description: page.description,
+        inLanguage: "en-IN",
+        dateModified: PILLAR_PAGES.updated,
+        isPartOf: { "@id": WEBSITE_ID },
+        about: { "@id": SOFTWARE_ID },
+        mainEntity: { "@id": SOFTWARE_ID },
+        publisher: { "@id": ORG_ID },
+      },
+      {
+        ...faqPageLd(page.faq.items),
+        "@id": `${canonical}#faq`,
+      },
+    ],
+  };
+}
+
+function pillarPageBody(page) {
+  const ths = page.comparison.columns.map((c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`).join("");
+  const trs = page.comparison.rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell, i) =>
+            i === 0
+              ? `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(cell)}</th>`
+              : `<td style="padding:0.5rem;border:1px solid #e2e8f0">${esc(cell)}</td>`,
+          )
+          .join("")}</tr>`,
+    )
+    .join("\n      ");
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(page.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(page.answerCapsule)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Key capabilities</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${page.highlights.map((h) => `<li><strong>${esc(h.title)}:</strong> ${esc(h.body)}</li>`).join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.comparison.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.comparison.intro)}</p>
+  <table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem">
+    <thead><tr>${ths}</tr></thead>
+    <tbody>
+      ${trs}
+    </tbody>
+  </table>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.faq.h2)}</h2>
+  ${page.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <p style="margin:1.25rem 0 0">${page.relatedLinks.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>
+`);
+}
+
+const FEE_REMINDER_TOOL_FAQS = [
+  {
+    q: "How do I write a polite school fee reminder message to parents?",
+    a: "Keep it brief and respectful: address the parent by name, mention the student and class, state the exact amount and due date, and include a clear payment option (UPI link or office hours). Avoid blaming language in the first reminder.",
+  },
+  {
+    q: "When should schools send fee due messages?",
+    a: "Most schools get the best on-time collection by sending three messages: a polite reminder 3–5 days before the due date, a due-date notice on the morning it is due, and a firm follow-up 5–7 days after the due date.",
+  },
+  {
+    q: "What is the ideal length for a fee reminder SMS to parents?",
+    a: "Aim for under 160 characters for a single-segment SMS (or under 306 characters for two segments) so DLT templates stay affordable and parents can read the amount and due date at a glance.",
+  },
+  {
+    q: "Can Feezo send these WhatsApp fee reminders automatically?",
+    a: "Yes. Feezo automatically fills each student's pending balance, attaches a Cashfree UPI/card pay link, sends reminders on WhatsApp in one click and issues a numbered PDF receipt the moment the parent pays.",
+  },
+];
+
+function feeReminderToolSeo() {
+  const pathName = "/tools/fee-reminder-generator";
+  const canonical = `${SITE}${pathName}`;
+  const title = "Free School Fee Reminder Message Generator (WhatsApp, SMS & Email) | Feezo";
+  const description =
+    "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.";
+  return {
+    title,
+    description,
+    canonical,
+    ogTitle: title,
+    ogDescription: description,
+    ogUrl: canonical,
+    jsonLd: [
+      breadcrumbLd([
+        { name: "Feezo", path: "/" },
+        { name: "Tools", path: pathName },
+        { name: "Fee Reminder Generator", path: pathName },
+      ]),
+      {
+        "@type": "WebApplication",
+        "@id": `${canonical}#webapp`,
+        name: "Feezo School Fee Reminder Message Generator",
+        url: canonical,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        browserRequirements: "Requires JavaScript",
+        inLanguage: "en-IN",
+        description,
+        isPartOf: { "@id": WEBSITE_ID },
+        publisher: { "@id": ORG_ID },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+      },
+      {
+        ...faqPageLd(FEE_REMINDER_TOOL_FAQS),
+        "@id": `${canonical}#faq`,
+      },
+    ],
+  };
+}
+
+function feeReminderToolBody() {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">School Fee Reminder Message Generator for Parents</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a polite, firm or final-notice tone, enter your school details and copy — or automate reminders with UPI pay links in Feezo.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions about fee reminder messages</h2>
+  ${FEE_REMINDER_TOOL_FAQS.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <p style="margin:1.25rem 0 0">
+    <a href="/features/school-fee-management">Automated Fee Collection</a> ·
+    <a href="/features/school-accounting">School Accounting</a> ·
+    <a href="/solutions/kerala-schools">Kerala Schools</a> ·
+    <a href="/blog/fee-reminder-messages-that-get-parents-to-pay">Fee Reminder Playbook</a>
+  </p>
+`);
+}
+
 /** Keep in sync with LEGAL_PAGE_SEO in src/lib/seo/public-pages.ts. */
 const LEGAL_PAGES = [
   {
@@ -1510,6 +1658,11 @@ async function main() {
     trustPageSeo(TRUST_PAGES.editorialPolicy, "WebPage"),
     trustPageBody(TRUST_PAGES.editorialPolicy),
   );
+  for (const pillarKey of ["schoolFeeManagement", "schoolAccounting", "keralaSchools"]) {
+    const pillar = PILLAR_PAGES[pillarKey];
+    await writeRoute(base, pillar.path, pillarPageSeo(pillar), pillarPageBody(pillar));
+  }
+  await writeRoute(base, "/tools/fee-reminder-generator", feeReminderToolSeo(), feeReminderToolBody());
   for (const location of LOCATION_COUNTRIES) {
     await writeRoute(base, location.path, locationPageSeo(location), locationCountryBody(location));
   }

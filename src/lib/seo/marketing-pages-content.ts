@@ -24,11 +24,11 @@ export const LEGACY_HASH_REDIRECTS: Record<string, MarketingNavPath> = {
 
 export const HOME_PAGE = {
   title:
-    "School Fee Management Software for Kerala & India | Online Receipts | Feezo",
+    "Feezo — School Fee Management & Accounting Software for India",
   description:
     "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
   eyebrow: "School fee software · Kerala & India",
-  h1: "School Fee Management Software for Fees, Receipts & Accounts",
+  h1: "Feezo — School Fee Management & Accounting Software for India",
   tagline: "Collect fees. Issue receipts. Run school accounts — without an accountant.",
   intro:
     "Feezo is school fee management software and a mini ERP for schools, tuition centres and academies. Collect fees, issue online fee receipts, send parent follow-ups and track dues and cash position in one workspace — built for school offices in Kerala, across India and for Indian communities in the Gulf.",

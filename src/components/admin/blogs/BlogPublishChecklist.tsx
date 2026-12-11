@@ -42,11 +42,13 @@ const GROUPS: { title: string; ids: PublishGateRuleId[] }[] = [
 
 type Props = {
   checks: PublishGateCheck[];
+  /** Non-blocking AEO advisory: question H2s opening with a 40–60 word direct answer. */
+  aeoSummary?: { questionH2s: number; capsuleReady: number };
   className?: string;
 };
 
 /** Live pass/fail list for the strict publish gate. Publish unlocks at 100%. */
-export function BlogPublishChecklist({ checks, className }: Props) {
+export function BlogPublishChecklist({ checks, aeoSummary, className }: Props) {
   const passed = checks.filter((c) => c.passed).length;
   const total = checks.length;
   const ready = passed === total;
@@ -158,6 +160,23 @@ export function BlogPublishChecklist({ checks, className }: Props) {
           </div>
         ))}
       </div>
+      {aeoSummary ? (
+        <div className="mt-3 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-[11px] leading-snug text-sky-950">
+          <p className="font-semibold">
+            AEO Answer Capsule (advisory)
+            {aeoSummary.questionH2s > 0
+              ? ` · ${aeoSummary.capsuleReady}/${aeoSummary.questionH2s} question H2s ready`
+              : ""}
+          </p>
+          <p className="mt-0.5 text-sky-900/80">
+            {aeoSummary.questionH2s === 0
+              ? 'Add an H2 ending with "?" and answer it in 40–60 words in the first paragraph for AI Overview & LLM citations.'
+              : aeoSummary.capsuleReady === aeoSummary.questionH2s
+                ? "Great — every question H2 opens with a concise 40–60 word direct answer."
+                : "Keep the first paragraph under each question H2 to 40–60 words for direct AI citation."}
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

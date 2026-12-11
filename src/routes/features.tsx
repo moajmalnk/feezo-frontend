@@ -1,17 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { MarketingShell } from "@/components/marketing/MarketingShell";
-import { FeaturesPage } from "@/components/marketing/pages/FeaturesPage";
 import "@/file-routes";
 
 export const Route = createFileRoute("/features")({
-  component: FeaturesRoute,
+  component: FeaturesLayout,
 });
 
-function FeaturesRoute() {
+function FeaturesLayout() {
   return (
     <MarketingShell>
-      <FeaturesPage />
+      <Outlet />
     </MarketingShell>
   );
 }

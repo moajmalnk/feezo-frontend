@@ -158,6 +158,41 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
+    "/features/": {
+      id: "/features/";
+      path: "/";
+      fullPath: "/features/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/features/school-fee-management": {
+      id: "/features/school-fee-management";
+      path: "/school-fee-management";
+      fullPath: "/features/school-fee-management";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/features/school-accounting": {
+      id: "/features/school-accounting";
+      path: "/school-accounting";
+      fullPath: "/features/school-accounting";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/solutions/kerala-schools": {
+      id: "/solutions/kerala-schools";
+      path: "/solutions/kerala-schools";
+      fullPath: "/solutions/kerala-schools";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/tools/fee-reminder-generator": {
+      id: "/tools/fee-reminder-generator";
+      path: "/tools/fee-reminder-generator";
+      fullPath: "/tools/fee-reminder-generator";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
     "/download": {
       id: "/download";
       path: "/download";

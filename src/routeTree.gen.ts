@@ -48,9 +48,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TenantIndexRouteImport } from './routes/tenant/index'
 import { Route as SuperAdminIndexRouteImport } from './routes/super-admin/index'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
+import { Route as FeaturesIndexRouteImport } from './routes/features/index'
 import { Route as FamilyIndexRouteImport } from './routes/family/index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as AuthorIndexRouteImport } from './routes/author/index'
+import { Route as ToolsFeeReminderGeneratorRouteImport } from './routes/tools/fee-reminder-generator'
 import { Route as TenantSupportRouteImport } from './routes/tenant/support'
 import { Route as TenantStudentsRouteImport } from './routes/tenant/students'
 import { Route as TenantStaffRouteImport } from './routes/tenant/staff'
@@ -69,7 +71,10 @@ import { Route as SuperAdminPlansRouteImport } from './routes/super-admin/plans'
 import { Route as SuperAdminOverviewRouteImport } from './routes/super-admin/overview'
 import { Route as SuperAdminLeadsRouteImport } from './routes/super-admin/leads'
 import { Route as SuperAdminBlogsRouteImport } from './routes/super-admin/blogs'
+import { Route as SolutionsKeralaSchoolsRouteImport } from './routes/solutions/kerala-schools'
 import { Route as SignupStepRouteImport } from './routes/signup/$step'
+import { Route as FeaturesSchoolFeeManagementRouteImport } from './routes/features/school-fee-management'
+import { Route as FeaturesSchoolAccountingRouteImport } from './routes/features/school-accounting'
 import { Route as FamilySettingsRouteImport } from './routes/family/settings'
 import { Route as FamilyNotificationsRouteImport } from './routes/family/notifications'
 import { Route as FamilyLoginRouteImport } from './routes/family/login'
@@ -305,6 +310,11 @@ const SignupIndexRoute = SignupIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SignupRoute,
 } as any)
+const FeaturesIndexRoute = FeaturesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FeaturesRoute,
+} as any)
 const FamilyIndexRoute = FamilyIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -320,6 +330,12 @@ const AuthorIndexRoute = AuthorIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthorRoute,
 } as any)
+const ToolsFeeReminderGeneratorRoute =
+  ToolsFeeReminderGeneratorRouteImport.update({
+    id: '/tools/fee-reminder-generator',
+    path: '/tools/fee-reminder-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const TenantSupportRoute = TenantSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -410,11 +426,28 @@ const SuperAdminBlogsRoute = SuperAdminBlogsRouteImport.update({
   path: '/blogs',
   getParentRoute: () => SuperAdminRoute,
 } as any)
+const SolutionsKeralaSchoolsRoute = SolutionsKeralaSchoolsRouteImport.update({
+  id: '/solutions/kerala-schools',
+  path: '/solutions/kerala-schools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupStepRoute = SignupStepRouteImport.update({
   id: '/$step',
   path: '/$step',
   getParentRoute: () => SignupRoute,
 } as any)
+const FeaturesSchoolFeeManagementRoute =
+  FeaturesSchoolFeeManagementRouteImport.update({
+    id: '/school-fee-management',
+    path: '/school-fee-management',
+    getParentRoute: () => FeaturesRoute,
+  } as any)
+const FeaturesSchoolAccountingRoute =
+  FeaturesSchoolAccountingRouteImport.update({
+    id: '/school-accounting',
+    path: '/school-accounting',
+    getParentRoute: () => FeaturesRoute,
+  } as any)
 const FamilySettingsRoute = FamilySettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -592,7 +625,7 @@ export interface FileRoutesByFullPath {
   '/download': typeof DownloadRoute
   '/editorial-policy': typeof EditorialPolicyRoute
   '/family': typeof FamilyRouteWithChildren
-  '/features': typeof FeaturesRoute
+  '/features': typeof FeaturesRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/home': typeof HomeRoute
   '/impersonate': typeof ImpersonateRoute
@@ -628,7 +661,10 @@ export interface FileRoutesByFullPath {
   '/family/login': typeof FamilyLoginRoute
   '/family/notifications': typeof FamilyNotificationsRoute
   '/family/settings': typeof FamilySettingsRoute
+  '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
+  '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
   '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
   '/super-admin/overview': typeof SuperAdminOverviewRoute
@@ -647,9 +683,11 @@ export interface FileRoutesByFullPath {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
   '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/family/': typeof FamilyIndexRoute
+  '/features/': typeof FeaturesIndexRoute
   '/signup/': typeof SignupIndexRoute
   '/super-admin/': typeof SuperAdminIndexRoute
   '/tenant/': typeof TenantIndexRoute
@@ -684,7 +722,6 @@ export interface FileRoutesByTo {
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
   '/editorial-policy': typeof EditorialPolicyRoute
-  '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/home': typeof HomeRoute
   '/impersonate': typeof ImpersonateRoute
@@ -717,7 +754,10 @@ export interface FileRoutesByTo {
   '/family/login': typeof FamilyLoginRoute
   '/family/notifications': typeof FamilyNotificationsRoute
   '/family/settings': typeof FamilySettingsRoute
+  '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
+  '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/overview': typeof SuperAdminOverviewRoute
   '/super-admin/plans': typeof SuperAdminPlansRoute
   '/super-admin/tenants': typeof SuperAdminTenantsRoute
@@ -733,9 +773,11 @@ export interface FileRoutesByTo {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
   '/author': typeof AuthorIndexRoute
   '/blog': typeof BlogIndexRoute
   '/family': typeof FamilyIndexRoute
+  '/features': typeof FeaturesIndexRoute
   '/signup': typeof SignupIndexRoute
   '/super-admin': typeof SuperAdminIndexRoute
   '/tenant': typeof TenantIndexRoute
@@ -773,7 +815,7 @@ export interface FileRoutesById {
   '/download': typeof DownloadRoute
   '/editorial-policy': typeof EditorialPolicyRoute
   '/family': typeof FamilyRouteWithChildren
-  '/features': typeof FeaturesRoute
+  '/features': typeof FeaturesRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/home': typeof HomeRoute
   '/impersonate': typeof ImpersonateRoute
@@ -809,7 +851,10 @@ export interface FileRoutesById {
   '/family/login': typeof FamilyLoginRoute
   '/family/notifications': typeof FamilyNotificationsRoute
   '/family/settings': typeof FamilySettingsRoute
+  '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
+  '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
   '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
   '/super-admin/overview': typeof SuperAdminOverviewRoute
@@ -828,9 +873,11 @@ export interface FileRoutesById {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
   '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/family/': typeof FamilyIndexRoute
+  '/features/': typeof FeaturesIndexRoute
   '/signup/': typeof SignupIndexRoute
   '/super-admin/': typeof SuperAdminIndexRoute
   '/tenant/': typeof TenantIndexRoute
@@ -906,7 +953,10 @@ export interface FileRouteTypes {
     | '/family/login'
     | '/family/notifications'
     | '/family/settings'
+    | '/features/school-accounting'
+    | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/kerala-schools'
     | '/super-admin/blogs'
     | '/super-admin/leads'
     | '/super-admin/overview'
@@ -925,9 +975,11 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-reminder-generator'
     | '/author/'
     | '/blog/'
     | '/family/'
+    | '/features/'
     | '/signup/'
     | '/super-admin/'
     | '/tenant/'
@@ -962,7 +1014,6 @@ export interface FileRouteTypes {
     | '/data-deletion'
     | '/download'
     | '/editorial-policy'
-    | '/features'
     | '/forgot-password'
     | '/home'
     | '/impersonate'
@@ -995,7 +1046,10 @@ export interface FileRouteTypes {
     | '/family/login'
     | '/family/notifications'
     | '/family/settings'
+    | '/features/school-accounting'
+    | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/kerala-schools'
     | '/super-admin/overview'
     | '/super-admin/plans'
     | '/super-admin/tenants'
@@ -1011,9 +1065,11 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-reminder-generator'
     | '/author'
     | '/blog'
     | '/family'
+    | '/features'
     | '/signup'
     | '/super-admin'
     | '/tenant'
@@ -1086,7 +1142,10 @@ export interface FileRouteTypes {
     | '/family/login'
     | '/family/notifications'
     | '/family/settings'
+    | '/features/school-accounting'
+    | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/kerala-schools'
     | '/super-admin/blogs'
     | '/super-admin/leads'
     | '/super-admin/overview'
@@ -1105,9 +1164,11 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-reminder-generator'
     | '/author/'
     | '/blog/'
     | '/family/'
+    | '/features/'
     | '/signup/'
     | '/super-admin/'
     | '/tenant/'
@@ -1146,7 +1207,7 @@ export interface RootRouteChildren {
   DownloadRoute: typeof DownloadRoute
   EditorialPolicyRoute: typeof EditorialPolicyRoute
   FamilyRoute: typeof FamilyRouteWithChildren
-  FeaturesRoute: typeof FeaturesRoute
+  FeaturesRoute: typeof FeaturesRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HomeRoute: typeof HomeRoute
   ImpersonateRoute: typeof ImpersonateRoute
@@ -1173,6 +1234,8 @@ export interface RootRouteChildren {
   WhereWeServeRoute: typeof WhereWeServeRoute
   WhoIsFeezoForRoute: typeof WhoIsFeezoForRoute
   WhyFeezoRoute: typeof WhyFeezoRoute
+  SolutionsKeralaSchoolsRoute: typeof SolutionsKeralaSchoolsRoute
+  ToolsFeeReminderGeneratorRoute: typeof ToolsFeeReminderGeneratorRoute
   ParentStudentTokenRoute: typeof ParentStudentTokenRoute
   StaffCollectTokenRoute: typeof StaffCollectTokenRoute
 }
@@ -1452,6 +1515,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupIndexRouteImport
       parentRoute: typeof SignupRoute
     }
+    '/features/': {
+      id: '/features/'
+      path: '/'
+      fullPath: '/features/'
+      preLoaderRoute: typeof FeaturesIndexRouteImport
+      parentRoute: typeof FeaturesRoute
+    }
     '/family/': {
       id: '/family/'
       path: '/'
@@ -1472,6 +1542,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/author/'
       preLoaderRoute: typeof AuthorIndexRouteImport
       parentRoute: typeof AuthorRoute
+    }
+    '/tools/fee-reminder-generator': {
+      id: '/tools/fee-reminder-generator'
+      path: '/tools/fee-reminder-generator'
+      fullPath: '/tools/fee-reminder-generator'
+      preLoaderRoute: typeof ToolsFeeReminderGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/tenant/support': {
       id: '/tenant/support'
@@ -1599,12 +1676,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminBlogsRouteImport
       parentRoute: typeof SuperAdminRoute
     }
+    '/solutions/kerala-schools': {
+      id: '/solutions/kerala-schools'
+      path: '/solutions/kerala-schools'
+      fullPath: '/solutions/kerala-schools'
+      preLoaderRoute: typeof SolutionsKeralaSchoolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup/$step': {
       id: '/signup/$step'
       path: '/$step'
       fullPath: '/signup/$step'
       preLoaderRoute: typeof SignupStepRouteImport
       parentRoute: typeof SignupRoute
+    }
+    '/features/school-fee-management': {
+      id: '/features/school-fee-management'
+      path: '/school-fee-management'
+      fullPath: '/features/school-fee-management'
+      preLoaderRoute: typeof FeaturesSchoolFeeManagementRouteImport
+      parentRoute: typeof FeaturesRoute
+    }
+    '/features/school-accounting': {
+      id: '/features/school-accounting'
+      path: '/school-accounting'
+      fullPath: '/features/school-accounting'
+      preLoaderRoute: typeof FeaturesSchoolAccountingRouteImport
+      parentRoute: typeof FeaturesRoute
     }
     '/family/settings': {
       id: '/family/settings'
@@ -1885,6 +1983,22 @@ const FamilyRouteChildren: FamilyRouteChildren = {
 const FamilyRouteWithChildren =
   FamilyRoute._addFileChildren(FamilyRouteChildren)
 
+interface FeaturesRouteChildren {
+  FeaturesSchoolAccountingRoute: typeof FeaturesSchoolAccountingRoute
+  FeaturesSchoolFeeManagementRoute: typeof FeaturesSchoolFeeManagementRoute
+  FeaturesIndexRoute: typeof FeaturesIndexRoute
+}
+
+const FeaturesRouteChildren: FeaturesRouteChildren = {
+  FeaturesSchoolAccountingRoute: FeaturesSchoolAccountingRoute,
+  FeaturesSchoolFeeManagementRoute: FeaturesSchoolFeeManagementRoute,
+  FeaturesIndexRoute: FeaturesIndexRoute,
+}
+
+const FeaturesRouteWithChildren = FeaturesRoute._addFileChildren(
+  FeaturesRouteChildren,
+)
+
 interface SignupRouteChildren {
   SignupStepRoute: typeof SignupStepRoute
   SignupIndexRoute: typeof SignupIndexRoute
@@ -2047,7 +2161,7 @@ const rootRouteChildren: RootRouteChildren = {
   DownloadRoute: DownloadRoute,
   EditorialPolicyRoute: EditorialPolicyRoute,
   FamilyRoute: FamilyRouteWithChildren,
-  FeaturesRoute: FeaturesRoute,
+  FeaturesRoute: FeaturesRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HomeRoute: HomeRoute,
   ImpersonateRoute: ImpersonateRoute,
@@ -2078,6 +2192,8 @@ const rootRouteChildren: RootRouteChildren = {
   WhereWeServeRoute: WhereWeServeRoute,
   WhoIsFeezoForRoute: WhoIsFeezoForRoute,
   WhyFeezoRoute: WhyFeezoRoute,
+  SolutionsKeralaSchoolsRoute: SolutionsKeralaSchoolsRoute,
+  ToolsFeeReminderGeneratorRoute: ToolsFeeReminderGeneratorRoute,
   ParentStudentTokenRoute: ParentStudentTokenRoute,
   StaffCollectTokenRoute: StaffCollectTokenRoute,
 }

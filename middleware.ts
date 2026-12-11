@@ -20,6 +20,7 @@ import {
   buildBlogBotJsonLdScripts,
   buildBlogIndexListHtml,
   buildBlogPostMeta,
+  blogModifiedAt,
   buildLlmsFullTxt,
   escapeHtml,
   fetchBlogLlmsEntries,
@@ -54,6 +55,10 @@ const PRERENDERED = new Set([
   "/where-we-serve",
   "/about",
   "/editorial-policy",
+  "/features/school-fee-management",
+  "/features/school-accounting",
+  "/solutions/kerala-schools",
+  "/tools/fee-reminder-generator",
   "/school-fee-management-software-kerala",
   "/school-fee-management-software-uae",
   "/school-fee-management-software-saudi-arabia",
@@ -131,6 +136,10 @@ const STATIC_SITEMAP: { loc: string; changefreq: string; priority: string }[] = 
   { loc: "/who-is-feezo-for", changefreq: "monthly", priority: "0.9" },
   { loc: "/product", changefreq: "monthly", priority: "0.9" },
   { loc: "/features", changefreq: "monthly", priority: "0.9" },
+  { loc: "/features/school-fee-management", changefreq: "monthly", priority: "0.9" },
+  { loc: "/features/school-accounting", changefreq: "monthly", priority: "0.9" },
+  { loc: "/solutions/kerala-schools", changefreq: "monthly", priority: "0.9" },
+  { loc: "/tools/fee-reminder-generator", changefreq: "monthly", priority: "0.85" },
   { loc: "/setup", changefreq: "monthly", priority: "0.8" },
   { loc: "/pricing", changefreq: "weekly", priority: "0.9" },
   { loc: "/where-we-serve", changefreq: "monthly", priority: "0.85" },
@@ -399,7 +408,7 @@ async function collectSitemapEntries(): Promise<
 > {
   const { blogs, authors } = await fetchSitemapDataForBot();
   const newestBlog = blogs
-    .map((blog) => (blog.updatedAt || "").slice(0, 10))
+    .map((blog) => blogModifiedAt(blog).slice(0, 10))
     .filter(Boolean)
     .sort()
     .pop();
@@ -411,7 +420,7 @@ async function collectSitemapEntries(): Promise<
     priority: route.priority,
   }));
   for (const blog of blogs) {
-    const lastmod = (blog.updatedAt || STATIC_LASTMOD).slice(0, 10);
+    const lastmod = (blogModifiedAt(blog) || STATIC_LASTMOD).slice(0, 10);
     entries.push({
       loc: `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(blog.slug).replace(/%2F/g, "/")}`,
       lastmod,

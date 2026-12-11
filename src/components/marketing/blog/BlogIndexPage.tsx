@@ -90,6 +90,7 @@ export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) 
               slug: b.slug,
               publishedAt: blogPublishedAt(b),
               updatedAt: b.updatedAt,
+              contentUpdatedAt: b.contentUpdatedAt,
               faqs: [],
             })),
           )

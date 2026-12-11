@@ -107,11 +107,18 @@ import { cn } from "@/lib/utils";
 const BLOG_SITE_ORIGIN = "https://www.feezo.app";
 const BLOG_SITEMAP_URL = `${BLOG_SITE_ORIGIN}/sitemap.xml`;
 /** Mirrors BLOG_DEFAULT_ROBOTS in feezo-backend/lib/blogs.php. */
-const DEFAULT_BLOG_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1";
+const DEFAULT_BLOG_ROBOTS =
+  "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+/** Mirrors BLOG_LEGACY_ROBOTS in feezo-backend/lib/blogs.php. */
+const LEGACY_BLOG_ROBOTS = new Set([
+  "index, follow",
+  "index, follow, max-image-preview:large, max-snippet:-1",
+]);
 
 function normalizeBlogRobots(robots: string | null | undefined): string {
   const value = (robots ?? "").trim();
-  return !value || /^index\s*,\s*follow$/i.test(value) ? DEFAULT_BLOG_ROBOTS : value;
+  const key = value.toLowerCase().replace(/\s*,\s*/g, ", ");
+  return !value || LEGACY_BLOG_ROBOTS.has(key) ? DEFAULT_BLOG_ROBOTS : value;
 }
 
 async function copyText(label: string, value: string) {
@@ -933,6 +940,20 @@ export function BlogEditorView({
     brokenLinks: string[];
   }>({ slugTakenFor: null, keywordConflict: null, brokenLinks: [] });
 
+  const aeoSummary = useMemo(() => {
+    let questionH2s = 0;
+    let capsuleReady = 0;
+    for (const block of blocks) {
+      if (!(block.title || "").trim().endsWith("?")) continue;
+      questionH2s++;
+      const firstParaMatch = (block.content || "").match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+      const firstParaText = stripHtmlToText(firstParaMatch ? firstParaMatch[1] : block.content || "");
+      const words = countWords(firstParaText);
+      if (words >= 35 && words <= 70) capsuleReady++;
+    }
+    return { questionH2s, capsuleReady };
+  }, [blocks]);
+
   const publishGate = useMemo(() => {
     const kw = focusKeyword.toLowerCase().replace(/\s+/g, " ").trim();
     return evaluatePublishGate({
@@ -1493,7 +1514,7 @@ export function BlogEditorView({
               Add author profiles under Blogs → Authors to show a linked byline and reviewer.
             </p>
           ) : null}
-          <BlogPublishChecklist checks={publishGate} className="xl:hidden" />
+          <BlogPublishChecklist checks={publishGate} aeoSummary={aeoSummary} className="xl:hidden" />
         </div>
         <div className="space-y-1.5">
           <LabelWithCount
@@ -1802,6 +1823,13 @@ export function BlogEditorView({
                 onChange={(e) => updateBlock(bi, { title: e.target.value })}
                 placeholder="Optional block heading"
               />
+              {(block.title || "").trim().endsWith("?") ? (
+                <p className="rounded-lg border border-sky-200/80 bg-sky-50/70 px-2.5 py-1.5 text-[11.5px] leading-snug text-sky-950">
+                  <strong>AEO Answer Capsule tip:</strong> Open the first paragraph below with a
+                  self-contained 40–60 word direct answer so Google AI Overviews, ChatGPT and
+                  Perplexity can cite it verbatim.
+                </p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <LabelWithCount
@@ -2617,7 +2645,7 @@ export function BlogEditorView({
 
       <aside className="hidden min-h-0 min-w-0 xl:block xl:overflow-hidden">
         <div className="h-full max-h-full space-y-4 overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <BlogPublishChecklist checks={publishGate} />
+          <BlogPublishChecklist checks={publishGate} aeoSummary={aeoSummary} />
           <BlogLinkSuggestions
             seedQuery={focusKeyword.trim() || title.trim()}
             excludeId={numericBlogId}

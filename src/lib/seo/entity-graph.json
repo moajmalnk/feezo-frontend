@@ -1,17 +1,26 @@
 {
-  "$comment": "Sitewide schema.org entities with stable @id URIs. Read by src/lib/seo/entityGraph.ts (app + middleware) and scripts/prerender-public-pages.mjs. Offer prices mirror src/lib/plan-catalog.ts.",
+  "$comment": "Sitewide schema.org entities with stable @id URIs. Read by src/lib/seo/entityGraph.ts (app + middleware) and scripts/prerender-public-pages.mjs. Offer prices are checked against src/lib/plan-catalog.ts by scripts/check-entity-graph.mjs on every build. sameAs: add only live, brand-owned profiles (LinkedIn company page, YouTube channel, Facebook page, G2 / Capterra / SoftwareSuggest listings) once they exist — never placeholders.",
   "organization": {
     "@type": "Organization",
     "@id": "https://www.feezo.app/#organization",
     "name": "Feezo",
+    "alternateName": [
+      "Feezo App",
+      "Feezo School Fee Management Software",
+      "feezo.app"
+    ],
     "url": "https://www.feezo.app/",
+    "slogan": "School fee management and accounting software for India",
+    "description": "Feezo is school fee management and accounting software built by MAC ADZ in Malappuram, Kerala, for schools, tuition centres and academies in India and the Gulf.",
     "logo": {
       "@type": "ImageObject",
       "@id": "https://www.feezo.app/#logo",
       "url": "https://www.feezo.app/icons/feezo-mark.webp",
       "caption": "Feezo"
     },
-    "image": { "@id": "https://www.feezo.app/#logo" },
+    "image": {
+      "@id": "https://www.feezo.app/#logo"
+    },
     "email": "info@feezo.app",
     "telephone": "+919447339048",
     "address": {
@@ -27,11 +36,66 @@
       "telephone": "+91-94473-39048",
       "email": "info@feezo.app",
       "contactType": "customer service",
-      "areaServed": ["IN", "SA", "AE", "QA", "BH", "OM", "KW"],
-      "availableLanguage": ["English", "Malayalam"]
+      "areaServed": [
+        "IN",
+        "SA",
+        "AE",
+        "QA",
+        "BH",
+        "OM",
+        "KW"
+      ],
+      "availableLanguage": [
+        "English",
+        "Malayalam"
+      ]
     },
-    "parentOrganization": { "@type": "Organization", "name": "MAC ADZ" },
-    "sameAs": ["https://www.instagram.com/feezo.app/"]
+    "parentOrganization": {
+      "@type": "Organization",
+      "name": "MAC ADZ"
+    },
+    "sameAs": [
+      "https://www.instagram.com/feezo.app/"
+    ],
+    "knowsAbout": [
+      "School fee management software",
+      "School accounting and ERP",
+      "Online fee collection in India",
+      "UPI school fee payments",
+      "Fee reminder messages for parents",
+      "Online fee receipts",
+      "Fee management for CBSE, ICSE and Kerala state board schools"
+    ],
+    "areaServed": [
+      {
+        "@type": "Country",
+        "name": "India"
+      },
+      {
+        "@type": "Country",
+        "name": "United Arab Emirates"
+      },
+      {
+        "@type": "Country",
+        "name": "Saudi Arabia"
+      },
+      {
+        "@type": "Country",
+        "name": "Qatar"
+      },
+      {
+        "@type": "Country",
+        "name": "Bahrain"
+      },
+      {
+        "@type": "Country",
+        "name": "Oman"
+      },
+      {
+        "@type": "Country",
+        "name": "Kuwait"
+      }
+    ]
   },
   "website": {
     "@type": "WebSite",
@@ -39,7 +103,9 @@
     "name": "Feezo",
     "url": "https://www.feezo.app/",
     "inLanguage": "en-IN",
-    "publisher": { "@id": "https://www.feezo.app/#organization" },
+    "publisher": {
+      "@id": "https://www.feezo.app/#organization"
+    },
     "potentialAction": {
       "@type": "SearchAction",
       "target": {
@@ -58,7 +124,9 @@
     "operatingSystem": "Web, Android, iOS",
     "url": "https://www.feezo.app/",
     "description": "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts.",
-    "publisher": { "@id": "https://www.feezo.app/#organization" },
+    "publisher": {
+      "@id": "https://www.feezo.app/#organization"
+    },
     "sameAs": [
       "https://play.google.com/store/apps/details?id=com.bzole.feezo",
       "https://apps.apple.com/in/app/feezo/id6811416005"
@@ -80,6 +148,19 @@
         "offerCount": "3",
         "url": "https://www.feezo.app/pricing"
       }
+    ],
+    "alternateName": [
+      "Feezo App",
+      "Feezo School ERP"
+    ],
+    "featureList": [
+      "Fee collection and online fee receipts",
+      "WhatsApp fee reminders with pay links",
+      "Online payments via UPI, card and net banking (Cashfree)",
+      "Dues tracking by student, class and branch",
+      "Chart of accounts, journals and expense ledgers",
+      "Trial balance, profit and loss and balance sheet reports",
+      "Parent app for Android and iOS"
     ]
   }
 }

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Home, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
@@ -8,10 +8,7 @@ import { StoreBadgeRow } from "@/components/marketing/StoreBadge";
 import { TrialSignupLink } from "@/components/marketing/TrialSignupLink";
 import { easeOutExpo } from "@/components/marketing/motion";
 import { SectionReveal, StaggerItem, StaggerReveal } from "@/components/marketing/SectionReveal";
-import {
-  pushMarketingEvent,
-  type MarketingCtaLocation,
-} from "@/lib/seo/analytics";
+import { pushMarketingEvent, type MarketingCtaLocation } from "@/lib/seo/analytics";
 import { applyDocumentSeo, type PublicPageSeo } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
@@ -33,41 +30,79 @@ export function MarketingPageChrome({
 
 export function MarketingSeoBreadcrumbs({
   items,
+  inline,
 }: {
   items: { label: string; href?: string }[];
+  /** Omit outer max-width and top padding when already inside a page container. */
+  inline?: boolean;
 }) {
+  const parent = items
+    .slice(0, -1)
+    .reverse()
+    .find((item) => item.href);
+
   return (
     <nav
       aria-label="Breadcrumb"
-      className="relative mx-auto max-w-4xl px-5 pt-8 sm:px-8 lg:px-10"
+      className={
+        inline
+          ? "relative z-10"
+          : "relative z-10 mx-auto max-w-4xl px-5 pt-6 sm:px-8 sm:pt-8 lg:px-10"
+      }
     >
-      <ol className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-[var(--mkt-muted)] sm:gap-2">
-        {items.map((item, index) => {
-          const isLast = index === items.length - 1;
-          return (
-            <li key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5 sm:gap-2">
-              {index > 0 ? (
-                <ArrowRight className="h-3 w-3 shrink-0 opacity-50" aria-hidden />
-              ) : null}
-              {item.href && !isLast ? (
-                <a
-                  href={item.href}
-                  className="transition-colors hover:text-[var(--mkt-green-deep)]"
-                >
-                  {item.label}
-                </a>
-              ) : (
-                <span
-                  className={isLast ? "text-[var(--mkt-ink)]" : undefined}
-                  aria-current={isLast ? "page" : undefined}
-                >
-                  {item.label}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="flex min-w-0 items-center gap-3">
+        {parent ? (
+          <>
+            <a
+              href={parent.href}
+              className="group inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--mkt-line)] bg-white/85 pl-2.5 pr-3.5 text-[12.5px] font-semibold text-[var(--mkt-ink)] shadow-[0_1px_2px_rgba(26,28,44,0.06)] backdrop-blur transition hover:border-[var(--mkt-green)]/40 hover:bg-[var(--mkt-soft)] hover:text-[var(--mkt-green-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mkt-green)]/40 focus-visible:ring-offset-2"
+            >
+              <ArrowLeft
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
+                aria-hidden
+              />
+              <span className="sm:hidden">{parent.label}</span>
+              <span className="hidden sm:inline">Back</span>
+            </a>
+            <span className="hidden h-4 w-px shrink-0 bg-[var(--mkt-line)] sm:block" aria-hidden />
+          </>
+        ) : null}
+        <ol className="hidden min-w-0 items-center gap-0.5 text-[12.5px] font-medium text-[var(--mkt-muted)] sm:flex">
+          {items.map((item, index) => {
+            const isLast = index === items.length - 1;
+            const isHome = index === 0 && item.href === "/";
+            return (
+              <li
+                key={`${item.label}-${index}`}
+                className={cn("inline-flex items-center gap-0.5", isLast && "min-w-0")}
+              >
+                {index > 0 ? (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-40" aria-hidden />
+                ) : null}
+                {item.href && !isLast ? (
+                  <a
+                    href={item.href}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-[var(--mkt-soft)] hover:text-[var(--mkt-green-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mkt-green)]/40"
+                  >
+                    {isHome ? <Home className="h-3.5 w-3.5" aria-hidden /> : null}
+                    {item.label}
+                  </a>
+                ) : (
+                  <span
+                    className={cn(
+                      "truncate px-1.5 py-1",
+                      isLast && "font-semibold text-[var(--mkt-ink)]",
+                    )}
+                    aria-current={isLast ? "page" : undefined}
+                  >
+                    {item.label}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </nav>
   );
 }
@@ -92,10 +127,11 @@ export function MarketingPageHero({
   const reduce = useReducedMotion();
 
   return (
-    <section className="relative overflow-hidden">
+    // compactTop offsets must equal the breadcrumb row height (pt-6/sm:pt-8 + h-8) so the glow starts above it.
+    <section className={cn("relative overflow-hidden", compactTop && "-mt-14 sm:-mt-16")}>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[480px]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px]"
         style={{
           background:
             "radial-gradient(60% 60% at 50% 0%, rgba(143,202,74,0.2) 0%, rgba(143,202,74,0.07) 42%, transparent 72%)",
@@ -113,7 +149,7 @@ export function MarketingPageHero({
       <div
         className={cn(
           "relative mx-auto max-w-4xl px-5 pb-10 text-center sm:px-8 sm:pb-14 lg:px-10",
-          compactTop ? "pt-4 sm:pt-6" : "pt-12 sm:pt-16",
+          compactTop ? "pt-[4.5rem] sm:pt-[5.5rem]" : "pt-12 sm:pt-16",
         )}
       >
         {eyebrow ? (
@@ -185,7 +221,15 @@ export function MarketingPageSection({
   );
 }
 
-export function MarketingPageH2({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+export function MarketingPageH2({
+  children,
+  id,
+  className,
+}: {
+  children: ReactNode;
+  id?: string;
+  className?: string;
+}) {
   return (
     <h2
       id={id}
@@ -199,9 +243,20 @@ export function MarketingPageH2({ children, id, className }: { children: ReactNo
   );
 }
 
-export function MarketingPageBody({ children, className }: { children: ReactNode; className?: string }) {
+export function MarketingPageBody({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <p className={cn("mt-4 max-w-3xl text-[15px] leading-relaxed text-[var(--mkt-muted)] sm:text-[16px]", className)}>
+    <p
+      className={cn(
+        "mt-4 max-w-3xl text-[15px] leading-relaxed text-[var(--mkt-muted)] sm:text-[16px]",
+        className,
+      )}
+    >
       {children}
     </p>
   );
@@ -227,7 +282,9 @@ export function MarketingIconCard({
         <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--mkt-soft)] text-[var(--mkt-green-deep)] transition group-hover:bg-[var(--mkt-green)] group-hover:text-white">
           <Icon className="h-5 w-5" strokeWidth={2.1} aria-hidden />
         </span>
-        <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-[var(--mkt-ink)]">{title}</h3>
+        <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-[var(--mkt-ink)]">
+          {title}
+        </h3>
         {body ? (
           <p className="mt-2 text-[14px] leading-relaxed text-[var(--mkt-muted)]">{body}</p>
         ) : null}
@@ -326,7 +383,11 @@ export function MarketingCtaBand({
         <p className="relative mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-[var(--mkt-muted)]">
           {body}
         </p>
-        <MarketingPageCtas location={location} showDownload={showDownload} className="relative mt-7" />
+        <MarketingPageCtas
+          location={location}
+          showDownload={showDownload}
+          className="relative mt-7"
+        />
       </div>
     </SectionReveal>
   );

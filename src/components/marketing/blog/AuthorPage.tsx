@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
+import { MarketingSeoBreadcrumbs } from "@/components/marketing/MarketingPageChrome";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchPublicBlogAuthor, type BlogAuthorPublicProfile } from "@/lib/api/blogs";
-import { AUTHOR_BOOTSTRAP_ID, buildAuthorJsonLdScripts, buildAuthorMeta } from "@/lib/seo/authorSeo";
+import {
+  AUTHOR_BOOTSTRAP_ID,
+  buildAuthorJsonLdScripts,
+  buildAuthorMeta,
+} from "@/lib/seo/authorSeo";
 import { formatBlogDate, blogPublishedAt } from "@/lib/seo/blogBotHtml";
 import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
 
@@ -72,7 +77,11 @@ export function AuthorPage({ slug }: { slug: string }) {
 
   if (status === "loading") {
     return (
-      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-28 sm:px-6" aria-busy="true">
+      <main
+        id="main"
+        className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-28 sm:px-6"
+        aria-busy="true"
+      >
         <Skeleton className="h-24 w-24 rounded-full bg-black/[0.06]" />
         <Skeleton className="mt-5 h-9 w-64 bg-black/[0.08]" />
         <Skeleton className="mt-3 h-4 w-full bg-black/[0.05]" />
@@ -95,19 +104,14 @@ export function AuthorPage({ slug }: { slug: string }) {
   const { author, posts } = profile;
   return (
     <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-28 sm:px-6">
-      <nav aria-label="Breadcrumb" className="text-sm text-black/45">
-        <Link to="/" className="hover:text-black">
-          Feezo
-        </Link>
-        <span className="mx-1.5">/</span>
-        <Link to="/blog" className="hover:text-black">
-          Blog
-        </Link>
-        <span className="mx-1.5">/</span>
-        <span className="text-black/70" aria-current="page">
-          {author.name}
-        </span>
-      </nav>
+      <MarketingSeoBreadcrumbs
+        inline
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Blog", href: "/blog" },
+          { label: author.name },
+        ]}
+      />
 
       <header className="mt-5 flex flex-col gap-5 rounded-[1.75rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_18px_50px_-36px_rgba(26,28,44,0.35)] sm:flex-row sm:items-start sm:px-8">
         {author.avatarUrl ? (
@@ -123,12 +127,16 @@ export function AuthorPage({ slug }: { slug: string }) {
           <h1 className="text-[1.85rem] font-bold leading-tight tracking-tight text-[var(--mkt-ink)]">
             {author.name}
           </h1>
-          {author.role ? <p className="mt-1 text-[15px] font-medium text-black/60">{author.role}</p> : null}
+          {author.role ? (
+            <p className="mt-1 text-[15px] font-medium text-black/60">{author.role}</p>
+          ) : null}
           {author.credentials ? (
             <p className="mt-1 text-[13px] text-black/50">{author.credentials}</p>
           ) : null}
           {author.bio ? (
-            <p className="mt-4 text-[15px] leading-relaxed text-[var(--mkt-ink)]/70">{author.bio}</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-[var(--mkt-ink)]/70">
+              {author.bio}
+            </p>
           ) : null}
           {author.linkedinUrl ? (
             <a
@@ -145,7 +153,9 @@ export function AuthorPage({ slug }: { slug: string }) {
 
       {posts.length > 0 ? (
         <section className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 sm:px-7">
-          <h2 className="text-xl font-bold tracking-tight text-[var(--mkt-ink)]">Articles by {author.name}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
+            Articles by {author.name}
+          </h2>
           <ul className="mt-5 space-y-2.5">
             {posts.map((post) => (
               <li key={post.id}>
