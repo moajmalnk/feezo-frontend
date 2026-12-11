@@ -47,6 +47,7 @@ export const BLOG_GATE_STATIC_ROUTES = new Set([
   "/about",
   "/editorial-policy",
   "/signup",
+  "/signup/school",
   "/login",
   "/school-fee-management-software-kerala",
   "/school-fee-management-software-uae",
