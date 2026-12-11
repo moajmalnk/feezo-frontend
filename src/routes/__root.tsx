@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { DashboardPwaPrompts } from "@/components/pwa/DashboardPwaPrompts";
 import {
   isPublicIndexablePath,
   PublicPageFallback,
@@ -19,10 +18,20 @@ import { LocaleProvider } from "@/lib/locale/LocaleProvider";
 import { OrgCurrencyBridge } from "@/lib/locale/OrgCurrencyBridge";
 import { PwaProvider } from "@/lib/pwa";
 import { applyNoindex } from "@/lib/seo/public-pages";
-import { installCheckoutReturn } from "@/lib/cashfree-checkout";
 import { applyWorkspaceThemeMode, peekStoredThemeMode } from "@/lib/workspace-theme";
 
-installCheckoutReturn();
+const DashboardPwaPrompts = lazy(() =>
+  import("@/components/pwa/DashboardPwaPrompts").then((m) => ({
+    default: m.DashboardPwaPrompts,
+  })),
+);
+
+if (
+  typeof window !== "undefined" &&
+  !isPublicIndexablePath(window.location.pathname)
+) {
+  import("@/lib/cashfree-checkout").then((m) => m.installCheckoutReturn()).catch(() => {});
+}
 
 const Toaster = lazy(() =>
   import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
@@ -177,6 +186,16 @@ function BootShellGuard() {
   return null;
 }
 
+function DeferredDashboardPwaPrompts() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (isPublicIndexablePath(pathname)) return null;
+  return (
+    <Suspense fallback={null}>
+      <DashboardPwaPrompts />
+    </Suspense>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -188,7 +207,7 @@ function RootComponent() {
           <PwaProvider>
             <BootShellGuard />
             <Outlet />
-            <DashboardPwaPrompts />
+            <DeferredDashboardPwaPrompts />
             <DeferredToaster />
           </PwaProvider>
         </LocaleProvider>

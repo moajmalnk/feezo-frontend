@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-
-import { easeOutExpo } from "@/components/marketing/motion";
 
 const VIDEO_SRC = "/explode_video.mp4";
 const POSTER_START_MID = "/home/feezo-school-dashboard.webp";
@@ -196,7 +193,9 @@ async function loadVideoOnce(): Promise<string> {
  * only after a real user gesture so Lighthouse / cold loads never pick the video as LCP.
  */
 export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDelayMs?: number }) {
-  const reduce = useReducedMotion();
+  const reduce =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -372,7 +371,7 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
         />
 
         {canPlay && src ? (
-          <motion.video
+          <video
             ref={videoRef}
             src={src}
             muted
@@ -384,10 +383,11 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
             disableRemotePlayback
             aria-hidden
             tabIndex={-1}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-            initial={false}
-            animate={{ opacity: showVideo ? 1 : 0 }}
-            transition={{ duration: showVideo ? 0.35 : 0.6, ease: easeOutExpo }}
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity"
+            style={{
+              opacity: showVideo ? 1 : 0,
+              transitionDuration: showVideo ? "350ms" : "600ms",
+            }}
             onLoadedData={() => setReady(true)}
             onCanPlay={() => {
               setReady(true);

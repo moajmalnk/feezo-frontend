@@ -1,5 +1,3 @@
-import { motion } from "motion/react";
-
 import { BRAND } from "@/lib/brand";
 import { pushMarketingEvent, type MarketingCtaLocation } from "@/lib/seo/analytics";
 import { cn } from "@/lib/utils";
@@ -11,27 +9,25 @@ export function StoreBadge({
   onClick,
 }: {
   variant: "play" | "apple";
-  reduce: boolean | null;
+  reduce?: boolean | null;
   className?: string;
   onClick?: () => void;
 }) {
   const isPlay = variant === "play";
 
   return (
-    <motion.a
+    <a
       href={isPlay ? BRAND.playStoreUrl : BRAND.appStoreUrl}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={isPlay ? "Get Feezo on Google Play" : "Download Feezo on the App Store"}
       onClick={onClick}
       className={cn(
-        "inline-flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/15 bg-black px-2.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)] transition-colors sm:h-[44px] sm:min-w-[148px] sm:flex-none sm:gap-2.5 sm:px-3",
+        "inline-flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/15 bg-black px-2.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)] transition sm:h-[44px] sm:min-w-[148px] sm:flex-none sm:gap-2.5 sm:px-3",
         "hover:bg-[#111111]",
+        !reduce && "hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98]",
         className,
       )}
-      whileHover={reduce ? undefined : { y: -2, scale: 1.02 }}
-      whileTap={reduce ? undefined : { scale: 0.98 }}
-      transition={{ type: "spring", stiffness: 420, damping: 28 }}
     >
       {isPlay ? (
         <svg className="h-[22px] w-[22px] shrink-0 sm:h-6 sm:w-6" viewBox="0 0 24 24" aria-hidden>
@@ -60,7 +56,7 @@ export function StoreBadge({
           {isPlay ? "Google Play" : "App Store"}
         </span>
       </div>
-    </motion.a>
+    </a>
   );
 }
 

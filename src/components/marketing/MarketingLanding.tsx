@@ -88,7 +88,6 @@ export function MarketingLanding() {
       if (cancelled) return;
       markLandingReady();
       window.dispatchEvent(new Event("feezo:hydrated"));
-      setShowVisuals(true);
     };
     const arm = () => {
       // Short beat so first SPA paint lands before shell removal (LCP/SI).
@@ -100,10 +99,23 @@ export function MarketingLanding() {
       arm();
     }
     const safety = window.setTimeout(reveal, 1800);
+    // Defer heavy below-the-fold visual sections until first user interaction or idle
+    // so they never block initial mobile TBT.
+    let visualsArmed = false;
+    const enableVisuals = () => {
+      if (cancelled || visualsArmed) return;
+      visualsArmed = true;
+      setShowVisuals(true);
+    };
+    const events = ["scroll", "pointerdown", "keydown", "touchstart"] as const;
+    events.forEach((ev) => window.addEventListener(ev, enableVisuals, { once: true, passive: true }));
+    const visualsTimer = window.setTimeout(enableVisuals, 3500);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       window.clearTimeout(safety);
+      window.clearTimeout(visualsTimer);
+      events.forEach((ev) => window.removeEventListener(ev, enableVisuals));
       markLandingReady();
     };
   }, []);

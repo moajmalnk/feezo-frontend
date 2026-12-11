@@ -1,17 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
 
 import { HeroShowcase } from "@/components/marketing/HeroShowcase";
 import { StoreBadgeRow } from "@/components/marketing/StoreBadge";
 import { TrialSignupLink } from "@/components/marketing/TrialSignupLink";
-import { easeOutExpo } from "@/components/marketing/motion";
 import { HOME_PAGE } from "@/lib/seo/marketing-pages-content";
 import { pushMarketingEvent } from "@/lib/seo/analytics";
 
 export function Hero({ noDelay = false }: { noDelay?: boolean }) {
-  const reduce = useReducedMotion();
-  const baseDelay = noDelay ? 0 : 0.12;
-
   return (
     <section className="relative overflow-hidden bg-white pt-4 pb-14 sm:pt-8 sm:pb-20 lg:pb-24">
       <div className="mx-auto flex max-w-6xl flex-col px-5 sm:px-8 lg:px-10">
@@ -32,12 +27,7 @@ export function Hero({ noDelay = false }: { noDelay?: boolean }) {
           <HeroShowcase alt={HOME_PAGE.heroImageAlt} startDelayMs={noDelay ? 0 : 900} />
         </div>
 
-        <motion.div
-          className="mt-10 flex flex-col items-center gap-7 sm:mt-14 sm:flex-row sm:items-end sm:justify-between sm:gap-10"
-          initial={reduce ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.85, ease: easeOutExpo, delay: baseDelay + 0.22 }}
-        >
+        <div className="mt-10 flex flex-col items-center gap-7 sm:mt-14 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
           <p className="max-w-lg px-1 text-center text-[clamp(0.95rem,2.4vw,1.25rem)] font-medium leading-relaxed text-[var(--mkt-ink)] sm:px-0 sm:text-left sm:leading-snug">
             {HOME_PAGE.intro}
           </p>
@@ -56,9 +46,9 @@ export function Hero({ noDelay = false }: { noDelay?: boolean }) {
             >
               {HOME_PAGE.secondaryCta}
             </Link>
-            <StoreBadgeRow reduce={reduce} ctaLocation="hero" />
+            <StoreBadgeRow reduce={false} ctaLocation="hero" />
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

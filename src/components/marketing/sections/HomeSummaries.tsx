@@ -1,12 +1,6 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 
 import { SectionReveal } from "@/components/marketing/SectionReveal";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { HOME_PAGE } from "@/lib/seo/marketing-pages-content";
 import { cn } from "@/lib/utils";
 
@@ -115,18 +109,20 @@ export function HomeSummaries() {
       </SummaryBlock>
 
       <SummaryBlock id={s.faq.id} headingId="home-faq-heading" h2={s.faq.h2}>
-        <Accordion type="single" collapsible className="mt-4 w-full">
-          {s.faq.items.map((item, index) => (
-            <AccordionItem key={item.q} value={`faq-${index}`} className="border-[var(--mkt-line)]">
-              <AccordionTrigger className="text-left text-[15px] font-semibold text-[var(--mkt-ink)] hover:no-underline">
-                {item.q}
-              </AccordionTrigger>
-              <AccordionContent className="text-[15px] leading-relaxed text-[var(--mkt-muted)]">
-                {item.a}
-              </AccordionContent>
-            </AccordionItem>
+        <div className="mt-4 divide-y divide-[var(--mkt-line)] border-b border-[var(--mkt-line)]">
+          {s.faq.items.map((item) => (
+            <details key={item.q} className="group py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[15px] font-semibold text-[var(--mkt-ink)] [&::-webkit-details-marker]:hidden">
+                <span>{item.q}</span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-[var(--mkt-muted)] transition-transform duration-200 group-open:rotate-180"
+                  aria-hidden
+                />
+              </summary>
+              <p className="pt-3 text-[15px] leading-relaxed text-[var(--mkt-muted)]">{item.a}</p>
+            </details>
           ))}
-        </Accordion>
+        </div>
       </SummaryBlock>
     </div>
   );
