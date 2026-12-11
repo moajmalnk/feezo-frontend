@@ -282,6 +282,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                       { id: "total", label: "Total report yet", hint: "All-time cumulative" },
                       { id: "weekly", label: "Weekly report", hint: "7-day WoW" },
                       { id: "daily", label: "Daily report", hint: "Latest daily snapshot" },
+                      { id: "evening", label: "Evening Impact · 8 PM", hint: "Jubairiya & Ajmal + Jan 1" },
                       { id: "custom", label: "Custom report", hint: "Pick date range" },
                     ] as const
                   ).map((opt) => (

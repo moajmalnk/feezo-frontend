@@ -524,7 +524,7 @@ export async function importAhrefsBacklinks(payload: {
   });
 }
 
-export type SeoDigestReportType = "daily" | "weekly" | "total" | "custom";
+export type SeoDigestReportType = "daily" | "weekly" | "total" | "custom" | "evening";
 
 export async function sendSeoGrowthDigest(opts?: {
   reportType?: SeoDigestReportType;

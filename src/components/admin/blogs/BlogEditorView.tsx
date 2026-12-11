@@ -10,6 +10,7 @@ import {
   MoveUp,
   Plus,
   Redo2,
+  RefreshCw,
   Trash2,
   Undo2,
   Inbox,
@@ -94,7 +95,11 @@ import {
   type LeadPopupPayload,
   type TableData,
 } from "@/lib/api/blogs";
-import { fetchBlogSeoDashboard, type BlogSeoDashboardRow } from "@/lib/api/blog-seo";
+import {
+  fetchBlogSeoDashboard,
+  rerunBlogSeoChecks,
+  type BlogSeoDashboardRow,
+} from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
@@ -493,6 +498,34 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
   const dirtyRef = useRef(false);
   const [numericBlogId, setNumericBlogId] = useState<number | null>(null);
   const [seoRow, setSeoRow] = useState<BlogSeoDashboardRow | null>(null);
+  const [rerunningSeo, setRerunningSeo] = useState(false);
+
+  const handleRerunSeo = useCallback(async () => {
+    if (!numericBlogId || rerunningSeo) return;
+    setRerunningSeo(true);
+    try {
+      const res = await rerunBlogSeoChecks(numericBlogId);
+      const updated = res.data.find((row) => row.blogId === numericBlogId) ?? null;
+      if (updated) {
+        setSeoRow(updated);
+      }
+      const checkList = updated ? Object.values(updated.checks ?? {}) : [];
+      const f = checkList.filter((c) => c.status === "fail").length;
+      const w = checkList.filter((c) => c.status === "warn").length;
+      const p = checkList.filter((c) => c.status === "pass").length;
+      if (f > 0) {
+        toast.warning(`SEO check re-run: ${p} pass · ${w} warn · ${f} fail`);
+      } else if (w > 0) {
+        toast.message(`SEO check re-run: ${p} pass · ${w} warn`);
+      } else {
+        toast.success(`SEO check re-run: all ${p} checks passed!`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to re-run SEO check");
+    } finally {
+      setRerunningSeo(false);
+    }
+  }, [numericBlogId, rerunningSeo]);
 
   useEffect(() => {
     void (async () => {
@@ -2765,6 +2798,19 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
             </div>
           </div>
 
+          {published && numericBlogId ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9 rounded-full border border-white/15 px-3.5 text-[13px] font-medium text-white/85 hover:bg-white/10 hover:text-white"
+              disabled={rerunningSeo || saving}
+              title="Bypass cache and re-run live SEO & sitemap checks for this post"
+              onClick={() => void handleRerunSeo()}
+            >
+              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", rerunningSeo && "animate-spin")} />
+              {rerunningSeo ? "Checking…" : "Re-run SEO"}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
