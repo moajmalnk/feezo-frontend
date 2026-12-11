@@ -209,6 +209,16 @@ export function MarketingFooter() {
               >
                 Locations
               </FooterNavLink>
+              <FooterNavLink
+                href="/about"
+                className={
+                  pathname === "/about"
+                    ? "text-[var(--mkt-green)] hover:text-[var(--mkt-green-deep)]"
+                    : undefined
+                }
+              >
+                About
+              </FooterNavLink>
               <FooterNavLink href={BRAND.contactPath}>Contact</FooterNavLink>
             </nav>
           </motion.div>
@@ -222,6 +232,16 @@ export function MarketingFooter() {
                   {item.label}
                 </FooterNavLink>
               ))}
+              <FooterNavLink
+                href="/editorial-policy"
+                className={
+                  pathname === "/editorial-policy"
+                    ? "text-[var(--mkt-green)] hover:text-[var(--mkt-green-deep)]"
+                    : undefined
+                }
+              >
+                Editorial Policy
+              </FooterNavLink>
               <FooterNavLink href={BRAND.supportPath}>Support</FooterNavLink>
             </nav>
           </motion.div>
@@ -237,15 +257,24 @@ export function MarketingFooter() {
             </p>
             <ul className="mt-3 max-w-[18rem] space-y-1.5 text-[12.5px] leading-snug text-[var(--mkt-ink)]/70">
               <li className="flex gap-2">
-                <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]" aria-hidden />
+                <span
+                  className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                  aria-hidden
+                />
                 Check dues and share receipts from your phone
               </li>
               <li className="flex gap-2">
-                <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]" aria-hidden />
+                <span
+                  className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                  aria-hidden
+                />
                 Stay updated on pending fee follow-ups
               </li>
               <li className="flex gap-2">
-                <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]" aria-hidden />
+                <span
+                  className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                  aria-hidden
+                />
                 Free on Google Play and the App Store
               </li>
             </ul>
