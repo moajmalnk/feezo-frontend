@@ -50,6 +50,7 @@ import {
   SEO_CHECK_LABELS,
   fetchBlogSeoDashboard,
   fetchBlogSeoRun,
+  seoJobCopy,
   rerunBlogSeoChecks,
   runBlogSeoAlertDigest,
   sendTestBlogSeoAlert,
@@ -456,7 +457,7 @@ export function BlogSeoChecksView() {
                     </a>
                     <div className="mt-1 text-[11px] text-black/40">
                       Updated {new Date(row.publishedAt).toLocaleDateString("en-GB")}
-                      {row.pendingJobs > 0 ? ` · ${row.pendingJobs} job(s) pending` : ""}
+                      {seoJobCopy(row).detail ? ` · ${seoJobCopy(row).detail}` : ""}
                     </div>
                   </td>
                   <td className="px-3 py-3">
@@ -500,14 +501,15 @@ export function BlogSeoChecksView() {
                           : indexed
                             ? "Indexed"
                             : "Not indexed";
-                      const pending = row.pendingJobs > 0;
+                      const jobs = seoJobCopy(row);
+                      const dueNow = jobs.due > 0;
                       return (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <div>
-                              <div className={indexed && pending ? "font-semibold text-amber-700" : undefined}>
+                              <div className={indexed && dueNow ? "font-semibold text-amber-700" : indexed ? "font-semibold text-emerald-800" : undefined}>
                                 {row.index ? `Day ${row.index.dayOffset}: ${label}` : label}
-                                {indexed && pending ? ` · ${row.pendingJobs} job(s) pending` : ""}
+                                {jobs.detail ? ` · ${jobs.detail}` : ""}
                               </div>
                               {row.performance ? (
                                 <div className="mt-1 text-[10px] text-black/40">
@@ -522,23 +524,21 @@ export function BlogSeoChecksView() {
                           >
                             <p className="font-semibold text-white">{label}</p>
                             <p className="mt-1 text-white/85">
-                              {indexed && pending
-                                ? `This URL is Indexed, and ${row.pendingJobs} SEO check job${row.pendingJobs === 1 ? " is" : "s are"} still pending.`
+                              {indexed
+                                ? `Google has this URL in the index. ${jobs.body}`
                                 : notIndexed
                                   ? "Google inspected this URL and did not index it."
                                   : !row.index || row.index.indexed == null
-                                    ? "The GSC day check is queued. Pending is not the same as Not indexed."
+                                    ? `The GSC day check is queued. ${jobs.body}`
                                     : "Google has this URL in the index."}
                             </p>
                             <p className="mt-1.5 text-emerald-300">
                               Next:{" "}
-                              {indexed && pending
-                                ? "Wait for the 10-minute cron or Re-run checks. Do not request indexing again."
-                                : indexed
-                                  ? "No indexing request needed."
-                                  : notIndexed
-                                    ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
-                                    : "Wait for SEO Checks / cron to finish the inspection."}
+                              {indexed || !row.index || row.index.indexed == null
+                                ? jobs.next
+                                : notIndexed
+                                  ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
+                                  : "Wait for SEO Checks / cron to finish the inspection."}
                             </p>
                           </TooltipContent>
                         </Tooltip>

@@ -98,6 +98,7 @@ import {
 import {
   fetchBlogSeoDashboard,
   rerunBlogSeoChecks,
+  seoJobCopy,
   type BlogSeoDashboardRow,
 } from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
@@ -143,7 +144,7 @@ function editorIndexLabel(
     return {
       label: "Scheduled",
       tone: "text-amber-700",
-      detail: seo.pendingJobs > 0 ? `${seo.pendingJobs} job(s) pending` : undefined,
+      detail: seoJobCopy(seo).detail || undefined,
     };
   }
   if (seo.index.indexed === true) {

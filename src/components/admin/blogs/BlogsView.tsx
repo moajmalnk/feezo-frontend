@@ -64,6 +64,7 @@ import {
 } from "@/lib/api/blogs";
 import {
   fetchBlogSeoDashboard,
+  seoJobCopy,
   type BlogSeoDashboardRow,
 } from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
@@ -124,20 +125,22 @@ function indexStatusForBlog(
     return { label: "No check yet", tone: "muted", detail: "Open SEO Checks → Re-run" };
   }
   if (!seo.index) {
+    const jobs = seoJobCopy(seo);
     return {
       label: "Scheduled",
       tone: "amber",
-      detail: seo.pendingJobs > 0 ? `${seo.pendingJobs} job(s) pending` : "GSC day check queued",
+      detail: jobs.detail || "GSC day check queued",
     };
   }
   if (seo.index.indexed === true) {
-    const pending = seo.pendingJobs > 0;
+    const jobs = seoJobCopy(seo);
     return {
       label: "Indexed",
-      tone: pending ? "amber" : "green",
-      detail: pending
-        ? `${seo.pendingJobs} job(s) pending`
-        : `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
+      tone: jobs.due > 0 ? "amber" : "green",
+      detail:
+        jobs.due > 0 || jobs.later > 0
+          ? jobs.detail
+          : `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
     };
   }
   if (seo.index.indexed === false) {
@@ -261,10 +264,7 @@ export function BlogsView() {
             scheduled += 1;
             scheduledPosts.push({
               ...alertPost,
-              reason:
-                row.pendingJobs > 0
-                  ? `${row.pendingJobs} SEO job(s) pending`
-                  : "GSC day check queued",
+              reason: seoJobCopy(row).detail || "GSC day check queued",
             });
           } else {
             pending += 1;
@@ -872,21 +872,21 @@ export function BlogsView() {
                         >
                           <p className="font-semibold text-white">{indexInfo.label}</p>
                           <p className="mt-1 text-white/85">
-                            {indexInfo.label === "Indexed" && (seo?.pendingJobs ?? 0) > 0
-                              ? `Google has indexed this URL, and ${seo?.pendingJobs} SEO check job${seo?.pendingJobs === 1 ? " is" : "s are"} still pending.`
-                              : indexInfo.detail || "Hover for the next indexing action."}
+                            {indexInfo.label === "Indexed"
+                              ? `Google has indexed this URL. ${seoJobCopy(seo).body}`
+                              : indexInfo.label === "Scheduled"
+                                ? seoJobCopy(seo).body
+                                : indexInfo.detail || "Hover for the next indexing action."}
                           </p>
                           <p className="mt-1.5 text-emerald-300">
                             Next:{" "}
-                            {indexInfo.label === "Indexed" && (seo?.pendingJobs ?? 0) > 0
-                              ? "Wait for SEO Checks / the 10-minute cron. Indexed stays indexed while jobs finish."
-                              : indexInfo.label === "Indexed"
-                                ? "No indexing request needed."
-                                : indexInfo.label === "Not indexed"
-                                  ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
-                                  : indexInfo.label === "Draft"
-                                    ? "Publish the post so it enters the sitemap and GSC checks."
-                                    : "Open SEO Checks and wait for the queued inspection."}
+                            {indexInfo.label === "Indexed" || indexInfo.label === "Scheduled"
+                              ? seoJobCopy(seo).next
+                              : indexInfo.label === "Not indexed"
+                                ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
+                                : indexInfo.label === "Draft"
+                                  ? "Publish the post so it enters the sitemap and GSC checks."
+                                  : "Open SEO Checks and wait for the queued inspection."}
                           </p>
                         </TooltipContent>
                       </Tooltip>

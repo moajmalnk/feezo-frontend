@@ -35,7 +35,65 @@ export type BlogSeoDashboardRow = {
     checkedAt: string;
   } | null;
   pendingJobs: number;
+  dueJobs?: number;
+  scheduledJobs?: number;
+  nextJobAt?: string | null;
+  nextJobKind?: string | null;
+  nextDayOffset?: number | null;
 };
+
+export function seoJobCopy(seo: BlogSeoDashboardRow | null | undefined) {
+  const split = seo?.scheduledJobs != null;
+  const due = split ? (seo?.dueJobs ?? seo?.pendingJobs ?? 0) : 0;
+  const later = split ? (seo?.scheduledJobs ?? 0) : (seo?.pendingJobs ?? 0);
+  const nextDay = seo?.nextDayOffset;
+  const nextLabel =
+    nextDay != null
+      ? `day ${nextDay}`
+      : seo?.nextJobKind
+        ? seo.nextJobKind.replaceAll("_", " ")
+        : "the next scheduled check";
+
+  if (!split && later > 0) {
+    return {
+      due: 0,
+      later,
+      tone: "amber" as const,
+      detail: `${later} queued check${later === 1 ? "" : "s"}`,
+      body: `${later} SEO job${later === 1 ? " remains" : "s remain"} queued. After publish, Feezo schedules GSC checks for day 1, 3, 7, 14 and 28. Later checks stay queued until their due day.`,
+      next: "Re-run only if a check is due now. Later day checks wait for their date. Indexed stays indexed.",
+    };
+  }
+
+  if (due > 0) {
+    return {
+      due,
+      later,
+      tone: "amber" as const,
+      detail: `${due} check${due === 1 ? "" : "s"} due now`,
+      body: `${due} SEO check${due === 1 ? " is" : "s are"} due now${later > 0 ? `, and ${later} later day check${later === 1 ? " is" : "s are"} scheduled` : ""}.`,
+      next: "Click Re-run or wait for the 10-minute cron. Due checks are the only jobs that should run now.",
+    };
+  }
+  if (later > 0) {
+    return {
+      due,
+      later,
+      tone: "green" as const,
+      detail: `${later} later check${later === 1 ? "" : "s"}`,
+      body: `This URL is already checked. ${later} later GSC day check${later === 1 ? " is" : "s are"} scheduled, next on ${nextLabel}.`,
+      next: "Leave these queued. The cron runs each later check on its due day. Indexed stays indexed.",
+    };
+  }
+  return {
+    due: 0,
+    later: 0,
+    tone: "green" as const,
+    detail: "",
+    body: "No SEO jobs are waiting.",
+    next: "No extra check is needed.",
+  };
+}
 
 export type BlogSeoSettings = {
   siteOrigin: string;
