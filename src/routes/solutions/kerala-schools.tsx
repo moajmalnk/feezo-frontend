@@ -1,9 +1,17 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute('/solutions/kerala-schools')({
-  component: RouteComponent,
-})
+import { PillarPageView } from "@/components/marketing/pages/PillarPage";
+import { SOLUTION_PAGE_SEO, SOLUTION_PAGES } from "@/lib/seo/solutions-pages";
 
-function RouteComponent() {
-  return <div>Hello "/solutions/kerala-schools"!</div>
+export const Route = createFileRoute("/solutions/kerala-schools")({
+  component: KeralaSchoolsRoute,
+});
+
+function KeralaSchoolsRoute() {
+  return (
+    <PillarPageView
+      content={SOLUTION_PAGES["kerala-schools"]}
+      seo={SOLUTION_PAGE_SEO["kerala-schools"]}
+    />
+  );
 }

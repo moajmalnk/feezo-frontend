@@ -109,7 +109,7 @@ export function PillarPageView({
 
   const roi = useMemo(() => {
     const lateStudents = Math.round((students * latePct) / 100);
-    // Conservative 55% reduction in late payers with automated WhatsApp reminders + UPI pay links.
+    // Conservative 55% reduction in late payers with staff-triggered WhatsApp follow-ups and Cashfree pay links.
     const recoveredStudents = Math.round(lateStudents * 0.55);
     const cashFlowUnlocked = recoveredStudents * monthlyFee;
     // ~4 min manual follow-up/receipt work saved per student per month.
@@ -262,6 +262,29 @@ export function PillarPageView({
           ))}
         </StaggerReveal>
       </MarketingPageSection>
+
+      {"spec" in content && content.spec ? (
+        <MarketingPageSection>
+          <SectionReveal>
+            <MarketingPageH2>{content.spec.h2}</MarketingPageH2>
+            <dl className="mt-6 grid gap-3 sm:grid-cols-2">
+              {content.spec.items.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-2xl border border-[var(--mkt-line)] bg-white p-4"
+                >
+                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-[var(--mkt-green-deep)]">
+                    {item.label}
+                  </dt>
+                  <dd className="mt-1 text-[14.5px] leading-relaxed text-[var(--mkt-ink)]">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </SectionReveal>
+        </MarketingPageSection>
+      ) : null}
 
       {"complianceNotes" in content && content.complianceNotes ? (
         <MarketingPageSection>

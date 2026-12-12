@@ -29,6 +29,10 @@ export type SolutionPageCopy = {
     headline: string;
   };
   highlights: { title: string; body: string }[];
+  spec?: {
+    h2: string;
+    items: { label: string; value: string }[];
+  };
   complianceNotes: {
     h2: string;
     intro: string;

@@ -233,8 +233,8 @@ export const WHO_ITS_FOR_PAGE = {
         body: "Set up fee structures once and collect payments quickly. Parents can pay online.",
       },
       {
-        title: "Automatic fee reminders",
-        body: "Send fees due messages and fee reminder messages for students without calling anyone.",
+        title: "Staff-triggered fee follow-ups",
+        body: "Staff send 1-click WhatsApp follow-ups pre-filled with pending dues. There is no unattended scheduled reminder cron.",
       },
       {
         title: "Online fee receipts",
@@ -324,7 +324,7 @@ export const WHO_ITS_FOR_PAGE = {
       },
       {
         q: "Does Feezo send fee reminders?",
-        a: "Yes. You can send fee due messages and fee reminder messages for students to parents on WhatsApp without calling each one.",
+        a: "Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.",
       },
       {
         q: "Do I need an accountant to use Feezo?",
@@ -381,7 +381,7 @@ export const FEATURES_PAGE = {
   title:
     "School Fee Software Features | Online Receipts, Reminders & Reports",
   description:
-    "Explore Feezo school fee software features: online fee receipts, WhatsApp fee reminders, dues tracking, income and expense reports and school accounts — all in one workspace.",
+    "Explore Feezo school fee software features: online fee receipts, staff-triggered WhatsApp follow-ups, dues tracking, income and expense reports and school accounts — all in one workspace.",
   h1: "School Fee Software Features: Receipts, Reminders & Accounts",
   features: [
     {
@@ -390,7 +390,7 @@ export const FEATURES_PAGE = {
     },
     {
       h2: "Fee Reminder Messages",
-      body: "Send WhatsApp follow-ups to parents for pending fees without calling each one. Timely reminders reduce late payments and save staff hours every month.",
+      body: "Staff send 1-click and bulk WhatsApp follow-ups to parents for pending fees, pre-filled with exact dues and Cashfree pay links. This is not an unattended scheduled reminder service.",
     },
     {
       h2: "Fee Due Tracking",

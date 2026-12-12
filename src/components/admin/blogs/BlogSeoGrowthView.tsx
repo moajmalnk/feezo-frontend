@@ -563,7 +563,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
               {
                 label: "Non-brand clicks (TW)",
                 value: report.kpis.nonBrand.thisWeek.clicks,
-                sub: `LW ${report.kpis.nonBrand.lastWeek.clicks} (${pct(report.kpis.change.nonBrandClicks)}) · brand ${report.kpis.brand.thisWeek.clicks} (LW ${report.kpis.brand.lastWeek.clicks})`,
+                sub: `LW ${report.kpis.nonBrand.lastWeek.clicks} (${pct(report.kpis.change.nonBrandClicks)}) · brand ${report.kpis.brand.thisWeek.clicks} (LW ${report.kpis.brand.lastWeek.clicks}) · split ${report.kpis.brandSplitSource === "gsc" ? "GSC brandedClassification" : "query terms"} · non-brand pos ${report.kpis.nonBrand.thisWeek.position ?? "—"} · brand pos ${report.kpis.brand.thisWeek.position ?? "—"}`,
               },
               {
                 label: "All clicks · impressions (TW)",
@@ -1652,10 +1652,15 @@ function SegmentsCard({ report }: { report: SeoGrowthReport }) {
   const groups = [
     { id: "device", title: "Device", data: report.segments?.device },
     { id: "country", title: "Country", data: report.segments?.country },
+    {
+      id: "market",
+      title: report.segments?.market?.nonBranded ? "India vs GCC (non-branded)" : "India vs GCC",
+      data: report.segments?.market,
+    },
   ] as const;
   return (
     <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-      <h2 className="text-sm font-semibold text-black">Device & country (GSC clicks, LW → TW)</h2>
+      <h2 className="text-sm font-semibold text-black">Device, country & India vs GCC (GSC clicks, LW → TW)</h2>
       <SourceProblem source={report.sources?.gsc ?? null} label="Search Console" />
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {groups.map((g) => (
@@ -1690,25 +1695,161 @@ function SegmentsCard({ report }: { report: SeoGrowthReport }) {
 }
 
 function IndexingCard({ report }: { report: SeoGrowthReport }) {
-  const rows = report.inspections ?? [];
+  const [filter, setFilter] = useState<"all" | "indexed" | "not" | "pending">("all");
+  const rows = report.indexInventory?.length ? report.indexInventory : (report.inspections ?? []);
+  const indexedCount = rows.filter((r) => !r.pending && !r.error && r.indexed).length;
+  const notIndexedCount = rows.filter((r) => !r.pending && !r.error && !r.indexed).length;
+  const pendingCount = rows.filter((r) => r.pending || Boolean(r.error)).length;
+  const visible = rows.filter((r) => {
+    if (filter === "indexed") return !r.pending && !r.error && r.indexed;
+    if (filter === "not") return !r.pending && !r.error && !r.indexed;
+    if (filter === "pending") return Boolean(r.pending || r.error);
+    return true;
+  });
+  const cards = [
+    {
+      id: "all" as const,
+      label: "Public pages",
+      value: rows.length,
+      tone: "neutral" as const,
+      warning: "Every indexable marketing URL and published blog.",
+    },
+    {
+      id: "indexed" as const,
+      label: "Indexed",
+      value: indexedCount,
+      tone: "ok" as const,
+      warning:
+        indexedCount === rows.length && rows.length > 0
+          ? "Google has indexed every checked page."
+          : `${indexedCount} of ${rows.length} pages are in Google.`,
+    },
+    {
+      id: "not" as const,
+      label: "Not indexed",
+      value: notIndexedCount,
+      tone: notIndexedCount > 0 ? ("danger" as const) : ("ok" as const),
+      warning:
+        notIndexedCount > 0
+          ? "Danger: Google crawled these URLs and did not index them. Check robots, canonical and sitemap, then request indexing."
+          : "No checked page is missing from the index.",
+    },
+    {
+      id: "pending" as const,
+      label: "Pending",
+      value: pendingCount,
+      tone: pendingCount > 0 ? ("warning" as const) : ("ok" as const),
+      warning:
+        pendingCount > 0
+          ? "Warning: inspection is still queued or failed. Sync all, then wait for the 10-minute cron to finish the rest."
+          : "Every listed page has a finished inspection.",
+    },
+  ];
+
   return (
-    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-      <h2 className="text-sm font-semibold text-black">
-        Priority & dropped pages · URL Inspection
-      </h2>
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => setFilter(card.id)}
+            className={cn(
+              "rounded-2xl border px-4 py-3 text-left shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
+              card.tone === "danger" && "border-red-200 bg-red-50/70",
+              card.tone === "warning" && "border-amber-200 bg-amber-50/70",
+              card.tone === "ok" && "border-emerald-200 bg-emerald-50/50",
+              card.tone === "neutral" && "border-[#E5E5E5] bg-white",
+              filter === card.id && "ring-2 ring-[#0F766E]/30",
+            )}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+              {card.label}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{card.value}</p>
+            <p
+              className={cn(
+                "mt-1 text-[11px] leading-snug",
+                card.tone === "danger" && "text-red-700",
+                card.tone === "warning" && "text-amber-800",
+                card.tone === "ok" && "text-emerald-800",
+                card.tone === "neutral" && "text-black/45",
+              )}
+            >
+              {card.warning}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      {notIndexedCount > 0 ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">Danger</p>
+          <p className="mt-1 text-sm text-red-900">
+            {notIndexedCount} page{notIndexedCount === 1 ? "" : "s"} not indexed. Open each URL, confirm it returns 200 with a self canonical, then request indexing in Search Console.
+          </p>
+        </div>
+      ) : null}
+      {pendingCount > 0 ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Warning</p>
+          <p className="mt-1 text-sm text-amber-950">
+            {pendingCount} page{pendingCount === 1 ? "" : "s"} still pending. Do not treat pending as not indexed. Sync inspects a few URLs at a time because Google URL Inspection is slow.
+          </p>
+        </div>
+      ) : null}
+
+      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-black">
+            All public pages · indexed or not
+          </h2>
+          <p className="mt-1 text-[12px] text-black/45">
+            {rows.length} page{rows.length === 1 ? "" : "s"} · {indexedCount} indexed · {notIndexedCount} not indexed · {pendingCount} pending
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ["all", "All"],
+              ["indexed", "Indexed"],
+              ["not", "Not indexed"],
+              ["pending", "Pending"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                filter === id
+                  ? "border-[#0F766E] bg-[#0F766E] text-white"
+                  : "border-[#E5E5E5] bg-white text-black/60 hover:border-black/20",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       {rows.length === 0 ? (
         <p className="mt-2 text-[12px] text-black/40">
-          No inspections yet — Sync runs URL Inspection on every priority page and dropped page.
+          No public pages found yet. Sync inspects every indexable URL over successive runs.
         </p>
+      ) : visible.length === 0 ? (
+        <p className="mt-2 text-[12px] text-black/40">No pages in this filter.</p>
       ) : (
         <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
-          {rows.map((r) => {
+          {visible.map((r) => {
             const canonical =
               r.googleCanonical === ""
                 ? "—"
                 : r.googleCanonical === r.url
                   ? "self"
                   : r.googleCanonical;
+            const pending = Boolean(r.pending);
             return (
               <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0">
@@ -1717,10 +1858,14 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
                     {r.reason === "dropped" && !r.isPriority ? (
                       <span className="ml-1 text-black/45">(dropped)</span>
                     ) : null}
+                    {r.path.startsWith("/blog/") ? (
+                      <span className="ml-1 text-black/45">(blog)</span>
+                    ) : null}
                   </p>
                   <p className="text-[11px] text-black/45">
-                    {r.coverageState || "—"} · last crawl {r.lastCrawlTime?.slice(0, 10) ?? "—"} ·
-                    Google canonical {canonical}
+                    {pending
+                      ? "Inspection queued · Sync or the 10-minute cron will fill this status"
+                      : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}`}
                   </p>
                 </div>
                 <span
@@ -1728,19 +1873,22 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
                     "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
                     r.error
                       ? "border-amber-200 bg-amber-50 text-amber-950"
-                      : r.indexed
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                        : "border-red-200 bg-red-50 text-red-900",
+                      : pending
+                        ? "border-amber-200 bg-amber-50 text-amber-900"
+                        : r.indexed
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-red-200 bg-red-50 text-red-900",
                   )}
                   title={r.error || undefined}
                 >
-                  {r.error ? "error" : r.indexed ? "indexed" : "not indexed"}
+                  {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
                 </span>
               </li>
             );
           })}
         </ul>
       )}
+    </div>
     </div>
   );
 }

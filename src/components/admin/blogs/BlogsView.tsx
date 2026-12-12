@@ -89,6 +89,24 @@ async function copyText(label: string, value: string) {
   }
 }
 
+type SeoIssueLevel = "danger" | "warning" | null;
+
+type IndexAlertPost = {
+  blogId: number;
+  publicId?: string | null;
+  title: string;
+  slug: string;
+  reason: string;
+};
+
+function seoIssueLevel(seo: BlogSeoDashboardRow | undefined): SeoIssueLevel {
+  if (!seo) return null;
+  const statuses = Object.values(seo.checks || {}).map((check) => check.status);
+  if (seo.overallStatus === "fail" || statuses.includes("fail")) return "danger";
+  if (seo.overallStatus === "warn" || statuses.includes("warn")) return "warning";
+  return null;
+}
+
 function indexStatusForBlog(
   blog: BlogAdmin,
   seo: BlogSeoDashboardRow | undefined,
@@ -145,6 +163,18 @@ export function BlogsView() {
   const [publishedCount, setPublishedCount] = useState(0);
   const [draftCount, setDraftCount] = useState(0);
   const [featuredCount, setFeaturedCount] = useState(0);
+  const [indexSummary, setIndexSummary] = useState<{
+    indexed: number;
+    notIndexed: number;
+    scheduled: number;
+    pending: number;
+    warnings: number;
+    dangers: number;
+    notIndexedPosts: IndexAlertPost[];
+    scheduledPosts: IndexAlertPost[];
+    warningPosts: IndexAlertPost[];
+    dangerPosts: IndexAlertPost[];
+  } | null>(null);
   const hasLoadedOnceRef = useRef(false);
 
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -191,10 +221,81 @@ export function BlogsView() {
       setFeaturedCount(list.featuredCount);
       if (seo?.data) {
         const map: Record<number, BlogSeoDashboardRow> = {};
+        let indexed = 0;
+        let notIndexed = 0;
+        let scheduled = 0;
+        let pending = 0;
+        let warnings = 0;
+        let dangers = 0;
+        const notIndexedPosts: IndexAlertPost[] = [];
+        const scheduledPosts: IndexAlertPost[] = [];
+        const warningPosts: IndexAlertPost[] = [];
+        const dangerPosts: IndexAlertPost[] = [];
         for (const row of seo.data) {
           map[row.blogId] = row;
+          const alertPost = {
+            blogId: row.blogId,
+            publicId: row.publicId,
+            title: row.title,
+            slug: row.slug,
+            reason: "",
+          };
+          if (row.index?.indexed === true) {
+            indexed += 1;
+          } else if (row.index?.indexed === false) {
+            notIndexed += 1;
+            notIndexedPosts.push({
+              ...alertPost,
+              reason: row.index.coverageState || "Google has not indexed this URL",
+            });
+          } else if (!row.index) {
+            scheduled += 1;
+            scheduledPosts.push({
+              ...alertPost,
+              reason:
+                row.pendingJobs > 0
+                  ? `${row.pendingJobs} SEO job(s) pending`
+                  : "GSC day check queued",
+            });
+          } else {
+            pending += 1;
+            scheduledPosts.push({
+              ...alertPost,
+              reason: row.index.coverageState || `Day ${row.index.dayOffset} pending`,
+            });
+          }
+          const issue = seoIssueLevel(row);
+          if (issue === "danger") {
+            dangers += 1;
+            dangerPosts.push({
+              ...alertPost,
+              reason: row.overallStatus === "fail" ? "SEO checks failed" : "One or more SEO checks failed",
+            });
+          } else if (issue === "warning") {
+            warnings += 1;
+            warningPosts.push({
+              ...alertPost,
+              reason: row.overallStatus === "warn" ? "SEO checks have warnings" : "One or more SEO checks warned",
+            });
+          }
         }
+        const unchecked = Math.max(0, list.publishedCount - seo.data.length);
+        scheduled += unchecked;
         setSeoByBlogId(map);
+        setIndexSummary({
+          indexed,
+          notIndexed,
+          scheduled,
+          pending,
+          warnings,
+          dangers,
+          notIndexedPosts,
+          scheduledPosts,
+          warningPosts,
+          dangerPosts,
+        });
+      } else {
+        setIndexSummary(null);
       }
       hasLoadedOnceRef.current = true;
     } catch (err) {
@@ -299,11 +400,44 @@ export function BlogsView() {
     }
   };
 
+  const indexTone =
+    !indexSummary
+      ? "default"
+      : indexSummary.notIndexed > 0 || indexSummary.dangers > 0
+        ? "red"
+        : indexSummary.scheduled > 0 || indexSummary.pending > 0 || indexSummary.warnings > 0
+          ? "amber"
+          : "default";
+
   const stats = [
-    { label: "Total Blogs", value: totalCount },
-    { label: "Published", value: publishedCount },
-    { label: "Drafts", value: draftCount },
-    { label: "Featured", value: featuredCount },
+    { label: "Total Blogs", value: String(totalCount) },
+    { label: "Published", value: String(publishedCount) },
+    { label: "Drafts", value: String(draftCount) },
+    { label: "Featured", value: String(featuredCount) },
+    {
+      label: "Indexed",
+      value: indexSummary ? String(indexSummary.indexed) : "—",
+      tone: indexTone,
+      chips: indexSummary
+        ? [
+            indexSummary.notIndexed > 0
+              ? { label: `${indexSummary.notIndexed} not indexed`, tone: "red" as const }
+              : null,
+            indexSummary.scheduled + indexSummary.pending > 0
+              ? {
+                  label: `${indexSummary.scheduled + indexSummary.pending} scheduled`,
+                  tone: "amber" as const,
+                }
+              : null,
+            indexSummary.warnings > 0
+              ? { label: `${indexSummary.warnings} warning${indexSummary.warnings === 1 ? "" : "s"}`, tone: "amber" as const }
+              : null,
+            indexSummary.dangers > 0
+              ? { label: `${indexSummary.dangers} danger${indexSummary.dangers === 1 ? "" : "s"}`, tone: "red" as const }
+              : null,
+          ].filter((chip): chip is { label: string; tone: "red" | "amber" } => chip !== null)
+        : [{ label: "Indexing check unavailable", tone: "muted" as const }],
+    },
   ];
 
   const busy = initialLoading || listLoading;
@@ -371,11 +505,18 @@ export function BlogsView() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((s) => (
           <div
             key={s.label}
-            className="rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]"
+            className={cn(
+              "rounded-2xl border bg-white px-4 py-3 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
+              s.tone === "red"
+                ? "border-red-200 bg-red-50/40"
+                : s.tone === "amber"
+                  ? "border-amber-200 bg-amber-50/40"
+                  : "border-[#E5E5E5]",
+            )}
           >
             <div className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
               {s.label}
@@ -385,9 +526,105 @@ export function BlogsView() {
             ) : (
               <div className="mt-1 text-2xl font-semibold tabular-nums text-black">{s.value}</div>
             )}
+            {"chips" in s && s.chips ? (
+              listLoading ? (
+                <Skeleton className="mt-1.5 h-3 w-28 bg-black/[0.05]" />
+              ) : (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {s.chips.filter((chip): chip is NonNullable<typeof chip> => chip !== null).map((chip) => (
+                    <span
+                      key={chip.label}
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                        chip.tone === "red" && "bg-red-100 text-red-700",
+                        chip.tone === "amber" && "bg-amber-100 text-amber-800",
+                        chip.tone === "muted" && "bg-black/[0.04] text-black/45",
+                      )}
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+              )
+            ) : null}
           </div>
         ))}
       </div>
+
+      {indexSummary &&
+      (indexSummary.notIndexedPosts.length > 0 ||
+        indexSummary.scheduledPosts.length > 0 ||
+        indexSummary.warningPosts.length > 0 ||
+        indexSummary.dangerPosts.length > 0) ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {indexSummary.notIndexedPosts.length > 0 || indexSummary.dangerPosts.length > 0 ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-red-700">
+                Dangers
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {indexSummary.notIndexedPosts.map((post) => (
+                  <li key={`ni-${post.blogId}`} className="text-sm text-red-900">
+                    <Link
+                      to="/super-admin/blogs/$blogId"
+                      params={{ blogId: post.publicId || String(post.blogId) }}
+                      className="font-semibold hover:underline"
+                    >
+                      {post.title}
+                    </Link>
+                    <span className="text-red-800/80"> — Not indexed. {post.reason}</span>
+                  </li>
+                ))}
+                {indexSummary.dangerPosts.map((post) => (
+                  <li key={`dg-${post.blogId}`} className="text-sm text-red-900">
+                    <Link
+                      to="/super-admin/blogs/$blogId"
+                      params={{ blogId: post.publicId || String(post.blogId) }}
+                      className="font-semibold hover:underline"
+                    >
+                      {post.title}
+                    </Link>
+                    <span className="text-red-800/80"> — {post.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {indexSummary.scheduledPosts.length > 0 || indexSummary.warningPosts.length > 0 ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
+                Warnings
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {indexSummary.scheduledPosts.map((post) => (
+                  <li key={`sc-${post.blogId}`} className="text-sm text-amber-950">
+                    <Link
+                      to="/super-admin/blogs/$blogId"
+                      params={{ blogId: post.publicId || String(post.blogId) }}
+                      className="font-semibold hover:underline"
+                    >
+                      {post.title}
+                    </Link>
+                    <span className="text-amber-900/80"> — Scheduled. {post.reason}</span>
+                  </li>
+                ))}
+                {indexSummary.warningPosts.map((post) => (
+                  <li key={`wn-${post.blogId}`} className="text-sm text-amber-950">
+                    <Link
+                      to="/super-admin/blogs/$blogId"
+                      params={{ blogId: post.publicId || String(post.blogId) }}
+                      className="font-semibold hover:underline"
+                    >
+                      {post.title}
+                    </Link>
+                    <span className="text-amber-900/80"> — {post.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {categories.length > 0 ? (
         <div className="flex flex-wrap gap-2">
@@ -570,6 +807,7 @@ export function BlogsView() {
                 blogs.map((blog) => {
                   const seo = seoByBlogId[blog.id];
                   const indexInfo = indexStatusForBlog(blog, seo);
+                  const issue = seoIssueLevel(seo);
                   const liveUrl = blogPublicUrl(blog.slug, blog.published);
                   const sitemapCheck = seo?.checks?.sitemap?.status;
                   return (
@@ -616,6 +854,16 @@ export function BlogsView() {
                       {blog.published && sitemapCheck ? (
                         <div className="mt-0.5 text-[10px] text-black/35">
                           Sitemap: {String(sitemapCheck)}
+                        </div>
+                      ) : null}
+                      {issue ? (
+                        <div
+                          className={cn(
+                            "mt-0.5 text-[10px] font-semibold",
+                            issue === "danger" ? "text-red-600" : "text-amber-700",
+                          )}
+                        >
+                          {issue === "danger" ? "Danger" : "Warning"}
                         </div>
                       ) : null}
                     </td>

@@ -138,13 +138,13 @@ export const WHERE_WE_SERVE_PAGE = {
       },
       {
         key: "qatar" as const,
-        label: "Qatar (QAR)",
+        label: "Qatar (USD)",
         summary: "A light, simple system for small and growing schools and academies.",
         linkLabel: "School fee management software in Qatar",
       },
       {
         key: "kuwait" as const,
-        label: "Kuwait (KWD)",
+        label: "Kuwait (USD)",
         summary:
           "Accurate, easy-to-audit records for term-wise fees and families with several children.",
         linkLabel: "School fee management software in Kuwait",
@@ -157,7 +157,7 @@ export const WHERE_WE_SERVE_PAGE = {
       },
       {
         key: "bahrain" as const,
-        label: "Bahrain (BHD)",
+        label: "Bahrain (USD)",
         summary: "Dependable records and quick reports for compact schools and academies.",
         linkLabel: "School fee management software in Bahrain",
       },
@@ -238,11 +238,11 @@ export const WHERE_WE_SERVE_PAGE = {
     items: [
       {
         q: "Which countries does Feezo support?",
-        a: "Feezo has pages for institutions in Kerala (India), the UAE, Saudi Arabia, Qatar, Kuwait, Oman and Bahrain. Feezo works in the currency of your country.",
+        a: "Feezo has pages for institutions in Kerala (India), the UAE, Saudi Arabia, Qatar, Kuwait, Oman and Bahrain. Campus books use the supported ledger currency for that country: INR, AED, SAR, OMR or USD.",
       },
       {
         q: "Which currencies can I use?",
-        a: "You can record fees in INR, AED, SAR, QAR, KWD, OMR and BHD.",
+        a: "You can record campus fees in INR, AED, SAR, OMR and USD. UAE, Saudi Arabia and Oman use native AED, SAR and OMR. Qatar, Kuwait and Bahrain campuses record ledgers in USD, not native QAR, KWD or BHD. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Is Feezo only for schools?",
@@ -302,7 +302,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     h1: "School Fee Management Software in Kerala",
     eyebrow: "Kerala · INR",
     intro:
-      "Feezo is school fee management software in Kerala built for schools, tuition centres and academies that are tired of chasing payments, writing receipts by hand and reconciling fees in Excel. Record every fee in INR, send clear receipts, see who has paid and who hasn’t, and know your cash position at any time. Start with a free 14-day trial and set up in a day.",
+      "This is the Kerala location page for school fee management software in INR. Feezo serves Kerala schools, tuition centres and academies with an English office workspace, digital receipts, dues tracking and cash position. Malayalam and English support is from Malappuram. For the comparison hub covering CBSE, ICSE, State schools, tuition and coaching, see /solutions/kerala-schools. Start a free 14-day trial.",
     problems: {
       h2: "Fee collection problems Kerala institutions face",
       intro:
@@ -530,7 +530,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support AED?",
-          a: "Yes. Feezo works in the currency of your country, so UAE institutions can record and report fees in AED.",
+          a: "Yes. UAE campuses can record and report fees in AED. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Is Feezo suitable for Indian curriculum schools in the UAE?",
@@ -676,7 +676,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support SAR?",
-          a: "Yes. Feezo works in the currency of your country, so institutions in Saudi Arabia can record fees in SAR.",
+          a: "Yes. Saudi campuses can record fees in SAR. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Is Feezo suitable for academies and tuition centres?",
@@ -728,7 +728,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
   qatar: {
     key: "qatar",
     path: "/school-fee-management-software-qatar",
-    currency: "QAR",
+    currency: "USD",
     countryCode: "QA",
     ogLocale: "en_QA",
     countryName: "Qatar",
@@ -736,11 +736,11 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     primaryKeyword: "school fee management software qatar",
     title: "School Fee Management Software in Qatar | Feezo",
     description:
-      "Track school and academy fees in QAR with Feezo. Digital receipts, fee reminders and dues reports for Qatar institutions. Try free for 14 days.",
+      "Track school and academy fees in USD for Qatar campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Qatar",
-    eyebrow: "Qatar · QAR",
+    eyebrow: "Qatar · USD ledger",
     intro:
-      "Feezo is school fee management software for Qatar, made for schools, tuition centres and academies that collect fees in QAR. Keep every payment, receipt and due in one clear system, follow up on pending fees without the guesswork and see your collection position whenever you need it. Start a free 14-day trial.",
+      "Feezo is school fee management software for Qatar campuses that keep fee ledgers in USD. Feezo does not record native QAR. Keep payments, receipts and dues in one system, follow up with parents, and give the office parent-portal visibility. Cashfree online pay is India-focused. Start a free 14-day trial.",
     problems: {
       h2: "Fee collection in Qatar’s school and academy community",
       intro:
@@ -761,8 +761,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
           body: "Set up fees by class, batch or course, including different amounts for different students.",
         },
         {
-          title: "Collection in QAR",
-          body: "Record each payment in riyals with a clear trail.",
+          title: "Collection in USD",
+          body: "Record each Qatar campus payment in USD, the supported ledger currency for this market.",
         },
         {
           title: "Digital receipts",
@@ -821,7 +821,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support QAR?",
-          a: "Yes. Feezo works in the currency of your country, so institutions in Qatar can record fees in QAR.",
+          a: "Qatar campuses record fees in USD, not native QAR. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Qatar campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Can small academies use Feezo?",
@@ -872,7 +872,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
   kuwait: {
     key: "kuwait",
     path: "/school-fee-management-software-kuwait",
-    currency: "KWD",
+    currency: "USD",
     countryCode: "KW",
     ogLocale: "en_KW",
     countryName: "Kuwait",
@@ -880,11 +880,11 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     primaryKeyword: "school fee management software kuwait",
     title: "School Fee Management Software in Kuwait | Feezo",
     description:
-      "Run school and academy fee collection in KWD with Feezo. Digital receipts, fee reminders and dues reports for Kuwait schools. Try free for 14 days.",
+      "Run school and academy fee collection in USD for Kuwait campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Kuwait",
-    eyebrow: "Kuwait · KWD",
+    eyebrow: "Kuwait · USD ledger",
     intro:
-      "Feezo is school fee management software for Kuwait, built for schools, tuition centres and academies that collect fees in KWD and want accurate, easy-to-audit records. Replace handwritten receipts and manual lists with digital receipts, dues tracking and reports your management can rely on. Start your free 14-day trial.",
+      "Feezo is school fee management software for Kuwait campuses that keep fee ledgers in USD. Feezo does not record native KWD. Replace handwritten receipts and manual lists with digital receipts, dues tracking and parent-portal visibility. Cashfree online pay is India-focused. Start your free 14-day trial.",
     problems: {
       h2: "Why accuracy matters in Kuwaiti fee collection",
       intro:
@@ -905,8 +905,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
           body: "Define the amounts once and apply them across students, with changes for individual cases.",
         },
         {
-          title: "Collection in KWD",
-          body: "Record every payment in dinars with a clear, searchable trail.",
+          title: "Collection in USD",
+          body: "Record every Kuwait campus payment in USD, the supported ledger currency for this market.",
         },
         {
           title: "Digital receipts",
@@ -965,7 +965,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support KWD?",
-          a: "Yes. Feezo works in the currency of your country, so institutions in Kuwait can record fees in KWD.",
+          a: "Kuwait campuses record fees in USD, not native KWD. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Kuwait campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Is Feezo suitable for Indian curriculum schools in Kuwait?",
@@ -1024,7 +1024,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     primaryKeyword: "school fee management software oman",
     title: "School Fee Management Software in Oman | Feezo",
     description:
-      "Simplify school and academy fees in OMR with Feezo. Digital receipts, fee reminders and dues reports for Oman institutions. Try free for 14 days.",
+      "Simplify school and academy fees in OMR with Feezo. Digital receipts, staff-triggered follow-ups and dues reports for Oman institutions. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Oman",
     eyebrow: "Oman · OMR",
     intro:
@@ -1109,7 +1109,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support OMR?",
-          a: "Yes. Feezo works in the currency of your country, so institutions in Oman can record fees in OMR.",
+          a: "Yes. Oman campuses can record fees in OMR. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Can a small academy in Oman use Feezo?",
@@ -1160,7 +1160,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
   bahrain: {
     key: "bahrain",
     path: "/school-fee-management-software-bahrain",
-    currency: "BHD",
+    currency: "USD",
     countryCode: "BH",
     ogLocale: "en_BH",
     countryName: "Bahrain",
@@ -1168,11 +1168,11 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     primaryKeyword: "school fee management software bahrain",
     title: "School Fee Management Software in Bahrain | Feezo",
     description:
-      "Manage school and academy fees in BHD with Feezo. Digital receipts, fee reminders and dues reports for Bahrain schools. Try free for 14 days.",
+      "Manage school and academy fees in USD for Bahrain campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Bahrain",
-    eyebrow: "Bahrain · BHD",
+    eyebrow: "Bahrain · USD ledger",
     intro:
-      "Feezo is school fee management software for Bahrain, designed for schools, tuition centres and academies that collect fees in BHD and want clean, dependable records. Move from registers and spreadsheets to digital receipts, dues tracking and instant reports. Start a free 14-day trial today.",
+      "Feezo is school fee management software for Bahrain campuses that keep fee ledgers in USD. Feezo does not record native BHD. Move from registers and spreadsheets to digital receipts, dues tracking and parent-portal visibility. Cashfree online pay is India-focused. Start a free 14-day trial today.",
     problems: {
       h2: "The fee management challenge in Bahrain",
       intro:
@@ -1193,8 +1193,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
           body: "Set fees by class, batch or course, with adjustments for individual students.",
         },
         {
-          title: "Collection in BHD",
-          body: "Record each payment in dinars with a clear record behind it.",
+          title: "Collection in USD",
+          body: "Record each Bahrain campus payment in USD, the supported ledger currency for this market.",
         },
         {
           title: "Digital receipts",
@@ -1251,7 +1251,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       items: [
         {
           q: "Does Feezo support BHD?",
-          a: "Yes. Feezo works in the currency of your country, so institutions in Bahrain can record fees in BHD.",
+          a: "Bahrain campuses record fees in USD, not native BHD. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Bahrain campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
         },
         {
           q: "Is Feezo suitable for academies and tuition centres?",

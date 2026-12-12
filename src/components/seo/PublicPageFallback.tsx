@@ -48,22 +48,22 @@ const LOCATION_FALLBACKS: Record<string, { title: string; summary: string }> = {
   "/school-fee-management-software-qatar": {
     title: "School and Academy Fee Management Software in Qatar",
     summary:
-      "Track school and academy fees in QAR with Feezo. Digital receipts, fee reminders and dues reports for Qatar institutions. Try free for 14 days.",
+      "Track school and academy fees in USD for Qatar campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
   },
   "/school-fee-management-software-kuwait": {
     title: "School and Academy Fee Management Software in Kuwait",
     summary:
-      "Run school and academy fee collection in KWD with Feezo. Digital receipts, fee reminders and dues reports for Kuwait schools. Try free for 14 days.",
+      "Run school and academy fee collection in USD for Kuwait campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
   },
   "/school-fee-management-software-oman": {
     title: "School and Academy Fee Management Software in Oman",
     summary:
-      "Simplify school and academy fees in OMR with Feezo. Digital receipts, fee reminders and dues reports for Oman institutions. Try free for 14 days.",
+      "Simplify school and academy fees in OMR with Feezo. Digital receipts, staff-triggered follow-ups and dues reports for Oman institutions. Try free for 14 days.",
   },
   "/school-fee-management-software-bahrain": {
     title: "School and Academy Fee Management Software in Bahrain",
     summary:
-      "Manage school and academy fees in BHD with Feezo. Digital receipts, fee reminders and dues reports for Bahrain schools. Try free for 14 days.",
+      "Manage school and academy fees in USD for Bahrain campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
   },
 };
 
@@ -158,7 +158,7 @@ function pageForPath(pathname: string): FallbackPage {
     return {
       title: "Feezo Features for School Fee Management",
       paragraphs: [
-        "Online fee receipts, WhatsApp fee reminders, fee due tracking, reports and school accounts.",
+        "Online fee receipts, staff-triggered WhatsApp follow-ups, fee due tracking, reports and school accounts.",
       ],
       links: SHARED_LINKS,
     };

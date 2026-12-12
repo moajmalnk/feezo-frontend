@@ -157,7 +157,7 @@ const WHO_ITS_FOR_FAQ = [
   },
   {
     q: "Does Feezo send fee reminders?",
-    a: "Yes. You can send fee due messages and fee reminder messages for students to parents on WhatsApp without calling each one.",
+    a: "Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.",
   },
   {
     q: "Do I need an accountant to use Feezo?",
@@ -412,7 +412,7 @@ function whoItsForBody() {
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Entrance and competitive coaching (NEET, JEE, KEAM, CUET)</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Manage installments and course fees for hundreds of students at once.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">PSC and government exam coaching</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Handle batch-wise fees and send due reminders automatically.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Handle batch-wise fees and send staff-triggered due follow-ups from one workspace.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Language and skill academies (Spoken English, IELTS, Arabic, computer training)</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Keep short-course and monthly fees organised, with instant receipts.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Madrasas and Quran learning centres</h3>
@@ -426,8 +426,8 @@ function whoItsForBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Everything You Need to Collect Fees on Time</h2>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Fee collection and fee pay</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Set up fee structures once and collect payments quickly. Parents can pay online.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Automatic fee reminders</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Send fees due messages and fee reminder messages for students without calling anyone.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">Staff-triggered fee follow-ups</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Staff send 1-click WhatsApp follow-ups pre-filled with pending dues. There is no unattended scheduled reminder cron.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Online fee receipts</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Issue professional receipts the moment a payment is made.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Dues tracking</h3>
@@ -462,7 +462,7 @@ function whoItsForBody() {
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Can parents pay fees online?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. When Parent Pay is enabled, guardians can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Does Feezo send fee reminders?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can send fee due messages and fee reminder messages for students to parents on WhatsApp without calling each one.</p>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Do I need an accountant to use Feezo?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">No. Feezo records payments, issues receipts and generates reports, so your regular admin staff can manage fees.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo available for academies in the GCC?</h3>
@@ -856,13 +856,13 @@ const LOCATION_HUB = {
     },
     {
       path: "/school-fee-management-software-qatar",
-      label: "Qatar (QAR)",
+      label: "Qatar (USD)",
       summary: "A light, simple system for small and growing schools and academies.",
       linkLabel: "School fee management software in Qatar",
     },
     {
       path: "/school-fee-management-software-kuwait",
-      label: "Kuwait (KWD)",
+      label: "Kuwait (USD)",
       summary:
         "Accurate, easy-to-audit records for term-wise fees and families with several children.",
       linkLabel: "School fee management software in Kuwait",
@@ -875,7 +875,7 @@ const LOCATION_HUB = {
     },
     {
       path: "/school-fee-management-software-bahrain",
-      label: "Bahrain (BHD)",
+      label: "Bahrain (USD)",
       summary: "Dependable records and quick reports for compact schools and academies.",
       linkLabel: "School fee management software in Bahrain",
     },
@@ -883,11 +883,11 @@ const LOCATION_HUB = {
   faq: [
     {
       q: "Which countries does Feezo support?",
-      a: "Feezo has pages for institutions in Kerala (India), the UAE, Saudi Arabia, Qatar, Kuwait, Oman and Bahrain. Feezo works in the currency of your country.",
+      a: "Feezo has pages for institutions in Kerala (India), the UAE, Saudi Arabia, Qatar, Kuwait, Oman and Bahrain. Campus books use the supported ledger currency for that country: INR, AED, SAR, OMR or USD.",
     },
     {
       q: "Which currencies can I use?",
-      a: "You can record fees in INR, AED, SAR, QAR, KWD, OMR and BHD.",
+      a: "You can record campus fees in INR, AED, SAR, OMR and USD. UAE, Saudi Arabia and Oman use native AED, SAR and OMR. Qatar, Kuwait and Bahrain campuses record ledgers in USD, not native QAR, KWD or BHD. SaaS billing stays in INR unless an invoice says otherwise.",
     },
     {
       q: "Is Feezo only for schools?",
@@ -918,7 +918,7 @@ const LOCATION_COUNTRIES = [
       "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
     h1: "School Fee Management Software in Kerala",
     intro:
-      "Feezo is school fee management software in Kerala built for schools, tuition centres and academies that are tired of chasing payments, writing receipts by hand and reconciling fees in Excel. Record every fee in INR, send clear receipts, see who has paid and who hasn’t, and know your cash position at any time. Start with a free 14-day trial and set up in a day.",
+      "This is the Kerala location page for school fee management software in INR. Feezo serves Kerala schools, tuition centres and academies with an English office workspace, digital receipts, dues tracking and cash position. Malayalam and English support is from Malappuram. For the comparison hub covering CBSE, ICSE, State schools, tuition and coaching, see /solutions/kerala-schools. Start a free 14-day trial.",
     problemsH2: "Fee collection problems Kerala institutions face",
     helpsH2: "How Feezo’s fee management software simplifies collection",
     faq: [
@@ -963,7 +963,7 @@ const LOCATION_COUNTRIES = [
     faq: [
       {
         q: "Does Feezo support AED?",
-        a: "Yes. Feezo works in the currency of your country, so UAE institutions can record and report fees in AED.",
+        a: "Yes. UAE campuses can record and report fees in AED. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Is Feezo suitable for Indian curriculum schools in the UAE?",
@@ -1002,7 +1002,7 @@ const LOCATION_COUNTRIES = [
     faq: [
       {
         q: "Does Feezo support SAR?",
-        a: "Yes. Feezo works in the currency of your country, so institutions in Saudi Arabia can record fees in SAR.",
+        a: "Yes. Saudi campuses can record fees in SAR. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Is Feezo suitable for academies and tuition centres?",
@@ -1026,22 +1026,22 @@ const LOCATION_COUNTRIES = [
     key: "qatar",
     path: "/school-fee-management-software-qatar",
     crumb: "Qatar",
-    currency: "QAR",
+    currency: "USD",
     countryCode: "QA",
     ogLocale: "en_QA",
     primaryKeyword: "school fee management software qatar",
     title: "School Fee Management Software in Qatar | Feezo",
     description:
-      "Track school and academy fees in QAR with Feezo. Digital receipts, fee reminders and dues reports for Qatar institutions. Try free for 14 days.",
+      "Track school and academy fees in USD for Qatar campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Qatar",
     intro:
-      "Feezo is school fee management software for Qatar, made for schools, tuition centres and academies that collect fees in QAR. Keep every payment, receipt and due in one clear system, follow up on pending fees without the guesswork and see your collection position whenever you need it. Start a free 14-day trial.",
+      "Feezo is school fee management software for Qatar campuses that keep fee ledgers in USD. Feezo does not record native QAR. Keep payments, receipts and dues in one system, follow up with parents, and give the office parent-portal visibility. Cashfree online pay is India-focused. Start a free 14-day trial.",
     problemsH2: "Fee collection in Qatar’s school and academy community",
     helpsH2: "How Feezo helps Qatar institutions",
     faq: [
       {
         q: "Does Feezo support QAR?",
-        a: "Yes. Feezo works in the currency of your country, so institutions in Qatar can record fees in QAR.",
+        a: "Qatar campuses record fees in USD, not native QAR. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Qatar campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Can small academies use Feezo?",
@@ -1065,22 +1065,22 @@ const LOCATION_COUNTRIES = [
     key: "kuwait",
     path: "/school-fee-management-software-kuwait",
     crumb: "Kuwait",
-    currency: "KWD",
+    currency: "USD",
     countryCode: "KW",
     ogLocale: "en_KW",
     primaryKeyword: "school fee management software kuwait",
     title: "School Fee Management Software in Kuwait | Feezo",
     description:
-      "Run school and academy fee collection in KWD with Feezo. Digital receipts, fee reminders and dues reports for Kuwait schools. Try free for 14 days.",
+      "Run school and academy fee collection in USD for Kuwait campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Kuwait",
     intro:
-      "Feezo is school fee management software for Kuwait, built for schools, tuition centres and academies that collect fees in KWD and want accurate, easy-to-audit records. Replace handwritten receipts and manual lists with digital receipts, dues tracking and reports your management can rely on. Start your free 14-day trial.",
+      "Feezo is school fee management software for Kuwait campuses that keep fee ledgers in USD. Feezo does not record native KWD. Replace handwritten receipts and manual lists with digital receipts, dues tracking and parent-portal visibility. Cashfree online pay is India-focused. Start your free 14-day trial.",
     problemsH2: "Why accuracy matters in Kuwaiti fee collection",
     helpsH2: "How Feezo supports Kuwait institutions",
     faq: [
       {
         q: "Does Feezo support KWD?",
-        a: "Yes. Feezo works in the currency of your country, so institutions in Kuwait can record fees in KWD.",
+        a: "Kuwait campuses record fees in USD, not native KWD. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Kuwait campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Is Feezo suitable for Indian curriculum schools in Kuwait?",
@@ -1110,7 +1110,7 @@ const LOCATION_COUNTRIES = [
     primaryKeyword: "school fee management software oman",
     title: "School Fee Management Software in Oman | Feezo",
     description:
-      "Simplify school and academy fees in OMR with Feezo. Digital receipts, fee reminders and dues reports for Oman institutions. Try free for 14 days.",
+      "Simplify school and academy fees in OMR with Feezo. Digital receipts, staff-triggered follow-ups and dues reports for Oman institutions. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Oman",
     intro:
       "Feezo is school fee management software for Oman, made for schools, tuition centres and academies that collect fees in OMR. Keep payments, receipts and dues in one clear system, follow up on pending fees easily and give management the reports they need. Start a free 14-day trial and set up in a day.",
@@ -1119,7 +1119,7 @@ const LOCATION_COUNTRIES = [
     faq: [
       {
         q: "Does Feezo support OMR?",
-        a: "Yes. Feezo works in the currency of your country, so institutions in Oman can record fees in OMR.",
+        a: "Yes. Oman campuses can record fees in OMR. Cashfree online pay is India-focused; Gulf campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Can a small academy in Oman use Feezo?",
@@ -1143,22 +1143,22 @@ const LOCATION_COUNTRIES = [
     key: "bahrain",
     path: "/school-fee-management-software-bahrain",
     crumb: "Bahrain",
-    currency: "BHD",
+    currency: "USD",
     countryCode: "BH",
     ogLocale: "en_BH",
     primaryKeyword: "school fee management software bahrain",
     title: "School Fee Management Software in Bahrain | Feezo",
     description:
-      "Manage school and academy fees in BHD with Feezo. Digital receipts, fee reminders and dues reports for Bahrain schools. Try free for 14 days.",
+      "Manage school and academy fees in USD for Bahrain campuses with Feezo. Digital receipts, staff follow-ups and dues reports. Try free for 14 days.",
     h1: "School and Academy Fee Management Software in Bahrain",
     intro:
-      "Feezo is school fee management software for Bahrain, designed for schools, tuition centres and academies that collect fees in BHD and want clean, dependable records. Move from registers and spreadsheets to digital receipts, dues tracking and instant reports. Start a free 14-day trial today.",
+      "Feezo is school fee management software for Bahrain campuses that keep fee ledgers in USD. Feezo does not record native BHD. Move from registers and spreadsheets to digital receipts, dues tracking and parent-portal visibility. Cashfree online pay is India-focused. Start a free 14-day trial today.",
     problemsH2: "The fee management challenge in Bahrain",
     helpsH2: "How Feezo helps Bahrain institutions",
     faq: [
       {
         q: "Does Feezo support BHD?",
-        a: "Yes. Feezo works in the currency of your country, so institutions in Bahrain can record fees in BHD.",
+        a: "Bahrain campuses record fees in USD, not native BHD. UAE, Saudi Arabia and Oman can use AED, SAR and OMR. Cashfree online pay is India-focused; Bahrain campuses use Feezo for dues tracking, digital receipts and parent-portal visibility. SaaS billing stays in INR unless an invoice says otherwise.",
       },
       {
         q: "Is Feezo suitable for academies and tuition centres?",
@@ -1303,7 +1303,7 @@ const pages = {
   features: pageSeo(
     "/features",
     "School Fee Software Features | Online Receipts, Reminders & Reports",
-    "Explore Feezo school fee software features: online fee receipts, WhatsApp fee reminders, dues tracking, income and expense reports and school accounts — all in one workspace.",
+    "Explore Feezo school fee software features: online fee receipts, staff-triggered WhatsApp follow-ups, dues tracking, income and expense reports and school accounts — all in one workspace.",
     "Features",
   ),
   setup: pageSeo(
@@ -1484,6 +1484,14 @@ function pillarPageBody(page) {
   return seoShell(`
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(page.h1)}</h1>
   <p style="margin:1rem 0 0;color:#3f3f46">${esc(page.answerCapsule)}</p>
+  ${
+    page.spec
+      ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.spec.h2)}</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${page.spec.items.map((item) => `<li><strong>${esc(item.label)}:</strong> ${esc(item.value)}</li>`).join("\n    ")}
+  </ul>`
+      : ""
+  }
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Key capabilities</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     ${page.highlights.map((h) => `<li><strong>${esc(h.title)}:</strong> ${esc(h.body)}</li>`).join("\n    ")}
@@ -1526,7 +1534,7 @@ const FEE_REMINDER_TOOL_FAQS = [
   },
   {
     q: "Can Feezo send these WhatsApp fee reminders automatically?",
-    a: "Yes. Feezo automatically fills each student's pending balance, attaches a Cashfree UPI/card pay link, sends reminders on WhatsApp in one click and issues a numbered PDF receipt the moment the parent pays.",
+    a: "Feezo does not run unattended scheduled WhatsApp or SMS reminders. Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. When the parent pays, Feezo issues a numbered PDF receipt.",
   },
 ];
 
@@ -1746,11 +1754,11 @@ function toolPageBody({ h1, lead, faqs, links }) {
 function feeReminderToolBody() {
   return seoShell(`
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">School Fee Reminder Message Generator for Parents</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a polite, firm or final-notice tone, enter your school details and copy — or automate reminders with UPI pay links in Feezo.</p>
+  <p style="margin:1rem 0 0;color:#3f3f46">Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a polite, firm or final-notice tone, enter your school details and copy — or send staff-triggered WhatsApp follow-ups with UPI pay links in Feezo.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions about fee reminder messages</h2>
   ${FEE_REMINDER_TOOL_FAQS.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
   <p style="margin:1.25rem 0 0">
-    <a href="/features/school-fee-management">Automated Fee Collection</a> ·
+    <a href="/features/school-fee-management">School Fee Collection</a> ·
     <a href="/features/school-accounting">School Accounting</a> ·
     <a href="/solutions/kerala-schools">Kerala Schools</a> ·
     <a href="/blog/fee-reminder-messages-that-get-parents-to-pay">Fee Reminder Playbook</a>
@@ -1913,13 +1921,13 @@ async function main() {
         },
         {
           q: "Does Feezo apply late-fee rules automatically?",
-          a: "Feezo tracks pending dues, due dates and parent reminders. Record any late fee your school policy allows as part of the student balance, then remind and receipt from the same workspace. Confirm current reminder channels on the pricing page.",
+          a: "Feezo tracks overdue status from due dates and lets the office record fee adjustments on the student balance. It does not apply a per-day or slab late-fee engine automatically. Use the late-fee calculator for slab or per-day fines, then record the adjustment and send a staff-triggered follow-up from Feezo.",
         },
       ],
     }),
     toolPageBody({
       h1: "School Late-Fee and Installment Fine Calculator for India",
-      lead: "Enter each installment, due date and payment date. Choose a per-day, per-week or slab fine. Copy the breakdown for the parent or the office register — then automate reminders in Feezo.",
+      lead: "Enter each installment, due date and payment date. Choose a per-day, per-week or slab fine. Copy the breakdown for the parent or the office register, then record the adjustment and send a staff-triggered follow-up from Feezo.",
       faqs: [
         {
           q: "How do Indian schools usually calculate late fees?",
@@ -1935,13 +1943,13 @@ async function main() {
         },
         {
           q: "Does Feezo apply late-fee rules automatically?",
-          a: "Feezo tracks pending dues, due dates and parent reminders. Record any late fee your school policy allows as part of the student balance, then remind and receipt from the same workspace. Confirm current reminder channels on the pricing page.",
+          a: "Feezo tracks overdue status from due dates and lets the office record fee adjustments on the student balance. It does not apply a per-day or slab late-fee engine automatically. Use the late-fee calculator for slab or per-day fines, then record the adjustment and send a staff-triggered follow-up from Feezo.",
         },
       ],
       links: [
         { href: "/tools/fee-reminder-generator", label: "Fee reminder generator" },
         { href: "/tools/fee-collection-rate-calculator", label: "Collection-rate calculator" },
-        { href: "/features/school-fee-management", label: "Automated fee collection" },
+        { href: "/features/school-fee-management", label: "School fee collection" },
       ],
     }),
   );
@@ -1999,7 +2007,7 @@ async function main() {
       links: [
         { href: "/blog/school-fee-collection-stop-chasing-payments", label: "Stop chasing school fee payments" },
         { href: "/tools/late-fee-calculator", label: "Late-fee calculator" },
-        { href: "/features/school-fee-management", label: "Automated fee collection" },
+        { href: "/features/school-fee-management", label: "School fee collection" },
       ],
     }),
   );

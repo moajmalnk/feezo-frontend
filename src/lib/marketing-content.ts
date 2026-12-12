@@ -65,7 +65,7 @@ export const MARKETING = {
           "Student fee management",
           "Easy payment tracking",
           "Pending fee monitoring",
-          "Automated fee reminders",
+          "Staff-triggered fee follow-ups",
           "School accounts management",
           "Financial reports & analytics",
         ],
@@ -93,7 +93,7 @@ export const MARKETING = {
           "Manage fee collections",
           "Track payment records",
           "Access receipt details",
-          "Send automated reminders",
+          "Send staff WhatsApp follow-ups",
         ],
       },
       {

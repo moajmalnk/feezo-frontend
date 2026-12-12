@@ -16,16 +16,21 @@ export function BlogsViewSkeleton() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
             className="rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]"
           >
             <Skeleton className="h-3 w-20 bg-black/[0.05]" />
             <Skeleton className="mt-2 h-8 w-12 bg-black/[0.07]" />
+            <Skeleton className="mt-2 h-3 w-24 bg-black/[0.05]" />
           </div>
         ))}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Skeleton className="h-24 rounded-2xl bg-red-50" />
+        <Skeleton className="h-24 rounded-2xl bg-amber-50" />
       </div>
 
       <div className="flex flex-wrap gap-2">

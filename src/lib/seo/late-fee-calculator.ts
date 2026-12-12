@@ -17,7 +17,7 @@ export const LATE_FEE_TOOL_META = {
   description:
     "Free school late-fee calculator for Indian offices. Compute per-day, per-week or slab fines across term installments, then copy or WhatsApp the breakdown.",
   h1: "School Late-Fee and Installment Fine Calculator for India",
-  lead: "Enter each installment, due date and payment date. Choose a per-day, per-week or slab fine. Copy the breakdown for the parent or the office register — then automate reminders in Feezo.",
+  lead: "Enter each installment, due date and payment date. Choose a per-day, per-week or slab fine. Copy the breakdown for the parent or the office register, then record the adjustment and send a staff-triggered follow-up from Feezo.",
   updated: "2026-12-12",
 };
 

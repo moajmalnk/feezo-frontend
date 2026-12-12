@@ -243,14 +243,14 @@ export function FeeReminderGeneratorPage() {
                   <div className="flex items-start gap-2.5">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mkt-green-deep)]" aria-hidden />
                     <div className="text-[13px] leading-relaxed text-[var(--mkt-ink)]">
-                      <strong>Tired of copy-pasting for 300+ parents?</strong> Feezo sends
-                      personalised WhatsApp fee reminders with Cashfree UPI pay links in one click
-                      and issues numbered PDF receipts automatically.{" "}
+                      <strong>Tired of copy-pasting for 300+ parents?</strong> Staff send
+                      1-click WhatsApp follow-ups with Cashfree UPI pay links
+                      and Feezo issues numbered PDF receipts when the parent pays.{" "}
                       <a
                         href="/features/school-fee-management"
                         className="font-semibold text-[var(--mkt-green-deep)] underline"
                       >
-                        See how Feezo automates it →
+                        See how staff follow-ups work →
                       </a>
                     </div>
                   </div>
@@ -293,13 +293,13 @@ export function FeeReminderGeneratorPage() {
 
       <MarketingPageSection soft>
         <MarketingCtaBand
-          title="Automate WhatsApp fee reminders & UPI collection"
-          body="Start a free 14-day Feezo trial to send one-click reminders with live balances and instant online receipts."
+          title="Staff WhatsApp follow-ups and UPI collection"
+          body="Start a free 14-day Feezo trial to send one-click staff follow-ups with live balances and instant online receipts."
           location="features"
         />
         <nav className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Related pages">
           {[
-            { href: "/features/school-fee-management", label: "Automated Fee Collection" },
+            { href: "/features/school-fee-management", label: "School Fee Collection" },
             { href: "/features/school-accounting", label: "School Accounting & Audit" },
             { href: "/solutions/kerala-schools", label: "Solutions for Kerala Schools" },
             { href: "/blog/fee-reminder-messages-that-get-parents-to-pay", label: "Fee Reminder Playbook" },

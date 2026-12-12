@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
+import "@/file-routes";
+
 import {
   MarketingPageChrome,
   MarketingPageCtas,
@@ -52,7 +54,7 @@ export function SolutionsHubPage() {
                 <li key={slug}>
                   <Link
                     to="/solutions/$slug"
-                    params={{ slug }}
+                    params={() => ({ slug })}
                     className="group flex h-full flex-col justify-between gap-3 rounded-2xl border border-[var(--mkt-line)] bg-white p-5 transition hover:border-[var(--mkt-green)]/40"
                   >
                     <div>

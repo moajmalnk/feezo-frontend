@@ -29,6 +29,7 @@ import {
   isCompareSlug,
   type CompareSlug,
 } from "@/lib/seo/compare-pages";
+import "@/file-routes";
 
 function formatInr(amount: number): string {
   return new Intl.NumberFormat("en-IN", {
@@ -67,7 +68,7 @@ export function CompareHubPage() {
                 <li key={slug}>
                   <Link
                     to="/compare/$slug"
-                    params={{ slug }}
+                    params={() => ({ slug })}
                     className="group flex h-full flex-col justify-between gap-3 rounded-2xl border border-[var(--mkt-line)] bg-white p-5 transition hover:border-[var(--mkt-green)]/40"
                   >
                     <div>

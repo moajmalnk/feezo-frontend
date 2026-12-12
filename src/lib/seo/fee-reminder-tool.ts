@@ -22,8 +22,8 @@ export const FEE_REMINDER_TOOL_META = {
   description:
     "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.",
   h1: "School Fee Reminder Message Generator for Parents",
-  lead: "Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a tone, enter your school details and copy — or automate reminders with UPI pay links in Feezo.",
-  updated: "2026-12-11",
+  lead: "Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a tone, enter your school details and copy — or send staff-triggered WhatsApp follow-ups with UPI pay links in Feezo.",
+  updated: "2026-12-12",
 };
 
 export const FEE_REMINDER_TOOL_FAQS = [

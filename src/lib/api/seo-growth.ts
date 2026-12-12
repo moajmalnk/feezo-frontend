@@ -85,6 +85,7 @@ export type SeoUrlInspection = {
   userCanonical: string;
   error: string;
   checkedAt: string;
+  pending?: boolean;
 };
 
 export type SeoGa4Kpis = {
@@ -287,6 +288,7 @@ export type SeoGrowthReport = {
     prev28: SeoGrowthKpis;
     brand: { thisWeek: SeoGrowthKpis; lastWeek: SeoGrowthKpis };
     nonBrand: { thisWeek: SeoGrowthKpis; lastWeek: SeoGrowthKpis };
+    brandSplitSource?: "gsc" | "terms" | string;
     change: Record<
       | "clicks"
       | "impressions"
@@ -348,8 +350,10 @@ export type SeoGrowthReport = {
   segments: {
     device: { rows: SeoSegmentRow[]; hasData: boolean };
     country: { rows: SeoSegmentRow[]; hasData: boolean };
+    market?: { rows: SeoSegmentRow[]; hasData: boolean; nonBranded?: boolean };
   };
   inspections: SeoUrlInspection[];
+  indexInventory?: SeoUrlInspection[];
   topQueries: Array<{
     query: string;
     clicks: number;
