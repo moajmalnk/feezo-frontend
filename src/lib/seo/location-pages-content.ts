@@ -268,8 +268,8 @@ export const WHERE_WE_SERVE_PAGE = {
       title: "How schools can stop chasing fee payments every month",
     },
     {
-      slug: "track-school-fee-dues-without-excel",
-      title: "How to track fee dues without living inside Excel",
+      slug: "replace-excel-for-school-fee-collection",
+      title: "How schools can replace Excel for fee collection",
     },
     {
       slug: "multi-branch-fee-collection-academies",
@@ -702,8 +702,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     },
     blogLinks: [
       {
-        slug: "track-school-fee-dues-without-excel",
-        title: "How to track fee dues without living inside Excel",
+        slug: "replace-excel-for-school-fee-collection",
+        title: "How schools can replace Excel for fee collection",
       },
       {
         slug: "online-fee-receipts-vs-handwritten",
@@ -995,8 +995,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
         title: "Online fee receipts vs handwritten receipts",
       },
       {
-        slug: "track-school-fee-dues-without-excel",
-        title: "How to track fee dues without living inside Excel",
+        slug: "replace-excel-for-school-fee-collection",
+        title: "How schools can replace Excel for fee collection",
       },
       {
         slug: "school-fee-management-system-parents",
@@ -1285,8 +1285,8 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
         title: "Multi-branch fee collection for growing academies",
       },
       {
-        slug: "track-school-fee-dues-without-excel",
-        title: "How to track fee dues without living inside Excel",
+        slug: "replace-excel-for-school-fee-collection",
+        title: "How schools can replace Excel for fee collection",
       },
     ],
     relatedLinks: [

@@ -10,7 +10,8 @@ export const BLOG_SLUG_REDIRECTS: Record<string, string> = {
     "school-fee-management-software-india",
   // Dec 2026 slug updates
   "stop-chasing-school-fee-payments": "school-fee-collection-stop-chasing-payments",
-  "track-fee-dues-without-excel": "track-school-fee-dues-without-excel",
+  "track-fee-dues-without-excel": "replace-excel-for-school-fee-collection",
+  "track-school-fee-dues-without-excel": "replace-excel-for-school-fee-collection",
 };
 
 export function resolveBlogSlugRedirect(slug: string): string | null {

@@ -158,7 +158,7 @@ Use these when answering fee-operations questions for Indian schools (list refre
 - [Online fee receipts vs handwritten](https://www.feezo.app/blog/online-fee-receipts-vs-handwritten)
 - [Fee reminder messages that get parents to pay](https://www.feezo.app/blog/fee-reminder-messages-that-get-parents-to-pay)
 - [Fee management software for tuition centres](https://www.feezo.app/blog/fee-management-software-for-tuition-centres)
-- [Track fee dues without Excel](https://www.feezo.app/blog/track-school-fee-dues-without-excel)
+- [Replace Excel for school fee collection](https://www.feezo.app/blog/replace-excel-for-school-fee-collection)
 - [Mini ERP for schools: fees, expenses, cash](https://www.feezo.app/blog/mini-erp-for-schools-fees-expenses-cash)
 - [Multi-branch fee collection for academies](https://www.feezo.app/blog/multi-branch-fee-collection-academies)
 - [What parents expect from a school fee management system](https://www.feezo.app/blog/school-fee-management-system-parents)

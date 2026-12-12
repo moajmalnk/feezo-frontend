@@ -33,7 +33,12 @@
     },
     {
       "source": "/blog/track-fee-dues-without-excel",
-      "destination": "/blog/track-school-fee-dues-without-excel",
+      "destination": "/blog/replace-excel-for-school-fee-collection",
+      "permanent": true
+    },
+    {
+      "source": "/blog/track-school-fee-dues-without-excel",
+      "destination": "/blog/replace-excel-for-school-fee-collection",
       "permanent": true
     }
   ],

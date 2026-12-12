@@ -1218,7 +1218,7 @@ function whereWeServeBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     <li><a href="/blog/school-fee-collection-stop-chasing-payments">How schools can stop chasing fee payments every month</a></li>
-    <li><a href="/blog/track-school-fee-dues-without-excel">How to track fee dues without living inside Excel</a></li>
+    <li><a href="/blog/replace-excel-for-school-fee-collection">How schools can replace Excel for fee collection</a></li>
     <li><a href="/blog/multi-branch-fee-collection-academies">Multi-branch fee collection for growing academies</a></li>
   </ul>
 `);

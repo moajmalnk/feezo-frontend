@@ -101,7 +101,7 @@
         { "href": "/compare", "label": "All comparisons" },
         { "href": "/compare/feezo-vs-tally", "label": "Feezo vs Tally" },
         { "href": "/compare/feezo-vs-traditional-erp", "label": "Feezo vs legacy ERP" },
-        { "href": "/blog/track-school-fee-dues-without-excel", "label": "Track dues without Excel" },
+        { "href": "/blog/replace-excel-for-school-fee-collection", "label": "Replace Excel for fee collection" },
         { "href": "/pricing", "label": "Plans and pricing" }
       ]
     },

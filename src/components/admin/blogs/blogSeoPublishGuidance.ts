@@ -90,7 +90,7 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     where: "Public /sitemap.xml · publish pipeline (auto-list published posts)",
     how: {
       pass: "URL appears exactly once in sitemap.xml with sensible lastmod.",
-      warn: "Re-save/publish the post so lastmod syncs with updated_at, or regenerate sitemap if lastmod is stale.",
+      warn: "Re-save the post so sitemap lastmod matches the content date, or regenerate sitemap if lastmod is stale.",
       fail: "Confirm the post is Published, then re-run checks. If still missing, fix sitemap generation so every published blog slug gets one <loc>.",
     },
     expert:
