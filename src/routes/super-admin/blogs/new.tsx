@@ -10,6 +10,7 @@ export type BlogNewSearch = {
   metaTitle?: string;
   metaDescription?: string;
   excerpt?: string;
+  blogAi?: 1;
 };
 
 export const Route = createFileRoute("/super-admin/blogs/new")({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/super-admin/blogs/new")({
     metaDescription:
       typeof search.metaDescription === "string" ? search.metaDescription : undefined,
     excerpt: typeof search.excerpt === "string" ? search.excerpt : undefined,
+    blogAi: search.blogAi === 1 || search.blogAi === "1" ? 1 : undefined,
   }),
   component: BlogNewRoute,
 });

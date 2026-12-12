@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/
 import { useEffect } from "react";
 
 import { ADMIN_NAV } from "@/components/admin/admin-nav";
+import { BlogAiAssistant } from "@/components/admin/blogs/BlogAiAssistant";
 import { BlogsViewSkeleton } from "@/components/admin/blogs/BlogsViewSkeleton";
 import { NetworkStatusBanner } from "@/components/admin/NetworkStatusBanner";
 import { OverviewSkeleton } from "@/components/admin/OverviewViewSkeleton";
@@ -128,6 +129,7 @@ function SuperAdminLayout() {
         <Outlet />
       </main>
       <MobileTabBar items={MOBILE_TABS} pathname={pathname} />
+      <BlogAiAssistant />
     </div>
   );
 }

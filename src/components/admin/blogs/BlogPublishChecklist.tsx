@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
+import { BlogAiAskButton } from "./BlogAiAssistant";
 import { scrollToSeoFix } from "./blogSeoGradeLogic";
 import {
   PUBLISH_GATE_ANCHORS,
@@ -245,6 +246,12 @@ export function BlogPublishChecklist({ checks, aeoSummary, className }: Props) {
           >
             {ready ? <ShieldCheck className="h-5 w-5" aria-hidden /> : `${passed}/${total}`}
           </div>
+        </div>
+        <div className="mt-3">
+          <BlogAiAskButton
+            prompt="Why is publish locked on this post? List the failing checks and the next fix."
+            label="Ask Blog AI why publish is locked"
+          />
         </div>
 
         <div

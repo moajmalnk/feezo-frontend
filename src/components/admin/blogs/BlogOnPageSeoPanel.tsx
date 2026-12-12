@@ -20,6 +20,7 @@ import {
   type SeoCheck,
   type SeoGradeResult,
 } from "./blogSeoGradeLogic";
+import { BlogAiAskButton } from "./BlogAiAssistant";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -691,6 +692,10 @@ export function BlogOnPageSeoPanel({
             </Link>
             .
           </p>
+          <BlogAiAskButton
+            prompt="Explain this post's on-page SEO score and the next fix I should make."
+            label="Ask Blog AI"
+          />
         </div>
       </div>
     </TooltipProvider>

@@ -3,6 +3,7 @@ import { Link, Navigate } from "@tanstack/react-router";
 import { Loader2, X } from "lucide-react";
 
 import { MarketingSeoBreadcrumbs } from "@/components/marketing/MarketingPageChrome";
+import { BlogCoverImage } from "@/components/marketing/blog/BlogCoverImage";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   fetchPublicBlogDetail,
@@ -14,6 +15,7 @@ import {
   type ContentBlockCTAPayload,
   type FormFieldPayload,
 } from "@/lib/api/blogs";
+import { BLOG_COVER_IMAGE_SIZES } from "@/lib/blogImages";
 import { resolveMediaUrl } from "@/lib/media";
 import {
   BLOG_BOOTSTRAP_ID,
@@ -452,15 +454,15 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
             </header>
 
             {blog.thumbnail ? (
-              <img
-                src={resolveMediaUrl(blog.thumbnail)}
+              <BlogCoverImage
+                src={blog.thumbnail}
                 alt={blog.thumbnailAlt || blog.title}
                 width={BLOG_COVER_WIDTH}
                 height={BLOG_COVER_HEIGHT}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                className="mt-6 aspect-[16/9] h-auto w-full rounded-[1.5rem] object-cover shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
+                sizes={BLOG_COVER_IMAGE_SIZES}
+                priority
+                eager
+                className="mt-6 aspect-[16/9] w-full rounded-[1.5rem] shadow-[0_18px_50px_-36px_rgba(26,28,44,0.4)]"
               />
             ) : null}
 
@@ -570,13 +572,13 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
                     </figure>
                   ) : null}
                   {(block.images || []).map((img, ii) => (
-                    <img
+                    <BlogCoverImage
                       key={ii}
-                      src={resolveMediaUrl(img.url)}
+                      src={img.url}
                       alt={img.alt || block.title || blog.title}
-                      className="mt-6 w-full rounded-2xl object-cover"
-                      loading="lazy"
-                      decoding="async"
+                      className="mt-6 min-h-40 w-full rounded-2xl"
+                      imgClassName="h-auto"
+                      sizes={BLOG_COVER_IMAGE_SIZES}
                     />
                   ))}
                   {(block.videos || []).map((url, vi) => (
@@ -759,10 +761,12 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
               <X className="h-4 w-4" />
             </button>
             {blog.leadPopup.poster ? (
-              <img
-                src={resolveMediaUrl(blog.leadPopup.poster)}
+              <BlogCoverImage
+                src={blog.leadPopup.poster}
                 alt=""
-                className="mb-3 max-h-36 w-full rounded-xl object-cover"
+                className="mb-3 max-h-36 w-full rounded-xl"
+                sizes="28rem"
+                eager
               />
             ) : null}
             <h2 className="pr-8 text-lg font-semibold">{blog.leadPopup.form.title}</h2>

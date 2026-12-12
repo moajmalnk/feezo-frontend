@@ -10,13 +10,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BlogCoverImage } from "@/components/marketing/blog/BlogCoverImage";
 import {
   fetchPublicBlogCategories,
   fetchPublicBlogs,
   type BlogAdmin,
   type BlogCategory,
 } from "@/lib/api/blogs";
-import { resolveMediaUrl } from "@/lib/media";
+import { preloadBlogImage } from "@/lib/blogImages";
 import { blogPublishedAt, buildBlogIndexGraphNodes } from "@/lib/seo/blogBotHtml";
 import { applyDocumentSeo, SITE_ORIGIN } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
@@ -137,6 +138,7 @@ export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) 
   }, []);
 
   useEffect(() => {
+    const delay = search.trim() ? 250 : 0;
     const t = setTimeout(() => {
       void (async () => {
         setLoading(true);
@@ -149,13 +151,14 @@ export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) 
           });
           setBlogs(res.data);
           setTotalPages(res.totalPages);
+          res.data.slice(0, 3).forEach((blog) => preloadBlogImage(blog.thumbnail));
         } catch {
           setBlogs([]);
         } finally {
           setLoading(false);
         }
       })();
-    }, 250);
+    }, delay);
     return () => clearTimeout(t);
   }, [page, search, category]);
 
@@ -219,7 +222,7 @@ export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) 
         <p className="mt-16 text-center text-black/45">No published articles yet.</p>
       ) : (
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {blogs.map((blog) => (
+          {blogs.map((blog, index) => (
             <article
               key={blog.id}
               className={cn(
@@ -229,11 +232,14 @@ export function BlogIndexPage({ initialQuery = "" }: { initialQuery?: string }) 
             >
               <Link to="/blog/$slug" params={{ slug: blog.slug }} className="block">
                 {blog.thumbnail ? (
-                  <img
-                    src={resolveMediaUrl(blog.thumbnail)}
+                  <BlogCoverImage
+                    src={blog.thumbnail}
                     alt={blog.thumbnailAlt || blog.title}
-                    className="aspect-[16/10] w-full object-cover"
-                    loading="lazy"
+                    className="aspect-[16/10] w-full"
+                    width={1280}
+                    height={720}
+                    priority={index === 0}
+                    eager={index < 3}
                   />
                 ) : (
                   <div className="flex aspect-[16/10] items-center justify-center bg-[var(--mkt-green)]/10 text-sm font-semibold text-[var(--mkt-green-deep)]">

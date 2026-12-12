@@ -102,6 +102,12 @@ import {
   type BlogSeoDashboardRow,
 } from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
+import {
+  BLOG_AI_APPLY_EVENT,
+  publishBlogAiDraft,
+  type BlogAiPatch,
+} from "@/lib/blog-ai-bridge";
+import { BlogAiAskButton } from "@/components/admin/blogs/BlogAiAssistant";
 import { cn } from "@/lib/utils";
 
 const BLOG_SITE_ORIGIN = "https://www.feezo.app";
@@ -1012,6 +1018,87 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
   const gateFailCount = publishGate.filter((c) => !c.passed).length;
   const canPublish = gateFailCount === 0;
 
+  useEffect(() => {
+    publishBlogAiDraft({
+      blogId: numericBlogId,
+      publicId: routeBlogId || null,
+      title,
+      slug,
+      excerpt,
+      thumbnail,
+      thumbnailAlt,
+      metaTitle,
+      metaDescription,
+      focusKeyword,
+      canonicalUrl,
+      robots,
+      postType,
+      showToc,
+      published,
+      faqs,
+      leadPopup,
+      contentBlocks: blocks,
+      gateFailures: publishGate
+        .filter((c) => !c.passed)
+        .map((c) => ({ id: c.id, label: c.label, message: c.message })),
+      seoScore: seoGrade.score,
+    });
+    return () => publishBlogAiDraft(null);
+  }, [
+    numericBlogId,
+    routeBlogId,
+    title,
+    slug,
+    excerpt,
+    thumbnail,
+    thumbnailAlt,
+    metaTitle,
+    metaDescription,
+    focusKeyword,
+    canonicalUrl,
+    robots,
+    postType,
+    showToc,
+    published,
+    faqs,
+    leadPopup,
+    blocks,
+    publishGate,
+    seoGrade.score,
+  ]);
+
+  useEffect(() => {
+    const onApply = (event: Event) => {
+      const patch = (event as CustomEvent<{ patch: BlogAiPatch }>).detail?.patch;
+      if (!patch) return;
+      if (typeof patch.title === "string") setTitle(patch.title);
+      if (typeof patch.slug === "string") {
+        setSlug(patch.slug);
+        setSlugManual(true);
+      }
+      if (typeof patch.excerpt === "string") setExcerpt(patch.excerpt);
+      if (typeof patch.metaTitle === "string") setMetaTitle(patch.metaTitle);
+      if (typeof patch.metaDescription === "string") setMetaDescription(patch.metaDescription);
+      if (typeof patch.focusKeyword === "string") setFocusKeyword(patch.focusKeyword);
+      if (typeof patch.thumbnailAlt === "string") setThumbnailAlt(patch.thumbnailAlt);
+      if (typeof patch.canonicalUrl === "string") setCanonicalUrl(patch.canonicalUrl);
+      if (typeof patch.robots === "string") setRobots(normalizeBlogRobots(patch.robots));
+      if (patch.postType === "standard" || patch.postType === "glossary" || patch.postType === "pillar") {
+        setPostType(patch.postType);
+      }
+      if (typeof patch.showToc === "boolean") setShowToc(patch.showToc);
+      if (Array.isArray(patch.faqs)) setFaqs(patch.faqs as BlogFAQPayload[]);
+      if (patch.leadPopup && typeof patch.leadPopup === "object") {
+        setLeadPopup(patch.leadPopup as LeadPopupPayload);
+      }
+      if (Array.isArray(patch.contentBlocks)) {
+        setBlocks(patch.contentBlocks as ContentBlockPayload[]);
+      }
+    };
+    window.addEventListener(BLOG_AI_APPLY_EVENT, onApply);
+    return () => window.removeEventListener(BLOG_AI_APPLY_EVENT, onApply);
+  }, []);
+
   /**
    * "draft" always saves (and unpublishes a live post). "publish" requires every gate
    * check to pass; the server re-validates and answers 422 `publish_gate_failed`.
@@ -1379,6 +1466,12 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
                     <strong>SEO Growth</strong> to refresh the status.
                   </li>
                 </ol>
+                <div className="mt-2">
+                  <BlogAiAskButton
+                    prompt="What is the live Google index status of this post, and what should I do next?"
+                    label="Ask Blog AI about indexing"
+                  />
+                </div>
               </div>
             ) : null}
           </div>

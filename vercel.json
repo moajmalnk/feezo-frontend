@@ -206,6 +206,12 @@
       ]
     },
     {
+      "source": "/blog/:file(.*\\.(?:jpg|jpeg|png|webp))",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=86400" }
+      ]
+    },
+    {
       "source": "/robots.txt",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
