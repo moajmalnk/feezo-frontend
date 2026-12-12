@@ -1,5 +1,5 @@
 import "@/file-routes";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Loader2, Mail, Plus, RefreshCcw, Sparkles, Target } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,12 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/client";
 import {
   fetchSeoCompetitors,
@@ -46,6 +52,7 @@ import {
   type SeoCompetitor,
   type SeoAhrefs,
   type SeoGrowthReport,
+  type SeoUrlInspection,
   type SeoLinkingDomain,
   type SeoGrowthSite,
   type SeoKeyword,
@@ -714,6 +721,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
 
       {tab === "indexing" && report ? (
         <div className="space-y-4">
+          <GrowthFixTip {...GROWTH_TAB_GUIDANCE.indexing} />
           <IndexingCard report={report} />
         </div>
       ) : null}
@@ -1694,8 +1702,75 @@ function SegmentsCard({ report }: { report: SeoGrowthReport }) {
   );
 }
 
+type IndexingFilter = "all" | "indexed" | "not" | "pending";
+
+function indexingCanonicalLabel(r: SeoUrlInspection) {
+  if (!r.googleCanonical) return "unknown";
+  return r.googleCanonical === r.url ? "self" : r.googleCanonical;
+}
+
+function indexingRowTip(r: SeoUrlInspection) {
+  const canonical = indexingCanonicalLabel(r);
+  if (r.error) {
+    return {
+      title: "Inspection error",
+      body: r.error,
+      next: "Click Sync all. If the error repeats, check the Search Console API key and property, then inspect the URL in Search Console.",
+    };
+  }
+  if (r.pending) {
+    return {
+      title: "Pending inspection",
+      body: "Google URL Inspection has not finished for this URL. This is a queue status, not a Google not-indexed result.",
+      next: "Click Sync all, then wait for the 10-minute cron. After the badge changes, request indexing only if the page is still Not indexed.",
+    };
+  }
+  if (r.indexed) {
+    const followUp =
+      canonical !== "self" && canonical !== "unknown"
+        ? `Google canonical is ${canonical}, so this indexed URL still needs a canonical check.`
+        : "No indexing request is needed for this URL.";
+    return {
+      title: "Indexed",
+      body: `Google has this URL in the index. Coverage: ${r.coverageState || "Submitted and indexed"}. Canonical: ${canonical}.`,
+      next: `${followUp} Keep internal links and sitemap discovery current.`,
+    };
+  }
+  return {
+    title: "Not indexed",
+    body: `Google inspected this URL and did not add it to the index. Coverage: ${r.coverageState || "unknown"}. Canonical: ${canonical}.`,
+    next: "Open the live URL, confirm HTTP 200 and a self canonical, then Request Indexing in Search Console.",
+  };
+}
+
+function IndexingHint({
+  title,
+  body,
+  next,
+  children,
+}: {
+  title: string;
+  body: string;
+  next: string;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent
+        side="top"
+        className="max-w-[300px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+      >
+        <p className="font-semibold text-white">{title}</p>
+        <p className="mt-1 text-white/85">{body}</p>
+        <p className="mt-1.5 text-emerald-300">Next: {next}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function IndexingCard({ report }: { report: SeoGrowthReport }) {
-  const [filter, setFilter] = useState<"all" | "indexed" | "not" | "pending">("all");
+  const [filter, setFilter] = useState<IndexingFilter>("all");
   const rows = report.indexInventory?.length ? report.indexInventory : (report.inspections ?? []);
   const indexedCount = rows.filter((r) => !r.pending && !r.error && r.indexed).length;
   const notIndexedCount = rows.filter((r) => !r.pending && !r.error && !r.indexed).length;
@@ -1706,97 +1781,187 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
     if (filter === "pending") return Boolean(r.pending || r.error);
     return true;
   });
-  const cards = [
+  const cards: Array<{
+    id: IndexingFilter;
+    label: string;
+    value: number;
+    tone: "neutral" | "ok" | "danger" | "warning";
+    warning: string;
+    tipTitle: string;
+    tipBody: string;
+    tipNext: string;
+  }> = [
     {
-      id: "all" as const,
+      id: "all",
       label: "Public pages",
       value: rows.length,
-      tone: "neutral" as const,
+      tone: "neutral",
       warning: "Every indexable marketing URL and published blog.",
+      tipTitle: "Public pages",
+      tipBody: "Every public marketing URL and published blog that should be inspected.",
+      tipNext: "Use the counts below to separate Indexed, Not indexed, and Pending.",
     },
     {
-      id: "indexed" as const,
+      id: "indexed",
       label: "Indexed",
       value: indexedCount,
-      tone: "ok" as const,
+      tone: "ok",
       warning:
         indexedCount === rows.length && rows.length > 0
           ? "Google has indexed every checked page."
           : `${indexedCount} of ${rows.length} pages are in Google.`,
+      tipTitle: "Indexed",
+      tipBody:
+        pendingCount > 0
+          ? `Google has already indexed these pages. ${pendingCount} other page${pendingCount === 1 ? "" : "s"} still have a pending inspection, so the list is not finished.`
+          : "Google has indexed these pages. Hover a badge to confirm coverage and canonical.",
+      tipNext:
+        pendingCount > 0
+          ? "Leave Indexed as-is. Open Pending, Sync all, and let the 10-minute cron finish the queued inspections."
+          : "Keep sitemap and internal links current. Recheck after new publishes.",
     },
     {
-      id: "not" as const,
+      id: "not",
       label: "Not indexed",
       value: notIndexedCount,
-      tone: notIndexedCount > 0 ? ("danger" as const) : ("ok" as const),
+      tone: notIndexedCount > 0 ? "danger" : "ok",
       warning:
         notIndexedCount > 0
           ? "Danger: Google crawled these URLs and did not index them. Check robots, canonical and sitemap, then request indexing."
           : "No checked page is missing from the index.",
+      tipTitle: "Not indexed",
+      tipBody:
+        notIndexedCount > 0
+          ? "Google inspected these URLs and did not add them to the index."
+          : "Every finished inspection is in Google.",
+      tipNext:
+        notIndexedCount > 0
+          ? "Open each URL, confirm 200 + self canonical, then Request Indexing in Search Console."
+          : "No request needed until a later inspection returns Not indexed.",
     },
     {
-      id: "pending" as const,
+      id: "pending",
       label: "Pending",
       value: pendingCount,
-      tone: pendingCount > 0 ? ("warning" as const) : ("ok" as const),
+      tone: pendingCount > 0 ? "warning" : "ok",
       warning:
         pendingCount > 0
           ? "Warning: inspection is still queued or failed. Sync all, then wait for the 10-minute cron to finish the rest."
           : "Every listed page has a finished inspection.",
+      tipTitle: "Pending inspection queue",
+      tipBody:
+        pendingCount > 0
+          ? "These URLs do not have a finished Google inspection yet. Pending is not the same as Not indexed. New publishes, policy pages and location pages stay here until Sync or cron inspects them."
+          : "The inspection queue is empty.",
+      tipNext:
+        pendingCount > 0
+          ? "Click Sync all. Google URL Inspection is slow, so repeat Sync after a few minutes or wait for the 10-minute cron."
+          : "Work only on Not indexed URLs.",
     },
   ];
+  const filterTips: Record<IndexingFilter, { title: string; body: string; next: string }> = {
+    all: {
+      title: "All pages",
+      body: "Shows indexed, not indexed, and pending rows together.",
+      next: "Use the other filters when you want one status at a time.",
+    },
+    indexed: {
+      title: "Indexed",
+      body:
+        pendingCount > 0
+          ? `Only finished indexed URLs. ${pendingCount} pending inspection${pendingCount === 1 ? "" : "s"} stay in the warning banner because they are still queued.`
+          : "Only URLs Google has already indexed.",
+      next:
+        pendingCount > 0
+          ? "Hover the pending warning, then open Pending and Sync all."
+          : "Hover each Indexed badge to confirm coverage and canonical.",
+    },
+    not: {
+      title: "Not indexed",
+      body: "Only URLs Google inspected and left out of the index.",
+      next: "Request Indexing in Search Console after confirming 200 and self canonical.",
+    },
+    pending: {
+      title: "Pending",
+      body: "URLs waiting for URL Inspection, plus inspection errors.",
+      next: "Sync all, then wait. Do not request indexing until a URL leaves this queue.",
+    },
+  };
 
   return (
+    <TooltipProvider delayDuration={150}>
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <button
+          <IndexingHint
             key={card.id}
-            type="button"
-            onClick={() => setFilter(card.id)}
-            className={cn(
-              "rounded-2xl border px-4 py-3 text-left shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
-              card.tone === "danger" && "border-red-200 bg-red-50/70",
-              card.tone === "warning" && "border-amber-200 bg-amber-50/70",
-              card.tone === "ok" && "border-emerald-200 bg-emerald-50/50",
-              card.tone === "neutral" && "border-[#E5E5E5] bg-white",
-              filter === card.id && "ring-2 ring-[#0F766E]/30",
-            )}
+            title={card.tipTitle}
+            body={card.tipBody}
+            next={card.tipNext}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
-              {card.label}
-            </p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{card.value}</p>
-            <p
+            <button
+              type="button"
+              onClick={() => setFilter(card.id)}
               className={cn(
-                "mt-1 text-[11px] leading-snug",
-                card.tone === "danger" && "text-red-700",
-                card.tone === "warning" && "text-amber-800",
-                card.tone === "ok" && "text-emerald-800",
-                card.tone === "neutral" && "text-black/45",
+                "rounded-2xl border px-4 py-3 text-left shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
+                card.tone === "danger" && "border-red-200 bg-red-50/70",
+                card.tone === "warning" && "border-amber-200 bg-amber-50/70",
+                card.tone === "ok" && "border-emerald-200 bg-emerald-50/50",
+                card.tone === "neutral" && "border-[#E5E5E5] bg-white",
+                filter === card.id && "ring-2 ring-[#0F766E]/30",
               )}
             >
-              {card.warning}
-            </p>
-          </button>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                {card.label}
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{card.value}</p>
+              <p
+                className={cn(
+                  "mt-1 text-[11px] leading-snug",
+                  card.tone === "danger" && "text-red-700",
+                  card.tone === "warning" && "text-amber-800",
+                  card.tone === "ok" && "text-emerald-800",
+                  card.tone === "neutral" && "text-black/45",
+                )}
+              >
+                {card.warning}
+              </p>
+            </button>
+          </IndexingHint>
         ))}
       </div>
 
       {notIndexedCount > 0 ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">Danger</p>
-          <p className="mt-1 text-sm text-red-900">
-            {notIndexedCount} page{notIndexedCount === 1 ? "" : "s"} not indexed. Open each URL, confirm it returns 200 with a self canonical, then request indexing in Search Console.
-          </p>
-        </div>
+        <IndexingHint
+          title="Not indexed URLs"
+          body="These pages already have a finished Google inspection, and Google did not index them."
+          next="Open each URL, confirm 200 + self canonical, then Request Indexing in Search Console."
+        >
+          <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">Danger</p>
+            <p className="mt-1 text-sm text-red-900">
+              {notIndexedCount} page{notIndexedCount === 1 ? "" : "s"} not indexed. Open each URL, confirm it returns 200 with a self canonical, then request indexing in Search Console.
+            </p>
+          </div>
+        </IndexingHint>
       ) : null}
       {pendingCount > 0 ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Warning</p>
-          <p className="mt-1 text-sm text-amber-950">
-            {pendingCount} page{pendingCount === 1 ? "" : "s"} still pending. Do not treat pending as not indexed. Sync inspects a few URLs at a time because Google URL Inspection is slow.
-          </p>
-        </div>
+        <IndexingHint
+          title="Pending inspection queue"
+          body={
+            filter === "indexed"
+              ? `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} still waiting for inspection while you are viewing Indexed pages.`
+              : `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} waiting for Google URL Inspection.`
+          }
+          next="Click Sync all, then wait for the 10-minute cron. Request indexing only after a URL becomes Not indexed."
+        >
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Warning</p>
+            <p className="mt-1 text-sm text-amber-950">
+              {pendingCount} page{pendingCount === 1 ? "" : "s"} still pending. Do not treat pending as not indexed. Sync inspects a few URLs at a time because Google URL Inspection is slow.
+            </p>
+          </div>
+        </IndexingHint>
       ) : null}
 
       <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
@@ -1817,21 +1982,25 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
               ["not", "Not indexed"],
               ["pending", "Pending"],
             ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setFilter(id)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
-                filter === id
-                  ? "border-[#0F766E] bg-[#0F766E] text-white"
-                  : "border-[#E5E5E5] bg-white text-black/60 hover:border-black/20",
-              )}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([id, label]) => {
+            const tip = filterTips[id];
+            return (
+              <IndexingHint key={id} title={tip.title} body={tip.body} next={tip.next}>
+                <button
+                  type="button"
+                  onClick={() => setFilter(id)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                    filter === id
+                      ? "border-[#0F766E] bg-[#0F766E] text-white"
+                      : "border-[#E5E5E5] bg-white text-black/60 hover:border-black/20",
+                  )}
+                >
+                  {label}
+                </button>
+              </IndexingHint>
+            );
+          })}
         </div>
       </div>
       {rows.length === 0 ? (
@@ -1850,39 +2019,45 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
                   ? "self"
                   : r.googleCanonical;
             const pending = Boolean(r.pending);
+            const tip = indexingRowTip(r);
+            const subtitle = pending
+              ? "Inspection queued · Sync or the 10-minute cron will fill this status"
+              : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}`;
             return (
               <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-black/80">
-                    {r.path}
-                    {r.reason === "dropped" && !r.isPriority ? (
-                      <span className="ml-1 text-black/45">(dropped)</span>
-                    ) : null}
-                    {r.path.startsWith("/blog/") ? (
-                      <span className="ml-1 text-black/45">(blog)</span>
-                    ) : null}
-                  </p>
-                  <p className="text-[11px] text-black/45">
-                    {pending
-                      ? "Inspection queued · Sync or the 10-minute cron will fill this status"
-                      : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}`}
-                  </p>
+                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                    <p className="truncate font-medium text-black/80">
+                      {r.path}
+                      {r.reason === "dropped" && !r.isPriority ? (
+                        <span className="ml-1 text-black/45">(dropped)</span>
+                      ) : null}
+                      {r.path.startsWith("/blog/") ? (
+                        <span className="ml-1 text-black/45">(blog)</span>
+                      ) : null}
+                    </p>
+                  </IndexingHint>
+                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                    <p className="text-[11px] text-black/45">{subtitle}</p>
+                  </IndexingHint>
                 </div>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                    r.error
-                      ? "border-amber-200 bg-amber-50 text-amber-950"
-                      : pending
-                        ? "border-amber-200 bg-amber-50 text-amber-900"
-                        : r.indexed
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                          : "border-red-200 bg-red-50 text-red-900",
-                  )}
-                  title={r.error || undefined}
-                >
-                  {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
-                </span>
+                <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                  <span
+                    tabIndex={0}
+                    className={cn(
+                      "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                      r.error
+                        ? "border-amber-200 bg-amber-50 text-amber-950"
+                        : pending
+                          ? "border-amber-200 bg-amber-50 text-amber-900"
+                          : r.indexed
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                            : "border-red-200 bg-red-50 text-red-900",
+                    )}
+                  >
+                    {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
+                  </span>
+                </IndexingHint>
               </li>
             );
           })}
@@ -1890,6 +2065,7 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
       )}
     </div>
     </div>
+    </TooltipProvider>
   );
 }
 

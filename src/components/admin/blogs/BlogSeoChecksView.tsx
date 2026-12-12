@@ -36,6 +36,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/client";
 import { BlogDomainAuthorityCard } from "@/components/admin/blogs/BlogDomainAuthorityCard";
 import { BlogSeoCheckStatusLabel } from "@/components/admin/blogs/BlogSeoCheckStatusLabel";
@@ -342,6 +348,7 @@ export function BlogSeoChecksView() {
   }
 
   return (
+    <TooltipProvider delayDuration={150}>
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -483,25 +490,60 @@ export function BlogSeoChecksView() {
                     );
                   })}
                   <td className="px-3 py-3 text-xs text-black/60">
-                    {row.index ? (
-                      <>
-                        <div>
-                          Day {row.index.dayOffset}:{" "}
-                          {row.index.indexed == null
-                            ? row.index.coverageState || "—"
-                            : row.index.indexed
-                              ? "Indexed"
-                              : "Not indexed"}
-                        </div>
-                        {row.performance ? (
-                          <div className="mt-1 text-[10px] text-black/40">
-                            {row.performance.clicks} clicks · {row.performance.impressions} impr.
-                          </div>
-                        ) : null}
-                      </>
-                    ) : (
-                      <span className="text-black/35">Scheduled</span>
-                    )}
+                    {(() => {
+                      const indexed = row.index?.indexed === true;
+                      const notIndexed = row.index?.indexed === false;
+                      const label = !row.index
+                        ? "Scheduled"
+                        : row.index.indexed == null
+                          ? row.index.coverageState || "Pending"
+                          : indexed
+                            ? "Indexed"
+                            : "Not indexed";
+                      const pending = row.pendingJobs > 0;
+                      return (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <div>
+                              <div className={indexed && pending ? "font-semibold text-amber-700" : undefined}>
+                                {row.index ? `Day ${row.index.dayOffset}: ${label}` : label}
+                                {indexed && pending ? ` · ${row.pendingJobs} job(s) pending` : ""}
+                              </div>
+                              {row.performance ? (
+                                <div className="mt-1 text-[10px] text-black/40">
+                                  {row.performance.clicks} clicks · {row.performance.impressions} impr.
+                                </div>
+                              ) : null}
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="top"
+                            className="max-w-[280px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+                          >
+                            <p className="font-semibold text-white">{label}</p>
+                            <p className="mt-1 text-white/85">
+                              {indexed && pending
+                                ? `This URL is Indexed, and ${row.pendingJobs} SEO check job${row.pendingJobs === 1 ? " is" : "s are"} still pending.`
+                                : notIndexed
+                                  ? "Google inspected this URL and did not index it."
+                                  : !row.index || row.index.indexed == null
+                                    ? "The GSC day check is queued. Pending is not the same as Not indexed."
+                                    : "Google has this URL in the index."}
+                            </p>
+                            <p className="mt-1.5 text-emerald-300">
+                              Next:{" "}
+                              {indexed && pending
+                                ? "Wait for the 10-minute cron or Re-run checks. Do not request indexing again."
+                                : indexed
+                                  ? "No indexing request needed."
+                                  : notIndexed
+                                    ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
+                                    : "Wait for SEO Checks / cron to finish the inspection."}
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-1.5">
@@ -1000,5 +1042,6 @@ export function BlogSeoChecksView() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </TooltipProvider>
   );
 }

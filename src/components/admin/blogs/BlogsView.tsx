@@ -26,6 +26,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Dialog,
   DialogContent,
   DialogFooter,
@@ -125,10 +131,13 @@ function indexStatusForBlog(
     };
   }
   if (seo.index.indexed === true) {
+    const pending = seo.pendingJobs > 0;
     return {
       label: "Indexed",
-      tone: "green",
-      detail: `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
+      tone: pending ? "amber" : "green",
+      detail: pending
+        ? `${seo.pendingJobs} job(s) pending`
+        : `Day ${seo.index.dayOffset}${seo.index.coverageState ? ` · ${seo.index.coverageState}` : ""}`,
     };
   }
   if (seo.index.indexed === false) {
@@ -447,6 +456,7 @@ export function BlogsView() {
   }
 
   return (
+    <TooltipProvider delayDuration={150}>
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -835,22 +845,51 @@ export function BlogsView() {
                       </span>
                     </td>
                     <td className="py-3 pr-3">
-                      <div
-                        className={cn(
-                          "text-xs font-semibold",
-                          indexInfo.tone === "green" && "text-emerald-700",
-                          indexInfo.tone === "amber" && "text-amber-700",
-                          indexInfo.tone === "red" && "text-red-600",
-                          indexInfo.tone === "muted" && "text-black/45",
-                        )}
-                      >
-                        {indexInfo.label}
-                      </div>
-                      {indexInfo.detail ? (
-                        <div className="mt-0.5 max-w-[160px] truncate text-[10px] text-black/40">
-                          {indexInfo.detail}
-                        </div>
-                      ) : null}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="max-w-[170px]">
+                            <div
+                              className={cn(
+                                "text-xs font-semibold",
+                                indexInfo.tone === "green" && "text-emerald-700",
+                                indexInfo.tone === "amber" && "text-amber-700",
+                                indexInfo.tone === "red" && "text-red-600",
+                                indexInfo.tone === "muted" && "text-black/45",
+                              )}
+                            >
+                              {indexInfo.label}
+                            </div>
+                            {indexInfo.detail ? (
+                              <div className="mt-0.5 truncate text-[10px] text-black/40">
+                                {indexInfo.detail}
+                              </div>
+                            ) : null}
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          className="max-w-[280px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+                        >
+                          <p className="font-semibold text-white">{indexInfo.label}</p>
+                          <p className="mt-1 text-white/85">
+                            {indexInfo.label === "Indexed" && (seo?.pendingJobs ?? 0) > 0
+                              ? `Google has indexed this URL, and ${seo?.pendingJobs} SEO check job${seo?.pendingJobs === 1 ? " is" : "s are"} still pending.`
+                              : indexInfo.detail || "Hover for the next indexing action."}
+                          </p>
+                          <p className="mt-1.5 text-emerald-300">
+                            Next:{" "}
+                            {indexInfo.label === "Indexed" && (seo?.pendingJobs ?? 0) > 0
+                              ? "Wait for SEO Checks / the 10-minute cron. Indexed stays indexed while jobs finish."
+                              : indexInfo.label === "Indexed"
+                                ? "No indexing request needed."
+                                : indexInfo.label === "Not indexed"
+                                  ? "Confirm 200 + self canonical, then Request Indexing in Search Console."
+                                  : indexInfo.label === "Draft"
+                                    ? "Publish the post so it enters the sitemap and GSC checks."
+                                    : "Open SEO Checks and wait for the queued inspection."}
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
                       {blog.published && sitemapCheck ? (
                         <div className="mt-0.5 text-[10px] text-black/35">
                           Sitemap: {String(sitemapCheck)}
@@ -1118,5 +1157,6 @@ export function BlogsView() {
       </AlertDialog>
       <BlogAuthorsDialog open={authorsOpen} onOpenChange={setAuthorsOpen} />
     </div>
+    </TooltipProvider>
   );
 }

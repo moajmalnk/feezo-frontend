@@ -64,6 +64,11 @@ export const GROWTH_TAB_GUIDANCE = {
     how: "Keep Feezo.app as primary. When adding a tenant origin, set siteOrigin + GSC property + GA4 id, then Sync for that site.",
     tip: "IndexNow needs INDEXNOW_KEY in API .env and https://www.feezo.app/{KEY}.txt with the same key as the body.",
   },
+  indexing: {
+    where: "Growth → Indexing · Pending / Not indexed filters · Search Console URL Inspection",
+    how: "Pending means inspection has not finished. Sync all, wait for the 10-minute cron, then open Not indexed. For each red URL confirm 200 + self canonical, then Request Indexing in Search Console.",
+    tip: "Indexed pages stay indexed while other URLs are still queued. Hover Indexed or Pending badges for the next action on that URL.",
+  },
 } as const;
 
 export const MEASUREMENT_FIX = {
