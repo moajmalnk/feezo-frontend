@@ -2,13 +2,17 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Loader2,
   MessageSquarePlus,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
+  Square,
   ThumbsDown,
   ThumbsUp,
+  Volume2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
@@ -22,8 +26,10 @@ import {
   type BlogAiLocale,
   type BlogAiNavigation,
   type BlogAiPendingAction,
+  type BlogAiUiBlock,
 } from "@/lib/api/blog-ai";
-import { BlogAiReply } from "@/components/admin/blogs/BlogAiReply";
+import { BlogAiReply, sanitizeBlogAiBlocks } from "@/components/admin/blogs/BlogAiReply";
+import { useBlogAiVoice } from "@/components/admin/blogs/useBlogAiVoice";
 import {
   applyBlogAiPatch,
   BLOG_AI_ASK_EVENT,
@@ -38,6 +44,7 @@ type ThreadMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  blocks?: BlogAiUiBlock[];
   pendingActions?: BlogAiPendingAction[];
   navigations?: BlogAiNavigation[];
   model?: string;
@@ -155,7 +162,7 @@ function BlogAiReviewStatus({ locale, question }: { locale: BlogAiLocale; questi
   const current = stages[Math.min(stageIndex, stages.length - 1)];
 
   return (
-    <div className="max-w-[92%] rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-sm">
+      <div className="w-full rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0F766E]">
           {locale === "ml" ? "ബ്ലോഗ് AI അവലോകനം" : "Blog AI review"}
@@ -186,6 +193,47 @@ function BlogAiReviewStatus({ locale, question }: { locale: BlogAiLocale; questi
       ) : null}
     </div>
   );
+}
+
+function pickBlogAiVoice(locale: BlogAiLocale): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const wanted = locale === "ml" ? ["ml-in", "ml"] : ["en-in", "en-gb", "en-us", "en"];
+  for (const code of wanted) {
+    const hit = voices.find((voice) => voice.lang.toLowerCase() === code || voice.lang.toLowerCase().startsWith(`${code}-`) || voice.lang.toLowerCase().startsWith(code));
+    if (hit) return hit;
+  }
+  return voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ?? null;
+}
+
+function speakBlogAi(text: string, locale: BlogAiLocale, onEnd?: () => void) {
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    onEnd?.();
+    return;
+  }
+  const spoken = text
+    .replace(/```json[\s\S]*?```/g, "")
+    .replace(/[#*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!spoken) {
+    onEnd?.();
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(spoken);
+  const voice = pickBlogAiVoice(locale);
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || (locale === "ml" ? "ml-IN" : "en-IN");
+  utterance.rate = 1;
+  utterance.onend = () => onEnd?.();
+  utterance.onerror = () => onEnd?.();
+  window.speechSynthesis.speak(utterance);
+}
+
+function stopBlogAiSpeech() {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
 }
 
 function followUps(locale: BlogAiLocale, last: string): string[] {
@@ -225,16 +273,46 @@ export function BlogAiAssistant() {
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
   const sendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const chatGenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const draftRef = useRef("");
+  const composingRef = useRef(false);
+  const sendAfterComposeRef = useRef(false);
+  const voiceTurnRef = useRef(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [voiceSession, setVoiceSession] = useState(false);
+  const voiceSessionRef = useRef(false);
+  draftRef.current = draft;
+  voiceSessionRef.current = voiceSession;
+
+  const voice = useBlogAiVoice({
+    locale,
+    enabled: open,
+    onTranscript: (text) => {
+      setDraft(text);
+      voiceTurnRef.current = true;
+      void sendRef.current(text);
+    },
+  });
 
   useEffect(() => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ locale, messages: messages.slice(-80) }));
   }, [locale, messages]);
 
+  useEffect(() => {
+    window.speechSynthesis?.getVoices();
+  }, []);
+
   const setOpen = useCallback(
     (next: boolean) => {
       if (next === open) return;
+      if (!next) {
+        voice.stop(false);
+        stopBlogAiSpeech();
+        setSpeakingId(null);
+        setVoiceSession(false);
+      }
       void navigate({
         to: pathname,
         search: (prev: Record<string, unknown>) => {
@@ -244,13 +322,14 @@ export function BlogAiAssistant() {
         },
       } as never);
     },
-    [navigate, open, pathname],
+    [navigate, open, pathname, voice],
   );
 
   const send = useCallback(
     async (text: string) => {
       const content = text.trim();
       if (!content || busy) return;
+      if (voice.listening) voice.stop(false);
       const userMsg: ThreadMessage = { id: uid(), role: "user", content };
       const history = [...messages, userMsg];
       const gen = chatGenRef.current;
@@ -280,21 +359,33 @@ export function BlogAiAssistant() {
           },
         );
         if (chatGenRef.current !== gen) return;
+        const reply = res.reply || (locale === "ml" ? "മറുപടി ലഭിച്ചില്ല." : "No reply returned.");
+        const replyId = uid();
         setMessages((prev) => [
           ...prev,
           {
-            id: uid(),
+            id: replyId,
             role: "assistant",
-            content: res.reply || (locale === "ml" ? "മറുപടി ലഭിച്ചില്ല." : "No reply returned."),
+            content: reply,
+            blocks: sanitizeBlogAiBlocks(res.blocks),
             pendingActions: res.pendingActions,
             navigations: res.navigations,
             model: res.model,
           },
         ]);
+        if (voiceTurnRef.current) {
+          voiceTurnRef.current = false;
+          setSpeakingId(replyId);
+          speakBlogAi(reply, locale, () => {
+            setSpeakingId((current) => (current === replyId ? null : current));
+            if (voiceSessionRef.current) void voice.start();
+          });
+        }
       } catch (err) {
         if (chatGenRef.current !== gen || controller.signal.aborted) return;
         const msg = err instanceof Error ? err.message : "Blog AI is unavailable";
         toast.error(msg);
+        if (voiceSessionRef.current) void voice.start();
         setMessages((prev) => [
           ...prev,
           {
@@ -315,7 +406,7 @@ export function BlogAiAssistant() {
         }
       }
     },
-    [busy, locale, messages, pathname],
+    [busy, locale, messages, pathname, voice],
   );
   sendRef.current = send;
 
@@ -339,6 +430,49 @@ export function BlogAiAssistant() {
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages, busy, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 80);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(focusTimer);
+    };
+  }, [open, setOpen]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [draft, open]);
+
+  const composerText = () => (inputRef.current?.value ?? draftRef.current).trim();
+
+  const submitComposer = () => {
+    const text = composerText();
+    if (!text || busy || voice.transcribing) return;
+    void send(text);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const onComposerKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Enter" || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) {
+      return;
+    }
+    const composing = composingRef.current || event.nativeEvent.isComposing;
+    if (composing) {
+      sendAfterComposeRef.current = true;
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    submitComposer();
+  };
 
   const rateReply = async (message: ThreadMessage, next: "up" | "down") => {
     const rating = message.rating === next ? null : next;
@@ -469,28 +603,34 @@ export function BlogAiAssistant() {
       {open
         ? createPortal(
             <div className="pointer-events-none fixed inset-0 z-[60]">
-              <button
-                type="button"
-                aria-label="Close Blog AI"
-                className="pointer-events-auto absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]"
-                onClick={() => setOpen(false)}
-              />
               <div
                 role="dialog"
                 aria-modal="true"
-                className="pointer-events-auto absolute inset-x-3 bottom-[calc(60px+1rem+env(safe-area-inset-bottom,0px))] flex h-[min(82dvh,700px)] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-[#F4F7FA] shadow-[0_28px_90px_-28px_rgba(15,23,42,0.55)] md:inset-x-auto md:bottom-6 md:right-6 md:h-[min(78vh,740px)] md:w-[min(460px,calc(100vw-3rem))]"
+                className="pointer-events-auto absolute inset-0 flex h-dvh w-screen flex-col overflow-hidden bg-[#F4F7FA] pt-[env(safe-area-inset-top,0px)]"
               >
                 <div className="h-[3px] shrink-0 bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#0F766E]" />
-                <header className="flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-3.5 py-3">
+                <header className="flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 md:px-8">
                   <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#0F766E] text-white">
                     <Sparkles className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold text-slate-900">{title}</p>
                     <p className="truncate text-[11px] text-slate-500">
-                      {locale === "ml"
-                        ? "ബ്ലോഗും SEOയും · മാറ്റം സ്ഥിരീകരിച്ച ശേഷം മാത്രം"
-                        : "Blog and SEO help · edits apply only after you verify"}
+                      {voice.transcribing
+                        ? locale === "ml"
+                          ? "Gemini ശബ്ദം മനസ്സിലാക്കുന്നു"
+                          : "Gemini is transcribing"
+                        : voice.listening
+                          ? locale === "ml"
+                            ? "കേൾക്കുന്നു · നിർത്താൻ മൈക്ക് അമർത്തുക"
+                            : "Listening · pause to send, or tap the mic"
+                          : speakingId
+                            ? locale === "ml"
+                              ? "മറുപടി വായിക്കുന്നു"
+                              : "Speaking the reply"
+                            : locale === "ml"
+                              ? "ബ്ലോഗും SEOയും · മാറ്റം സ്ഥിരീകരിച്ച ശേഷം മാത്രം"
+                              : "Blog and SEO help · edits apply only after you verify"}
                     </p>
                   </div>
                   <div className="flex items-center rounded-lg bg-slate-100 p-0.5">
@@ -520,6 +660,10 @@ export function BlogAiAssistant() {
                       setBusy(false);
                       setReviewQuestion("");
                       setStreamReply("");
+                      voice.stop(false);
+                      stopBlogAiSpeech();
+                      setSpeakingId(null);
+                      setVoiceSession(false);
                     }}
                     className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
                   >
@@ -535,7 +679,7 @@ export function BlogAiAssistant() {
                   </button>
                 </header>
 
-                <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-3">
+                <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-8">
                   {messages.length === 0 ? (
                     <div className="space-y-3 pt-4">
                       <p className="text-center text-lg font-semibold text-slate-900">
@@ -546,7 +690,7 @@ export function BlogAiAssistant() {
                           ? "ബ്ലോഗ്, പബ്ലിഷ് ഗേറ്റ്, ഇൻഡക്സിങ് സംശയങ്ങൾ ചോദിക്കൂ."
                           : "Ask about this post, the publish gate, indexing, or internal links."}
                       </p>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                         {TIPS[locale].map((tip) => (
                           <button
                             key={tip.label}
@@ -566,19 +710,38 @@ export function BlogAiAssistant() {
                       <div
                         key={m.id}
                         className={cn(
-                          "max-w-[92%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
+                          "text-[15px] leading-relaxed",
                           m.role === "user"
-                            ? "ml-auto bg-[#0F766E] text-white"
-                            : "bg-white text-slate-800 shadow-sm",
+                            ? "ml-auto max-w-[min(80%,38rem)] rounded-[24px] rounded-br-md bg-[#E7F3F1] px-4 py-2.5 text-slate-900"
+                            : "w-full rounded-[22px] bg-white px-4 py-3 text-slate-800 shadow-sm",
                         )}
                       >
                         {m.role === "assistant" && !m.failed ? (
-                          <BlogAiReply text={m.content} />
+                          <BlogAiReply text={m.content} blocks={m.blocks} />
                         ) : (
                           <p className="whitespace-pre-wrap">{m.content}</p>
                         )}
                         {m.role === "assistant" && !m.failed ? (
                           <div className="mt-2 flex gap-1">
+                            <button
+                              type="button"
+                              aria-label={speakingId === m.id ? "Stop voice" : "Play voice"}
+                              onClick={() => {
+                                if (speakingId === m.id) {
+                                  stopBlogAiSpeech();
+                                  setSpeakingId(null);
+                                  return;
+                                }
+                                setSpeakingId(m.id);
+                                speakBlogAi(m.content, locale);
+                              }}
+                              className={cn(
+                                "rounded-md p-1 hover:bg-slate-100",
+                                speakingId === m.id ? "bg-[#0F766E]/10 text-[#0F766E]" : "text-slate-400",
+                              )}
+                            >
+                              {speakingId === m.id ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                            </button>
                             <button
                               type="button"
                               aria-label="Helpful"
@@ -667,7 +830,7 @@ export function BlogAiAssistant() {
                     ))
                   )}
                   {busy && streamReply ? (
-                    <div className="max-w-[92%] rounded-2xl bg-white px-3 py-2 text-sm leading-relaxed text-slate-800 shadow-sm">
+                    <div className="w-full rounded-[22px] bg-white px-4 py-3 text-[15px] leading-relaxed text-slate-800 shadow-sm">
                       <BlogAiReply text={streamReply} />
                     </div>
                   ) : null}
@@ -689,36 +852,120 @@ export function BlogAiAssistant() {
                 </div>
 
                 <form
-                  className="border-t border-slate-200 bg-white px-3 py-2.5"
+                  className="bg-gradient-to-t from-[#F4F7FA] via-[#F4F7FA] to-transparent px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-2 md:px-8"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void send(draft);
+                    submitComposer();
                   }}
                 >
-                  <div className="flex items-end gap-2">
+                  {voice.listening || voice.transcribing ? (
+                    <div className="mb-2 flex items-center gap-2 rounded-full border border-teal-200/70 bg-white px-3 py-1.5 text-[11px] text-teal-800 shadow-sm">
+                      <span className="relative flex h-2 w-2 shrink-0">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-60" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-500" />
+                      </span>
+                      <span className="min-w-0 truncate">
+                        {voice.transcribing
+                          ? locale === "ml"
+                            ? "Gemini ശബ്ദം മാറ്റുന്നു"
+                            : "Gemini is turning speech into the exact question"
+                          : locale === "ml"
+                            ? "കേൾക്കുന്നു. നിർത്തിയാൽ Gemini എഴുതും."
+                            : "Listening. Pause, and Gemini will write the exact question."}
+                      </span>
+                    </div>
+                  ) : null}
+                  {voice.error ? <p className="mb-2 text-[11px] text-rose-600">{voice.error}</p> : null}
+                  <div
+                    className={cn(
+                      "flex items-end gap-1 rounded-[32px] border bg-white px-2 py-1.5 shadow-[0_10px_40px_-24px_rgba(15,23,42,0.55)] transition",
+                      "border-slate-200/90 focus-within:border-teal-300 focus-within:shadow-[0_14px_44px_-22px_rgba(15,118,110,0.45)]",
+                    )}
+                  >
                     <textarea
+                      ref={inputRef}
                       value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      rows={2}
+                      enterKeyHint="send"
+                      onChange={(e) => {
+                        setDraft(e.target.value);
+                        if (voice.listening) {
+                          setVoiceSession(false);
+                          voice.stop(false);
+                        }
+                      }}
+                      onCompositionStart={() => {
+                        composingRef.current = true;
+                      }}
+                      onCompositionEnd={() => {
+                        composingRef.current = false;
+                        if (!sendAfterComposeRef.current) return;
+                        sendAfterComposeRef.current = false;
+                        window.requestAnimationFrame(() => submitComposer());
+                      }}
+                      onKeyDown={onComposerKeyDown}
+                      rows={1}
                       placeholder={
                         locale === "ml"
-                          ? "ബ്ലോഗ് അല്ലെങ്കിൽ SEO സംശയം ചോദിക്കൂ…"
-                          : "Ask about this blog or SEO…"
+                          ? "ബ്ലോഗ് AI-യോട് ചോദിക്കൂ"
+                          : "Ask Blog AI"
                       }
-                      className="min-h-[44px] flex-1 resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-400"
+                      className="max-h-[160px] min-h-[48px] flex-1 resize-none bg-transparent px-3 py-3 text-[16px] leading-6 text-slate-900 outline-none placeholder:text-slate-400"
                     />
                     <button
+                      type="button"
+                      disabled={!voice.supported || busy || voice.transcribing}
+                      aria-pressed={voice.listening || voiceSession}
+                      aria-label={
+                        voice.listening || voiceSession
+                          ? locale === "ml"
+                            ? "വോയ്സ് നിർത്തുക"
+                            : "Stop voice"
+                          : locale === "ml"
+                            ? "വോയ്സിൽ ചോദിക്കുക"
+                            : "Ask by voice"
+                      }
+                      onClick={() => {
+                        if (voice.listening || voiceSession) {
+                          setVoiceSession(false);
+                          voice.stop(voice.listening);
+                          stopBlogAiSpeech();
+                          setSpeakingId(null);
+                          return;
+                        }
+                        stopBlogAiSpeech();
+                        setSpeakingId(null);
+                        setVoiceSession(true);
+                        voiceTurnRef.current = true;
+                        void voice.start();
+                      }}
+                      className={cn(
+                        "mb-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full transition",
+                        voice.listening || voiceSession
+                          ? "bg-rose-500 text-white"
+                          : "text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+                        (!voice.supported || busy || voice.transcribing) && "opacity-40",
+                      )}
+                    >
+                      {voice.listening || voiceSession ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                    <button
                       type="submit"
-                      disabled={busy || !draft.trim()}
-                      className="grid h-10 w-10 place-items-center rounded-full bg-[#0F766E] text-white disabled:opacity-40"
+                      disabled={busy || voice.transcribing || !draft.trim()}
+                      aria-label={locale === "ml" ? "അയയ്ക്കുക" : "Send"}
+                      className={cn(
+                        "mb-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full transition",
+                        draft.trim() && !busy && !voice.transcribing
+                          ? "bg-[#0F766E] text-white hover:bg-[#0c655e]"
+                          : "bg-slate-100 text-slate-400",
+                      )}
                     >
                       <Send className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="mt-1.5 text-center text-[10px] text-slate-400">
+                  <p className="mt-2 text-center text-[10px] text-slate-400">
                     {locale === "ml"
-                      ? "മാറ്റം എഡിറ്ററിൽ ചേരുന്നത് സ്ഥിരീകരിച്ച ശേഷം · Enter അയയ്ക്കാൻ"
-                      : "Edits apply in the editor only after you verify · Enter to send"}
+                      ? "Enter അമർത്തിയാൽ അയയ്ക്കും · Shift+Enter പുതിയ വരി"
+                      : "Press Enter to send · Shift+Enter for a new line"}
                   </p>
                 </form>
               </div>

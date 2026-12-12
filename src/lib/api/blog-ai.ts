@@ -22,9 +22,28 @@ export type BlogAiNavigation = {
   label?: string;
 };
 
+export type BlogAiUiBlock =
+  | {
+      type: "cards";
+      items: Array<{ title: string; value?: string; subtitle?: string }>;
+    }
+  | {
+      type: "table";
+      title?: string;
+      columns: string[];
+      rows: Array<Array<string | number>>;
+    }
+  | {
+      type: "chart";
+      chartType: "bar" | "pie";
+      title?: string;
+      labels: string[];
+      values: number[];
+    };
+
 export type BlogAiChatResponse = {
   reply: string;
-  blocks: unknown[];
+  blocks: BlogAiUiBlock[];
   pendingActions: BlogAiPendingAction[];
   navigations: BlogAiNavigation[];
   model?: string;
@@ -33,7 +52,7 @@ export type BlogAiChatResponse = {
 function normalizeBlogAiChat(data: Partial<BlogAiChatResponse> | null | undefined): BlogAiChatResponse {
   return {
     reply: data?.reply ?? "",
-    blocks: Array.isArray(data?.blocks) ? data.blocks : [],
+    blocks: Array.isArray(data?.blocks) ? (data.blocks as BlogAiUiBlock[]) : [],
     pendingActions: Array.isArray(data?.pendingActions) ? data.pendingActions : [],
     navigations: Array.isArray(data?.navigations) ? data.navigations : [],
     model: data?.model,
@@ -151,6 +170,23 @@ export async function apiBlogAiChat(
     }
   }
   return apiBlogAiChatJson(input, signal);
+}
+
+export async function apiBlogAiTranscribe(input: {
+  audioBase64: string;
+  mimeType: string;
+  locale: BlogAiLocale;
+}): Promise<{ text: string; model?: string }> {
+  return apiRequest("/api/super-admin/blog-ai.php", {
+    method: "POST",
+    timeoutMs: 50_000,
+    body: {
+      action: "transcribe",
+      audioBase64: input.audioBase64,
+      mimeType: input.mimeType,
+      locale: input.locale,
+    },
+  });
 }
 
 export async function apiBlogAiFeedback(input: {
