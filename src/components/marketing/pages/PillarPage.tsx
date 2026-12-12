@@ -36,6 +36,10 @@ import {
   type PillarPageCopy,
   type PillarPageKey,
 } from "@/lib/seo/pillar-pages";
+import type { PublicPageSeo } from "@/lib/seo/public-pages";
+import type { SolutionPageCopy } from "@/lib/seo/solutions-pages";
+
+type PillarViewCopy = PillarPageCopy | SolutionPageCopy;
 
 function formatInr(amount: number): string {
   return new Intl.NumberFormat("en-IN", {
@@ -45,7 +49,7 @@ function formatInr(amount: number): string {
   }).format(Math.round(amount));
 }
 
-function rankClusterPosts(blogs: BlogAdmin[], cluster: PillarPageCopy["cluster"]): BlogAdmin[] {
+function rankClusterPosts(blogs: BlogAdmin[], cluster: PillarViewCopy["cluster"]): BlogAdmin[] {
   const catLower = cluster.category.toLowerCase();
   const kws = cluster.keywords.map((k) => k.toLowerCase());
   const scored = blogs.map((blog) => {
@@ -61,8 +65,16 @@ function rankClusterPosts(blogs: BlogAdmin[], cluster: PillarPageCopy["cluster"]
 }
 
 export function PillarPage({ page }: { page: PillarPageKey }) {
-  const content = PILLAR_PAGE_CONTENT[page];
-  const seo = PILLAR_PAGE_SEO[page];
+  return <PillarPageView content={PILLAR_PAGE_CONTENT[page]} seo={PILLAR_PAGE_SEO[page]} />;
+}
+
+export function PillarPageView({
+  content,
+  seo,
+}: {
+  content: PillarViewCopy;
+  seo: PublicPageSeo;
+}) {
 
   const [students, setStudents] = useState(content.roiDefaults.students);
   const [monthlyFee, setMonthlyFee] = useState(content.roiDefaults.monthlyFeeInr);
@@ -250,6 +262,26 @@ export function PillarPage({ page }: { page: PillarPageKey }) {
           ))}
         </StaggerReveal>
       </MarketingPageSection>
+
+      {"complianceNotes" in content && content.complianceNotes ? (
+        <MarketingPageSection>
+          <SectionReveal>
+            <MarketingPageH2>{content.complianceNotes.h2}</MarketingPageH2>
+            <MarketingPageBody>{content.complianceNotes.intro}</MarketingPageBody>
+            <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-3">
+              {content.complianceNotes.items.map((item, index) => (
+                <MarketingIconCard
+                  key={item.title}
+                  icon={CheckCircle2}
+                  title={item.title}
+                  body={item.body}
+                  index={index}
+                />
+              ))}
+            </StaggerReveal>
+          </SectionReveal>
+        </MarketingPageSection>
+      ) : null}
 
       <MarketingPageSection soft>
         <SectionReveal>

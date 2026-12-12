@@ -41,7 +41,7 @@ export const FEE_REMINDER_TOOL_FAQS = [
   },
   {
     q: "Can Feezo send these WhatsApp fee reminders automatically?",
-    a: "Yes. Feezo automatically fills each student's pending balance, attaches a Cashfree UPI/card pay link, sends reminders on WhatsApp in one click and issues a numbered PDF receipt the moment the parent pays.",
+    a: "Feezo does not run unattended scheduled WhatsApp or SMS reminders. Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. When the parent pays, Feezo issues a numbered PDF receipt.",
   },
 ];
 

@@ -554,6 +554,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             <p className="mt-2 text-[11px] opacity-70">
               {report.ranges.thisWeek.start} → {report.ranges.thisWeek.end} vs{" "}
               {report.ranges.lastWeek.start} → {report.ranges.lastWeek.end}
+              {" · "}Search Console data through {report.ranges.thisWeek.end} (3-day processing lag)
             </p>
           </div>
 
@@ -652,6 +653,50 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                 ))
               )}
             </ol>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+              <h2 className="text-sm font-semibold text-black">Monday striking-distance keywords</h2>
+              <p className="mt-1 text-[12px] text-black/50">
+                Non-brand queries in positions 5–20 with 50+ impressions and CTR under 2%. Optimise these 2–3 posts first.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(report.strikingDistance ?? []).length === 0 ? (
+                  <li className="text-sm text-black/45">No striking-distance queries in the latest 28-day snapshot.</li>
+                ) : (
+                  (report.strikingDistance ?? []).map((q) => (
+                    <li key={q.query} className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]">
+                      <p className="font-semibold text-black">{q.query}</p>
+                      <p className="text-[12px] text-black/50">
+                        {q.page || "Unmapped page"} · pos {q.position.toFixed(1)} · {q.impressions} impr · CTR{" "}
+                        {(q.ctr * 100).toFixed(2)}%
+                      </p>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+              <h2 className="text-sm font-semibold text-black">Content decay</h2>
+              <p className="mt-1 text-[12px] text-black/50">
+                Published posts whose 28-day clicks fell 25%+ versus the prior 28 days, or whose content is older than 180 days.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {(report.contentDecay ?? []).length === 0 ? (
+                  <li className="text-sm text-black/45">No decaying posts flagged.</li>
+                ) : (
+                  (report.contentDecay ?? []).map((post) => (
+                    <li key={post.slug} className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]">
+                      <p className="font-semibold text-black">{post.title}</p>
+                      <p className="text-[12px] text-black/50">
+                        {post.clicksPrev28} → {post.clicks28} clicks · {post.reason}
+                      </p>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
           </div>
         </div>
       ) : null}

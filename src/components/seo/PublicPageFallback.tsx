@@ -164,6 +164,25 @@ function pageForPath(pathname: string): FallbackPage {
     };
   }
 
+  if (
+    pathname === "/solutions" ||
+    pathname.startsWith("/solutions/") ||
+    pathname === "/compare" ||
+    pathname.startsWith("/compare/") ||
+    pathname.startsWith("/tools/") ||
+    pathname === "/features/school-fee-management" ||
+    pathname === "/features/school-accounting"
+  ) {
+    return {
+      title: "Feezo School Fee Software",
+      paragraphs: [
+        "School fee management and school accounts software for India. Collect fees, issue receipts, send parent follow-ups and track dues.",
+        MARKETING.description,
+      ],
+      links: SHARED_LINKS,
+    };
+  }
+
   if (pathname === "/setup") {
     return {
       title: "Set Up Feezo for Your School in Minutes",
@@ -238,6 +257,17 @@ export function isPublicIndexablePath(pathname: string): boolean {
     pathname === "/who-is-feezo-for" ||
     pathname === "/product" ||
     pathname === "/features" ||
+    pathname === "/features/school-fee-management" ||
+    pathname === "/features/school-accounting" ||
+    pathname === "/solutions" ||
+    pathname.startsWith("/solutions/") ||
+    pathname === "/compare" ||
+    pathname.startsWith("/compare/") ||
+    pathname === "/tools/fee-reminder-generator" ||
+    pathname === "/tools/late-fee-calculator" ||
+    pathname === "/tools/fee-collection-rate-calculator" ||
+    pathname === "/about" ||
+    pathname === "/editorial-policy" ||
     pathname === "/setup" ||
     pathname === "/pricing" ||
     pathname === "/contact" ||

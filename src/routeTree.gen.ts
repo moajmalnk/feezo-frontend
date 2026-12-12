@@ -16,6 +16,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TenantRouteImport } from './routes/tenant'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as SuperAdminRouteImport } from './routes/super-admin'
+import { Route as SolutionsRouteImport } from './routes/solutions'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SchoolFeeManagementSoftwareUaeRouteImport } from './routes/school-fee-management-software-uae'
@@ -41,18 +42,23 @@ import { Route as EditorialPolicyRouteImport } from './routes/editorial-policy'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as DataDeletionRouteImport } from './routes/data-deletion'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CompareRouteImport } from './routes/compare'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as AuthorRouteImport } from './routes/author'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TenantIndexRouteImport } from './routes/tenant/index'
 import { Route as SuperAdminIndexRouteImport } from './routes/super-admin/index'
+import { Route as SolutionsIndexRouteImport } from './routes/solutions/index'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
 import { Route as FeaturesIndexRouteImport } from './routes/features/index'
 import { Route as FamilyIndexRouteImport } from './routes/family/index'
+import { Route as CompareIndexRouteImport } from './routes/compare/index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as AuthorIndexRouteImport } from './routes/author/index'
+import { Route as ToolsLateFeeCalculatorRouteImport } from './routes/tools/late-fee-calculator'
 import { Route as ToolsFeeReminderGeneratorRouteImport } from './routes/tools/fee-reminder-generator'
+import { Route as ToolsFeeCollectionRateCalculatorRouteImport } from './routes/tools/fee-collection-rate-calculator'
 import { Route as TenantSupportRouteImport } from './routes/tenant/support'
 import { Route as TenantStudentsRouteImport } from './routes/tenant/students'
 import { Route as TenantStaffRouteImport } from './routes/tenant/staff'
@@ -72,6 +78,7 @@ import { Route as SuperAdminOverviewRouteImport } from './routes/super-admin/ove
 import { Route as SuperAdminLeadsRouteImport } from './routes/super-admin/leads'
 import { Route as SuperAdminBlogsRouteImport } from './routes/super-admin/blogs'
 import { Route as SolutionsKeralaSchoolsRouteImport } from './routes/solutions/kerala-schools'
+import { Route as SolutionsSlugRouteImport } from './routes/solutions/$slug'
 import { Route as SignupStepRouteImport } from './routes/signup/$step'
 import { Route as FeaturesSchoolFeeManagementRouteImport } from './routes/features/school-fee-management'
 import { Route as FeaturesSchoolAccountingRouteImport } from './routes/features/school-accounting'
@@ -82,6 +89,7 @@ import { Route as FamilyLeaveRouteImport } from './routes/family/leave'
 import { Route as FamilyFeesRouteImport } from './routes/family/fees'
 import { Route as FamilyAttendanceRouteImport } from './routes/family/attendance'
 import { Route as FamilyAcademicsRouteImport } from './routes/family/academics'
+import { Route as CompareSlugRouteImport } from './routes/compare/$slug'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as AuthorSlugRouteImport } from './routes/author/$slug'
 import { Route as SuperAdminSupportIndexRouteImport } from './routes/super-admin/support/index'
@@ -141,6 +149,11 @@ const SupportRoute = SupportRouteImport.update({
 const SuperAdminRoute = SuperAdminRouteImport.update({
   id: '/super-admin',
   path: '/super-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolutionsRoute = SolutionsRouteImport.update({
+  id: '/solutions',
+  path: '/solutions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -275,6 +288,11 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
@@ -305,6 +323,11 @@ const SuperAdminIndexRoute = SuperAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SuperAdminRoute,
 } as any)
+const SolutionsIndexRoute = SolutionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SolutionsRoute,
+} as any)
 const SignupIndexRoute = SignupIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -320,6 +343,11 @@ const FamilyIndexRoute = FamilyIndexRouteImport.update({
   path: '/',
   getParentRoute: () => FamilyRoute,
 } as any)
+const CompareIndexRoute = CompareIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CompareRoute,
+} as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -330,10 +358,21 @@ const AuthorIndexRoute = AuthorIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthorRoute,
 } as any)
+const ToolsLateFeeCalculatorRoute = ToolsLateFeeCalculatorRouteImport.update({
+  id: '/tools/late-fee-calculator',
+  path: '/tools/late-fee-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsFeeReminderGeneratorRoute =
   ToolsFeeReminderGeneratorRouteImport.update({
     id: '/tools/fee-reminder-generator',
     path: '/tools/fee-reminder-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsFeeCollectionRateCalculatorRoute =
+  ToolsFeeCollectionRateCalculatorRouteImport.update({
+    id: '/tools/fee-collection-rate-calculator',
+    path: '/tools/fee-collection-rate-calculator',
     getParentRoute: () => rootRouteImport,
   } as any)
 const TenantSupportRoute = TenantSupportRouteImport.update({
@@ -427,9 +466,14 @@ const SuperAdminBlogsRoute = SuperAdminBlogsRouteImport.update({
   getParentRoute: () => SuperAdminRoute,
 } as any)
 const SolutionsKeralaSchoolsRoute = SolutionsKeralaSchoolsRouteImport.update({
-  id: '/solutions/kerala-schools',
-  path: '/solutions/kerala-schools',
-  getParentRoute: () => rootRouteImport,
+  id: '/kerala-schools',
+  path: '/kerala-schools',
+  getParentRoute: () => SolutionsRoute,
+} as any)
+const SolutionsSlugRoute = SolutionsSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => SolutionsRoute,
 } as any)
 const SignupStepRoute = SignupStepRouteImport.update({
   id: '/$step',
@@ -482,6 +526,11 @@ const FamilyAcademicsRoute = FamilyAcademicsRouteImport.update({
   id: '/academics',
   path: '/academics',
   getParentRoute: () => FamilyRoute,
+} as any)
+const CompareSlugRoute = CompareSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => CompareRoute,
 } as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/$slug',
@@ -620,6 +669,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/author': typeof AuthorRouteWithChildren
   '/blog': typeof BlogRouteWithChildren
+  '/compare': typeof CompareRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
@@ -645,6 +695,7 @@ export interface FileRoutesByFullPath {
   '/school-fee-management-software-uae': typeof SchoolFeeManagementSoftwareUaeRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRouteWithChildren
+  '/solutions': typeof SolutionsRouteWithChildren
   '/super-admin': typeof SuperAdminRouteWithChildren
   '/support': typeof SupportRoute
   '/tenant': typeof TenantRouteWithChildren
@@ -654,6 +705,7 @@ export interface FileRoutesByFullPath {
   '/why-feezo': typeof WhyFeezoRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/compare/$slug': typeof CompareSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
   '/family/fees': typeof FamilyFeesRoute
@@ -664,6 +716,7 @@ export interface FileRoutesByFullPath {
   '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
   '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
   '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
@@ -683,12 +736,16 @@ export interface FileRoutesByFullPath {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-collection-rate-calculator': typeof ToolsFeeCollectionRateCalculatorRoute
   '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
+  '/tools/late-fee-calculator': typeof ToolsLateFeeCalculatorRoute
   '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
+  '/compare/': typeof CompareIndexRoute
   '/family/': typeof FamilyIndexRoute
   '/features/': typeof FeaturesIndexRoute
   '/signup/': typeof SignupIndexRoute
+  '/solutions/': typeof SolutionsIndexRoute
   '/super-admin/': typeof SuperAdminIndexRoute
   '/tenant/': typeof TenantIndexRoute
   '/family/join/$token': typeof FamilyJoinTokenRoute
@@ -747,6 +804,7 @@ export interface FileRoutesByTo {
   '/why-feezo': typeof WhyFeezoRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/compare/$slug': typeof CompareSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
   '/family/fees': typeof FamilyFeesRoute
@@ -757,6 +815,7 @@ export interface FileRoutesByTo {
   '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
   '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/overview': typeof SuperAdminOverviewRoute
   '/super-admin/plans': typeof SuperAdminPlansRoute
@@ -773,12 +832,16 @@ export interface FileRoutesByTo {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-collection-rate-calculator': typeof ToolsFeeCollectionRateCalculatorRoute
   '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
+  '/tools/late-fee-calculator': typeof ToolsLateFeeCalculatorRoute
   '/author': typeof AuthorIndexRoute
   '/blog': typeof BlogIndexRoute
+  '/compare': typeof CompareIndexRoute
   '/family': typeof FamilyIndexRoute
   '/features': typeof FeaturesIndexRoute
   '/signup': typeof SignupIndexRoute
+  '/solutions': typeof SolutionsIndexRoute
   '/super-admin': typeof SuperAdminIndexRoute
   '/tenant': typeof TenantIndexRoute
   '/family/join/$token': typeof FamilyJoinTokenRoute
@@ -810,6 +873,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/author': typeof AuthorRouteWithChildren
   '/blog': typeof BlogRouteWithChildren
+  '/compare': typeof CompareRouteWithChildren
   '/contact': typeof ContactRoute
   '/data-deletion': typeof DataDeletionRoute
   '/download': typeof DownloadRoute
@@ -835,6 +899,7 @@ export interface FileRoutesById {
   '/school-fee-management-software-uae': typeof SchoolFeeManagementSoftwareUaeRoute
   '/setup': typeof SetupRoute
   '/signup': typeof SignupRouteWithChildren
+  '/solutions': typeof SolutionsRouteWithChildren
   '/super-admin': typeof SuperAdminRouteWithChildren
   '/support': typeof SupportRoute
   '/tenant': typeof TenantRouteWithChildren
@@ -844,6 +909,7 @@ export interface FileRoutesById {
   '/why-feezo': typeof WhyFeezoRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/compare/$slug': typeof CompareSlugRoute
   '/family/academics': typeof FamilyAcademicsRoute
   '/family/attendance': typeof FamilyAttendanceRoute
   '/family/fees': typeof FamilyFeesRoute
@@ -854,6 +920,7 @@ export interface FileRoutesById {
   '/features/school-accounting': typeof FeaturesSchoolAccountingRoute
   '/features/school-fee-management': typeof FeaturesSchoolFeeManagementRoute
   '/signup/$step': typeof SignupStepRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/solutions/kerala-schools': typeof SolutionsKeralaSchoolsRoute
   '/super-admin/blogs': typeof SuperAdminBlogsRouteWithChildren
   '/super-admin/leads': typeof SuperAdminLeadsRouteWithChildren
@@ -873,12 +940,16 @@ export interface FileRoutesById {
   '/tenant/staff': typeof TenantStaffRoute
   '/tenant/students': typeof TenantStudentsRoute
   '/tenant/support': typeof TenantSupportRoute
+  '/tools/fee-collection-rate-calculator': typeof ToolsFeeCollectionRateCalculatorRoute
   '/tools/fee-reminder-generator': typeof ToolsFeeReminderGeneratorRoute
+  '/tools/late-fee-calculator': typeof ToolsLateFeeCalculatorRoute
   '/author/': typeof AuthorIndexRoute
   '/blog/': typeof BlogIndexRoute
+  '/compare/': typeof CompareIndexRoute
   '/family/': typeof FamilyIndexRoute
   '/features/': typeof FeaturesIndexRoute
   '/signup/': typeof SignupIndexRoute
+  '/solutions/': typeof SolutionsIndexRoute
   '/super-admin/': typeof SuperAdminIndexRoute
   '/tenant/': typeof TenantIndexRoute
   '/family/join/$token': typeof FamilyJoinTokenRoute
@@ -912,6 +983,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/author'
     | '/blog'
+    | '/compare'
     | '/contact'
     | '/data-deletion'
     | '/download'
@@ -937,6 +1009,7 @@ export interface FileRouteTypes {
     | '/school-fee-management-software-uae'
     | '/setup'
     | '/signup'
+    | '/solutions'
     | '/super-admin'
     | '/support'
     | '/tenant'
@@ -946,6 +1019,7 @@ export interface FileRouteTypes {
     | '/why-feezo'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/compare/$slug'
     | '/family/academics'
     | '/family/attendance'
     | '/family/fees'
@@ -956,6 +1030,7 @@ export interface FileRouteTypes {
     | '/features/school-accounting'
     | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/$slug'
     | '/solutions/kerala-schools'
     | '/super-admin/blogs'
     | '/super-admin/leads'
@@ -975,12 +1050,16 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-collection-rate-calculator'
     | '/tools/fee-reminder-generator'
+    | '/tools/late-fee-calculator'
     | '/author/'
     | '/blog/'
+    | '/compare/'
     | '/family/'
     | '/features/'
     | '/signup/'
+    | '/solutions/'
     | '/super-admin/'
     | '/tenant/'
     | '/family/join/$token'
@@ -1039,6 +1118,7 @@ export interface FileRouteTypes {
     | '/why-feezo'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/compare/$slug'
     | '/family/academics'
     | '/family/attendance'
     | '/family/fees'
@@ -1049,6 +1129,7 @@ export interface FileRouteTypes {
     | '/features/school-accounting'
     | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/$slug'
     | '/solutions/kerala-schools'
     | '/super-admin/overview'
     | '/super-admin/plans'
@@ -1065,12 +1146,16 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-collection-rate-calculator'
     | '/tools/fee-reminder-generator'
+    | '/tools/late-fee-calculator'
     | '/author'
     | '/blog'
+    | '/compare'
     | '/family'
     | '/features'
     | '/signup'
+    | '/solutions'
     | '/super-admin'
     | '/tenant'
     | '/family/join/$token'
@@ -1101,6 +1186,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/author'
     | '/blog'
+    | '/compare'
     | '/contact'
     | '/data-deletion'
     | '/download'
@@ -1126,6 +1212,7 @@ export interface FileRouteTypes {
     | '/school-fee-management-software-uae'
     | '/setup'
     | '/signup'
+    | '/solutions'
     | '/super-admin'
     | '/support'
     | '/tenant'
@@ -1135,6 +1222,7 @@ export interface FileRouteTypes {
     | '/why-feezo'
     | '/author/$slug'
     | '/blog/$slug'
+    | '/compare/$slug'
     | '/family/academics'
     | '/family/attendance'
     | '/family/fees'
@@ -1145,6 +1233,7 @@ export interface FileRouteTypes {
     | '/features/school-accounting'
     | '/features/school-fee-management'
     | '/signup/$step'
+    | '/solutions/$slug'
     | '/solutions/kerala-schools'
     | '/super-admin/blogs'
     | '/super-admin/leads'
@@ -1164,12 +1253,16 @@ export interface FileRouteTypes {
     | '/tenant/staff'
     | '/tenant/students'
     | '/tenant/support'
+    | '/tools/fee-collection-rate-calculator'
     | '/tools/fee-reminder-generator'
+    | '/tools/late-fee-calculator'
     | '/author/'
     | '/blog/'
+    | '/compare/'
     | '/family/'
     | '/features/'
     | '/signup/'
+    | '/solutions/'
     | '/super-admin/'
     | '/tenant/'
     | '/family/join/$token'
@@ -1202,6 +1295,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AuthorRoute: typeof AuthorRouteWithChildren
   BlogRoute: typeof BlogRouteWithChildren
+  CompareRoute: typeof CompareRouteWithChildren
   ContactRoute: typeof ContactRoute
   DataDeletionRoute: typeof DataDeletionRoute
   DownloadRoute: typeof DownloadRoute
@@ -1227,6 +1321,7 @@ export interface RootRouteChildren {
   SchoolFeeManagementSoftwareUaeRoute: typeof SchoolFeeManagementSoftwareUaeRoute
   SetupRoute: typeof SetupRoute
   SignupRoute: typeof SignupRouteWithChildren
+  SolutionsRoute: typeof SolutionsRouteWithChildren
   SuperAdminRoute: typeof SuperAdminRouteWithChildren
   SupportRoute: typeof SupportRoute
   TenantRoute: typeof TenantRouteWithChildren
@@ -1234,8 +1329,9 @@ export interface RootRouteChildren {
   WhereWeServeRoute: typeof WhereWeServeRoute
   WhoIsFeezoForRoute: typeof WhoIsFeezoForRoute
   WhyFeezoRoute: typeof WhyFeezoRoute
-  SolutionsKeralaSchoolsRoute: typeof SolutionsKeralaSchoolsRoute
+  ToolsFeeCollectionRateCalculatorRoute: typeof ToolsFeeCollectionRateCalculatorRoute
   ToolsFeeReminderGeneratorRoute: typeof ToolsFeeReminderGeneratorRoute
+  ToolsLateFeeCalculatorRoute: typeof ToolsLateFeeCalculatorRoute
   ParentStudentTokenRoute: typeof ParentStudentTokenRoute
   StaffCollectTokenRoute: typeof StaffCollectTokenRoute
 }
@@ -1289,6 +1385,13 @@ declare module '@tanstack/react-router' {
       path: '/super-admin'
       fullPath: '/super-admin'
       preLoaderRoute: typeof SuperAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solutions': {
+      id: '/solutions'
+      path: '/solutions'
+      fullPath: '/solutions'
+      preLoaderRoute: typeof SolutionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -1466,6 +1569,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog': {
       id: '/blog'
       path: '/blog'
@@ -1508,6 +1618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminIndexRouteImport
       parentRoute: typeof SuperAdminRoute
     }
+    '/solutions/': {
+      id: '/solutions/'
+      path: '/'
+      fullPath: '/solutions/'
+      preLoaderRoute: typeof SolutionsIndexRouteImport
+      parentRoute: typeof SolutionsRoute
+    }
     '/signup/': {
       id: '/signup/'
       path: '/'
@@ -1529,6 +1646,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamilyIndexRouteImport
       parentRoute: typeof FamilyRoute
     }
+    '/compare/': {
+      id: '/compare/'
+      path: '/'
+      fullPath: '/compare/'
+      preLoaderRoute: typeof CompareIndexRouteImport
+      parentRoute: typeof CompareRoute
+    }
     '/blog/': {
       id: '/blog/'
       path: '/'
@@ -1543,11 +1667,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthorIndexRouteImport
       parentRoute: typeof AuthorRoute
     }
+    '/tools/late-fee-calculator': {
+      id: '/tools/late-fee-calculator'
+      path: '/tools/late-fee-calculator'
+      fullPath: '/tools/late-fee-calculator'
+      preLoaderRoute: typeof ToolsLateFeeCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/fee-reminder-generator': {
       id: '/tools/fee-reminder-generator'
       path: '/tools/fee-reminder-generator'
       fullPath: '/tools/fee-reminder-generator'
       preLoaderRoute: typeof ToolsFeeReminderGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/fee-collection-rate-calculator': {
+      id: '/tools/fee-collection-rate-calculator'
+      path: '/tools/fee-collection-rate-calculator'
+      fullPath: '/tools/fee-collection-rate-calculator'
+      preLoaderRoute: typeof ToolsFeeCollectionRateCalculatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tenant/support': {
@@ -1678,10 +1816,17 @@ declare module '@tanstack/react-router' {
     }
     '/solutions/kerala-schools': {
       id: '/solutions/kerala-schools'
-      path: '/solutions/kerala-schools'
+      path: '/kerala-schools'
       fullPath: '/solutions/kerala-schools'
       preLoaderRoute: typeof SolutionsKeralaSchoolsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof SolutionsRoute
+    }
+    '/solutions/$slug': {
+      id: '/solutions/$slug'
+      path: '/$slug'
+      fullPath: '/solutions/$slug'
+      preLoaderRoute: typeof SolutionsSlugRouteImport
+      parentRoute: typeof SolutionsRoute
     }
     '/signup/$step': {
       id: '/signup/$step'
@@ -1752,6 +1897,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/family/academics'
       preLoaderRoute: typeof FamilyAcademicsRouteImport
       parentRoute: typeof FamilyRoute
+    }
+    '/compare/$slug': {
+      id: '/compare/$slug'
+      path: '/$slug'
+      fullPath: '/compare/$slug'
+      preLoaderRoute: typeof CompareSlugRouteImport
+      parentRoute: typeof CompareRoute
     }
     '/blog/$slug': {
       id: '/blog/$slug'
@@ -1956,6 +2108,19 @@ const BlogRouteChildren: BlogRouteChildren = {
 
 const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 
+interface CompareRouteChildren {
+  CompareSlugRoute: typeof CompareSlugRoute
+  CompareIndexRoute: typeof CompareIndexRoute
+}
+
+const CompareRouteChildren: CompareRouteChildren = {
+  CompareSlugRoute: CompareSlugRoute,
+  CompareIndexRoute: CompareIndexRoute,
+}
+
+const CompareRouteWithChildren =
+  CompareRoute._addFileChildren(CompareRouteChildren)
+
 interface FamilyRouteChildren {
   FamilyAcademicsRoute: typeof FamilyAcademicsRoute
   FamilyAttendanceRoute: typeof FamilyAttendanceRoute
@@ -2011,6 +2176,22 @@ const SignupRouteChildren: SignupRouteChildren = {
 
 const SignupRouteWithChildren =
   SignupRoute._addFileChildren(SignupRouteChildren)
+
+interface SolutionsRouteChildren {
+  SolutionsSlugRoute: typeof SolutionsSlugRoute
+  SolutionsKeralaSchoolsRoute: typeof SolutionsKeralaSchoolsRoute
+  SolutionsIndexRoute: typeof SolutionsIndexRoute
+}
+
+const SolutionsRouteChildren: SolutionsRouteChildren = {
+  SolutionsSlugRoute: SolutionsSlugRoute,
+  SolutionsKeralaSchoolsRoute: SolutionsKeralaSchoolsRoute,
+  SolutionsIndexRoute: SolutionsIndexRoute,
+}
+
+const SolutionsRouteWithChildren = SolutionsRoute._addFileChildren(
+  SolutionsRouteChildren,
+)
 
 interface SuperAdminBlogsGrowthRouteChildren {
   SuperAdminBlogsGrowthTabRoute: typeof SuperAdminBlogsGrowthTabRoute
@@ -2156,6 +2337,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AuthorRoute: AuthorRouteWithChildren,
   BlogRoute: BlogRouteWithChildren,
+  CompareRoute: CompareRouteWithChildren,
   ContactRoute: ContactRoute,
   DataDeletionRoute: DataDeletionRoute,
   DownloadRoute: DownloadRoute,
@@ -2185,6 +2367,7 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolFeeManagementSoftwareUaeRoute: SchoolFeeManagementSoftwareUaeRoute,
   SetupRoute: SetupRoute,
   SignupRoute: SignupRouteWithChildren,
+  SolutionsRoute: SolutionsRouteWithChildren,
   SuperAdminRoute: SuperAdminRouteWithChildren,
   SupportRoute: SupportRoute,
   TenantRoute: TenantRouteWithChildren,
@@ -2192,8 +2375,9 @@ const rootRouteChildren: RootRouteChildren = {
   WhereWeServeRoute: WhereWeServeRoute,
   WhoIsFeezoForRoute: WhoIsFeezoForRoute,
   WhyFeezoRoute: WhyFeezoRoute,
-  SolutionsKeralaSchoolsRoute: SolutionsKeralaSchoolsRoute,
+  ToolsFeeCollectionRateCalculatorRoute: ToolsFeeCollectionRateCalculatorRoute,
   ToolsFeeReminderGeneratorRoute: ToolsFeeReminderGeneratorRoute,
+  ToolsLateFeeCalculatorRoute: ToolsLateFeeCalculatorRoute,
   ParentStudentTokenRoute: ParentStudentTokenRoute,
   StaffCollectTokenRoute: StaffCollectTokenRoute,
 }

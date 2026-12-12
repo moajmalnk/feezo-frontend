@@ -1,0 +1,267 @@
+{
+  "updated": "2026-12-12",
+  "hub": {
+    "path": "/compare",
+    "crumb": "Compare",
+    "title": "Compare Feezo with Excel, Tally and Legacy School ERPs | Feezo",
+    "description": "Side-by-side comparisons for Indian school offices: Feezo vs Excel fee registers, Feezo vs Tally Prime, and Feezo vs heavy legacy ERPs. Setup time, INR cost, UPI, reminders and accounts.",
+    "h1": "Compare Feezo with Excel, Tally and Legacy School ERPs",
+    "lead": "Buyer-intent comparisons for principals and school accountants. Each page has an honest verdict, a feature and cost table, when-to-choose guidance, and a migration savings calculator.",
+    "faq": {
+      "h2": "Questions school buyers ask before switching",
+      "items": [
+        {
+          "q": "Which comparison should a school office read first?",
+          "a": "If fees still live in Excel or paper registers, start with Feezo vs Excel. If the CA already uses Tally, read Feezo vs Tally. If you are evaluating a full academic ERP, read Feezo vs traditional ERP."
+        },
+        {
+          "q": "Does Feezo replace a chartered accountant?",
+          "a": "No. Feezo is school fee and accounts software for the office. Many schools still ask a CA to review period summaries. Confirm plan features on the live pricing page before you buy."
+        },
+        {
+          "q": "Can we try Feezo before we migrate student data?",
+          "a": "Yes. Every plan includes a 14-day free trial. Most offices import a student list, set class fee structures and issue a first receipt in one working day."
+        }
+      ]
+    }
+  },
+  "pages": {
+    "feezo-vs-excel": {
+      "slug": "feezo-vs-excel",
+      "path": "/compare/feezo-vs-excel",
+      "crumb": "Feezo vs Excel",
+      "title": "Feezo vs Excel for School Fees | Registers, Dues & Receipts",
+      "description": "Feezo vs Excel and manual fee registers for Indian schools: setup time, monthly INR cost, WhatsApp reminders, Cashfree UPI, receipts, parent app and mobile admin.",
+      "eyebrow": "Buyer comparison · Excel and paper registers",
+      "h1": "Feezo vs Excel and Manual Fee Registers for Schools",
+      "verdict": "For Indian schools still keeping fee registers in Excel, Feezo is the better daily system: it tracks student dues, issues numbered PDF receipts and sends parent reminders from one office workspace. Keep Excel only for ad-hoc analysis after collections are recorded.",
+      "matrix": {
+        "h2": "Feezo vs Excel and paper registers",
+        "intro": "How a school office actually collects fees, issues receipts and chases dues when the source of truth is a spreadsheet versus Feezo.",
+        "columns": ["Capability", "Excel and paper registers", "Feezo"],
+        "rows": [
+          ["Setup time", "Immediate, then formulas break past ~100 students", "Live in about 1 day with a student import"],
+          ["Monthly cost (INR)", "Hidden staff hours, missed receipts and leakage", "Plans from ₹899 / month with a 14-day trial"],
+          ["Staff WhatsApp follow-ups", "Manual copy-paste, group messages or phone calls", "1-click and bulk staff-triggered WhatsApp follow-ups with Cashfree pay links; WhatsApp integration on Enterprise"],
+          ["UPI / Cashfree reconciliation", "Parents send screenshots; staff match bank statements", "Stop screenshot reconciliation with Cashfree payment links and instant numbered PDF receipts"],
+          ["Tally-ready summaries", "Month-end totals typed by hand for the CA", "Feezo runs the fee counter, receipts and day-to-day books; the CA gets period statements ready for Tally"],
+          ["Parent app", "Parents call the office for balance and receipts", "Android and iOS parent access for dues and receipts"],
+          ["Mobile admin experience", "Sheets are awkward on a phone at the counter", "Staff can collect, receipt and check dues on mobile"]
+        ]
+      },
+      "whenToChoose": {
+        "h2": "When to keep Excel vs when to choose Feezo",
+        "chooseThemTitle": "When Excel is still enough",
+        "chooseThem": [
+          "A very small centre with a handful of students and no parent follow-up load.",
+          "A one-off analysis sheet after fees are already collected and receipted elsewhere.",
+          "A temporary list while you wait for a board inspection, not the live fee ledger."
+        ],
+        "chooseFeezoTitle": "When Feezo is the better choice",
+        "chooseFeezo": [
+          "More than one class, fee head or transport route, and dues no longer fit one sheet.",
+          "Parents need digital receipts, and staff lose hours matching UPI screenshots.",
+          "The office wants a live pending-dues list instead of VLOOKUP at month end."
+        ]
+      },
+      "calculator": {
+        "headline": "Estimate hours and leakage you can pull out of Excel",
+        "intro": "Move the sliders for student strength, average fee and the share of fees that typically slip late or go unmatched in a spreadsheet.",
+        "students": 400,
+        "monthlyFeeInr": 1800,
+        "lateRatePct": 22,
+        "hoursPerMonth": 28
+      },
+      "faq": {
+        "h2": "Feezo vs Excel FAQ",
+        "items": [
+          {
+            "q": "Can we import our current Excel student and fee sheet into Feezo?",
+            "a": "Yes. Offices typically import the student list, recreate class fee heads and start issuing receipts. Keep the old workbook as an archive, not as the live dues file."
+          },
+          {
+            "q": "Will Feezo stop staff from keeping a side Excel?",
+            "a": "The live dues, receipts and cash position should live in Feezo. Export or share period summaries when a trustee or CA asks for a spreadsheet view."
+          },
+          {
+            "q": "Is Feezo only useful after we abandon paper receipt books?",
+            "a": "No. Many schools start by issuing Feezo PDF receipts for new payments while they close the old receipt books. The goal is one numbered trail, not a second register."
+          },
+          {
+            "q": "Does Feezo send WhatsApp fee reminders automatically?",
+            "a": "No unattended cron. Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. WhatsApp integration is on the Enterprise plan. Confirm the current plan list before you switch."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Retire the live fee spreadsheet",
+        "body": "Live this week from ₹899/month — no implementation partner required. Start a 14-day trial, import your student list and issue the first digital receipt."
+      },
+      "relatedLinks": [
+        { "href": "/compare", "label": "All comparisons" },
+        { "href": "/compare/feezo-vs-tally", "label": "Feezo vs Tally" },
+        { "href": "/compare/feezo-vs-traditional-erp", "label": "Feezo vs legacy ERP" },
+        { "href": "/blog/track-school-fee-dues-without-excel", "label": "Track dues without Excel" },
+        { "href": "/pricing", "label": "Plans and pricing" }
+      ]
+    },
+    "feezo-vs-tally": {
+      "slug": "feezo-vs-tally",
+      "path": "/compare/feezo-vs-tally",
+      "crumb": "Feezo vs Tally",
+      "title": "Feezo vs Tally Prime for School Fee Collection | Feezo",
+      "description": "Feezo vs Tally Prime for Indian school fee collection and accounting: student dues, Cashfree UPI, receipts, parent follow-up, CA-ready summaries and monthly INR cost.",
+      "eyebrow": "Buyer comparison · Tally Prime",
+      "h1": "Feezo vs Tally Prime for School Fee Collection and Accounting",
+      "verdict": "Tally Prime is a strong CA ledger, but it is a weak fee counter. Indian schools collect faster with Feezo: student-level dues, Cashfree UPI pay links, numbered receipts and parent follow-ups. Share Feezo period summaries with the CA who files in Tally.",
+      "matrix": {
+        "h2": "Feezo vs Tally Prime for school fees and books",
+        "intro": "Tally remains useful for statutory books. Day-to-day school fees need student ledgers, receipts and parent communication that Tally was not built to run.",
+        "columns": ["Capability", "Tally Prime", "Feezo"],
+        "rows": [
+          ["Setup time", "Company file plus hundreds of student party ledgers", "Live in about 1 day with class fee structures"],
+          ["Monthly cost (INR)", "Licence plus accountant time for daily vouchers", "Plans from ₹899 / month; office staff can collect fees"],
+          ["Staff WhatsApp follow-ups", "Not a parent reminder product", "1-click and bulk staff-triggered WhatsApp follow-ups with Cashfree pay links; WhatsApp integration on Enterprise"],
+          ["UPI / Cashfree reconciliation", "Manual receipt voucher after the parent pays", "Cashfree UPI checkout with an instant numbered PDF receipt when Parent Pay is enabled"],
+          ["Tally-ready summaries", "Native Tally books if vouchers are kept current", "Feezo runs Daybook, Ledger, Trial Balance, P&L and Balance Sheet; the CA gets period statements ready for Tally"],
+          ["Parent app", "No school parent fee app", "Parents view dues and download receipts on mobile"],
+          ["Mobile admin experience", "Desktop-first accounting", "Counter collection and dues checks on a phone"]
+        ]
+      },
+      "whenToChoose": {
+        "h2": "When to keep Tally vs when to choose Feezo",
+        "chooseThemTitle": "When Tally is still the right tool",
+        "chooseThem": [
+          "The CA files trust or society returns in Tally and needs the statutory company file there.",
+          "You need a general accounting package for a non-school entity, not a fee counter.",
+          "A trained Tally operator already posts every voucher the same day and parents never need a fee app."
+        ],
+        "chooseFeezoTitle": "When Feezo is the better choice",
+        "chooseFeezo": [
+          "The office must know which student still owes tuition, transport or exam fees today.",
+          "Parents pay by UPI and staff should not type a Tally voucher for every receipt.",
+          "You want Feezo for daily fees and accounts, then hand clean period summaries to the CA."
+        ]
+      },
+      "calculator": {
+        "headline": "Estimate voucher time and unmatched UPI you can take off Tally",
+        "intro": "Enter student strength, average fee and how often collections still need a manual receipt voucher or bank match.",
+        "students": 500,
+        "monthlyFeeInr": 2000,
+        "lateRatePct": 18,
+        "hoursPerMonth": 36
+      },
+      "faq": {
+        "h2": "Feezo vs Tally FAQ",
+        "items": [
+          {
+            "q": "Do we still need Tally if we use Feezo?",
+            "a": "Feezo runs the fee counter, receipts, and day-to-day books (Daybook, Ledger, Trial Balance, P&L, Balance Sheet); your CA gets clean period statements ready for Tally. Schools whose CA files returns in Tally keep Tally for statutory books."
+          },
+          {
+            "q": "Does Feezo export a native Tally XML file?",
+            "a": "Feezo does not claim a one-click Tally XML import. It produces numbered receipts and CA-ready period summaries that an accountant can reconcile in Tally."
+          },
+          {
+            "q": "Can Feezo handle school expenses as well as fee income?",
+            "a": "Yes. Feezo includes school accounts: income, expenses, cash position and financial reports, so the office is not running fees in one tool and cash in another."
+          },
+          {
+            "q": "Is Tally cheaper because the school already owns a licence?",
+            "a": "A Tally licence does not include student fee workflows, parent reminders or a parent app. Compare total office hours, not only the software licence."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Keep Tally for the CA. Run fees in Feezo.",
+        "body": "Start a 14-day trial and see student dues, receipts and school accounts without creating a party ledger for every child."
+      },
+      "relatedLinks": [
+        { "href": "/compare", "label": "All comparisons" },
+        { "href": "/compare/feezo-vs-excel", "label": "Feezo vs Excel" },
+        { "href": "/features/school-accounting", "label": "School accounting" },
+        { "href": "/features/school-fee-management", "label": "Fee collection" },
+        { "href": "/pricing", "label": "Plans and pricing" }
+      ]
+    },
+    "feezo-vs-traditional-erp": {
+      "slug": "feezo-vs-traditional-erp",
+      "path": "/compare/feezo-vs-traditional-erp",
+      "crumb": "Feezo vs legacy ERP",
+      "title": "Feezo vs Legacy School ERPs | Setup, Pricing & Usability",
+      "description": "Feezo vs heavy legacy school ERPs for Indian offices: setup time, INR pricing, WhatsApp reminders, Cashfree UPI, parent app and mobile admin. Honest when-to-choose guidance.",
+      "eyebrow": "Buyer comparison · Legacy school ERP",
+      "h1": "Feezo vs Heavy Legacy School ERPs",
+      "verdict": "Heavy legacy school ERPs fit campuses that need a full academic suite and can wait weeks for setup. For fee collection, receipts, reminders and school accounts, Feezo is the better fit for most Indian offices: live in a day, from ₹899 a month, usable on a phone.",
+      "matrix": {
+        "h2": "Feezo vs heavy legacy school ERPs",
+        "intro": "A full ERP can cover academics, transport and HR. Many Indian offices only needed fee collection and accounts, then paid for modules they never opened.",
+        "columns": ["Capability", "Heavy legacy school ERP", "Feezo"],
+        "rows": [
+          ["Setup time", "Often 4–8 weeks with an implementation partner", "Live in about 1 day with guided onboarding"],
+          ["Monthly cost (INR)", "Commonly ₹5,000–₹15,000+ / month or per-student lock-in", "Plans from ₹899 / month with a 14-day trial"],
+          ["Staff WhatsApp follow-ups", "SMS packs or a paid extra module", "1-click and bulk staff-triggered WhatsApp follow-ups with Cashfree pay links; WhatsApp integration on Enterprise"],
+          ["UPI / Cashfree reconciliation", "Gateway add-on and extra configuration", "Stop screenshot reconciliation with Cashfree payment links and instant numbered PDF receipts"],
+          ["Tally-ready summaries", "Finance module may sit apart from the fee counter", "Fee receipts post into school accounts and CA summaries"],
+          ["Parent app", "Portal quality varies; often desktop-first", "Android and iOS apps for dues, receipts and updates"],
+          ["Mobile admin experience", "Admin work designed for a desktop console", "Office staff can collect fees and check dues on mobile"]
+        ]
+      },
+      "whenToChoose": {
+        "h2": "When to choose a legacy ERP vs when to choose Feezo",
+        "chooseThemTitle": "When a heavy ERP is the better buy",
+        "chooseThem": [
+          "You need a single suite for timetable, exams, LMS, hostel and HR, and you have IT staff to run it.",
+          "A board or chain already standardised on that ERP and fee collection is only one module.",
+          "You can fund a multi-week implementation and train every department, not only the accounts office."
+        ],
+        "chooseFeezoTitle": "When Feezo is the better choice",
+        "chooseFeezo": [
+          "The urgent problem is fees, receipts, dues and school accounts, not a campus-wide academic suite.",
+          "One clerk or a small office must go live this week without an implementation partner.",
+          "You want published INR plans, a 14-day trial and phone support from the Malappuram team."
+        ]
+      },
+      "calculator": {
+        "headline": "Estimate the cost of waiting on a heavy ERP rollout",
+        "intro": "Compare delayed go-live, staff hours and late-fee leakage against Feezo’s published starting plan.",
+        "students": 600,
+        "monthlyFeeInr": 2200,
+        "lateRatePct": 20,
+        "hoursPerMonth": 40
+      },
+      "faq": {
+        "h2": "Feezo vs legacy ERP FAQ",
+        "items": [
+          {
+            "q": "Is Feezo a full school ERP?",
+            "a": "Feezo is school fee management and school accounts software — a mini ERP for fees, receipts, reminders and day-to-day finance. It is not an LMS or a full academic suite."
+          },
+          {
+            "q": "How long does a typical Feezo setup take versus a legacy ERP?",
+            "a": "Most schools import students, set fee structures and issue a first receipt within one working day. Heavy ERPs often need weeks of configuration and training."
+          },
+          {
+            "q": "Can a multi-branch academy use Feezo instead of a national ERP?",
+            "a": "Yes, when the job is fee collection and accounts. Multi-branch support is on Premium and above. Confirm branch needs on the pricing page."
+          },
+          {
+            "q": "What if we already paid for an ERP and still struggle with fees?",
+            "a": "Some offices keep the academic system and move the fee counter to Feezo. Run the trial with real student dues before you cancel anything."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Go live on fees without a six-week ERP project",
+        "body": "Live this week from ₹899/month — no implementation partner required. Start a 14-day trial or book a demo with your current student list."
+      },
+      "relatedLinks": [
+        { "href": "/compare", "label": "All comparisons" },
+        { "href": "/compare/feezo-vs-excel", "label": "Feezo vs Excel" },
+        { "href": "/compare/feezo-vs-tally", "label": "Feezo vs Tally" },
+        { "href": "/why-feezo", "label": "Why Feezo" },
+        { "href": "/pricing", "label": "Plans and pricing" }
+      ]
+    }
+  }
+}

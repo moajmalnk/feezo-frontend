@@ -195,7 +195,7 @@ export const WHO_ITS_FOR_PAGE = {
       },
       {
         name: "PSC and government exam coaching",
-        pitch: "Handle batch-wise fees and send due reminders automatically.",
+        pitch: "Handle batch-wise fees and send staff-triggered due follow-ups from one workspace.",
         alt: "fee management software for PSC coaching centres",
       },
       {

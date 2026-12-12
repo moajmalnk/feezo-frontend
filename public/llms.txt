@@ -119,8 +119,19 @@ A: No. It is aimed at schools, academies, tuition centres, and coaching institut
 - [Features](https://www.feezo.app/features): Fees, receipts, reminders, reports
 - [School Fee Management (Pillar)](https://www.feezo.app/features/school-fee-management): Automated fee collection, UPI pay links, receipts and WhatsApp reminders
 - [School Accounting (Pillar)](https://www.feezo.app/features/school-accounting): Double-entry chart of accounts, expenses, GSTIN, Trial Balance, P&L and audit trail
+- [Solutions hub](https://www.feezo.app/solutions): Board, state and institute fee-office solutions
 - [Kerala Schools (Pillar)](https://www.feezo.app/solutions/kerala-schools): Fee management software for Kerala CBSE, ICSE, State syllabus schools and madrasas
+- [CBSE Schools](https://www.feezo.app/solutions/cbse-schools): CBSE fee management and mandatory public disclosure fee-structure software
+- [Tamil Nadu Schools](https://www.feezo.app/solutions/tamil-nadu-schools): Fee software for Tamil Nadu Matriculation and CBSE schools
+- [Karnataka Schools](https://www.feezo.app/solutions/karnataka-schools): Fee collection and accounting software for Karnataka schools
+- [Tuition and coaching centres](https://www.feezo.app/solutions/tuition-and-coaching-centres): Fee and installment software for coaching institutes and academies
+- [Compare hub](https://www.feezo.app/compare): Feezo vs Excel, Tally and legacy school ERPs
+- [Feezo vs Excel](https://www.feezo.app/compare/feezo-vs-excel): Feezo vs Excel and manual fee registers
+- [Feezo vs Tally](https://www.feezo.app/compare/feezo-vs-tally): Feezo vs Tally Prime for school fee collection and accounting
+- [Feezo vs traditional ERP](https://www.feezo.app/compare/feezo-vs-traditional-erp): Feezo vs heavy legacy school ERPs
 - [Free Fee Reminder Generator](https://www.feezo.app/tools/fee-reminder-generator): Interactive WhatsApp, SMS and Email fee reminder message generator for school offices
+- [Late-fee calculator](https://www.feezo.app/tools/late-fee-calculator): School late-fee and installment fine calculator for India
+- [Fee collection rate calculator](https://www.feezo.app/tools/fee-collection-rate-calculator): Collection rate, DSO and overdue cash-flow calculator
 - [Setup](https://www.feezo.app/setup): Getting started
 - [Pricing](https://www.feezo.app/pricing): Plans and 14-day trial
 - [Where we serve](https://www.feezo.app/where-we-serve): India and Gulf location hub

@@ -1,0 +1,550 @@
+{
+  "updated": "2026-12-12",
+  "hub": {
+    "path": "/solutions",
+    "crumb": "Solutions",
+    "title": "School Fee Software Solutions by Board, State and Institute | Feezo",
+    "description": "Feezo solutions for Kerala, CBSE, Tamil Nadu, Karnataka schools and tuition or coaching centres. Local fee cycles, compliance notes and office workflows.",
+    "h1": "School Fee Software Solutions for Indian Boards, States and Institutes",
+    "lead": "Each solution page covers a real operating pattern: board disclosure, state fee norms, installment calendars and how a small office collects INR fees without a second ledger.",
+    "faq": {
+      "h2": "How to use the Feezo solutions hub",
+      "items": [
+        {
+          "q": "Is the Kerala solutions page the same as the Kerala location page?",
+          "a": "No. /solutions/kerala-schools is the regional product pillar. /school-fee-management-software-kerala is the geo and currency location page. Both stay live and link to each other."
+        },
+        {
+          "q": "Do CBSE schools need a different fee setup from State schools?",
+          "a": "The software is the same. CBSE offices often need a published fee structure for mandatory public disclosure. State schools follow their own fee-regulation calendar. Feezo lets you keep class-wise heads that match what you publish."
+        },
+        {
+          "q": "Can a tuition centre use the school solutions pages?",
+          "a": "Yes. Tuition and coaching centres usually bill by batch and installment rather than a school term. Use the tuition and coaching solutions page for that pattern."
+        }
+      ]
+    }
+  },
+  "pages": {
+    "kerala-schools": {
+      "slug": "kerala-schools",
+      "key": "keralaSchools",
+      "path": "/solutions/kerala-schools",
+      "parentCrumb": { "label": "Where We Serve", "href": "/where-we-serve" },
+      "crumb": "Kerala Schools",
+      "title": "School Fee Management Software for Kerala CBSE, ICSE & State Schools | Feezo",
+      "description": "Built in Malappuram, Kerala for CBSE, ICSE, State syllabus schools, madrasas and tuition centres. Collect INR fees via UPI, send WhatsApp reminders and run school accounts.",
+      "eyebrow": "Regional Pillar · Kerala Education Institutions",
+      "h1": "School Fee Management Software for Kerala CBSE, ICSE & State Schools",
+      "answerCapsule": "Built in Malappuram by MAC ADZ, Feezo is tailored for Kerala's CBSE, ICSE and State board schools, aided/unaided institutions, madrasas and tuition centres — supporting monthly and term INR fee cycles, WhatsApp parent reminders, Cashfree UPI payments and Malayalam + English support.",
+      "roiDefaults": {
+        "students": 500,
+        "monthlyFeeInr": 1500,
+        "lateRatePct": 25,
+        "headline": "Estimate monthly collection gains for your Kerala school"
+      },
+      "highlights": [
+        {
+          "title": "Built in Malappuram with Malayalam & English support",
+          "body": "Talk directly to our Kerala onboarding and support team on WhatsApp or phone — Mon–Sat, 9:30 AM to 6:30 PM IST."
+        },
+        {
+          "title": "Fits Kerala CBSE, ICSE, State & madrasa fee cycles",
+          "body": "Handle monthly tuition, term fees, bus fees by route, exam fees and sibling concessions without custom coding."
+        },
+        {
+          "title": "Works for NRI parents in the Gulf too",
+          "body": "Parents working in UAE, Saudi Arabia, Qatar or Oman can view dues in the parent app and pay online with instant receipts."
+        },
+        {
+          "title": "Simple enough for a 1-person school office",
+          "body": "No IT department needed. Staff record counter cash, UPI or bank transfers in seconds and print or WhatsApp receipts."
+        }
+      ],
+      "complianceNotes": {
+        "h2": "Kerala office notes for fee cycles and parent follow-up",
+        "intro": "Kerala schools mix State, CBSE and ICSE calendars, plus madrasa and tuition batches. The fee office still has to publish what it charges, collect in INR and answer parents who may be working in the Gulf.",
+        "items": [
+          {
+            "title": "Aided, unaided and self-financing fee patterns",
+            "body": "Unaided and self-financing schools usually set their own class-wise fee heads. Aided institutions still need a clean receipt trail for management collections that sit beside government grants. Keep each head separate so a bus fee never hides inside tuition."
+          },
+          {
+            "title": "Term, monthly and Onam or exam extras",
+            "body": "Many Kerala offices collect monthly tuition plus term or annual charges, then add exam, PTA or tour amounts later. Configure those as distinct fee heads so a parent statement shows what is due this month versus what is due this term."
+          },
+          {
+            "title": "NRI parents and Gulf remittances",
+            "body": "When a parent pays from the UAE or Saudi Arabia, the office still needs an INR receipt and a remaining balance. Parent-app dues plus a Cashfree pay link reduce the cycle of screenshots and phone calls across time zones."
+          }
+        ]
+      },
+      "comparison": {
+        "h2": "Paper Registers vs. Heavy National ERPs vs. Feezo for Kerala Schools",
+        "intro": "Why schools across Malappuram, Kozhikode, Thrissur, Ernakulam, Kannur and Thiruvananthapuram choose Feezo.",
+        "columns": ["Capability", "Paper Receipt Books & Excel", "Heavy National ERP", "Feezo (Built in Kerala)"],
+        "rows": [
+          ["Local onboarding & support", "None", "Ticket queue, Hindi/English call centre", "Direct Malappuram team (Malayalam & English)"],
+          ["WhatsApp parent communication", "Manual group messages & calls", "Paid SMS packs, low open rate", "1-click WhatsApp fee reminders + pay links"],
+          ["Transport / bus fee tracking", "Separate bus register per route", "Complex transport module", "Built-in route-wise bus fee tracking"],
+          ["NRI parent access (GCC)", "Parents call office for balance", "Clunky desktop portal", "Clean Android & iOS parent app"],
+          ["School accounts & expenses", "Manual cash book + Tally", "Disconnected from fee counter", "Built-in expenses, cash position & P&L"],
+          ["Pricing for Kerala schools", "Staff hours + missing receipts", "High per-student annual lock-in", "Transparent plans from ₹899 / month"]
+        ]
+      },
+      "cluster": {
+        "h2": "Guides for Kerala & Indian School Offices",
+        "intro": "Read our practical playbooks on choosing fee software in India, setting up in one day and managing multi-branch academies.",
+        "category": "Getting Started",
+        "keywords": ["india", "setup", "tuition", "transport", "price", "receipt", "fee collection", "parent"]
+      },
+      "faq": {
+        "h2": "Frequently asked questions from Kerala schools",
+        "items": [
+          {
+            "q": "Where is the Feezo team based in Kerala?",
+            "a": "Feezo is built and supported by MAC ADZ in Malappuram, Kerala. Our support team assists schools across all 14 districts of Kerala via WhatsApp, phone and online screen-share."
+          },
+          {
+            "q": "Does Feezo work for CBSE, ICSE, Kerala State syllabus schools and madrasas?",
+            "a": "Yes. You can define any combination of classes, divisions, batches, monthly or term fee heads, transport routes and concessions."
+          },
+          {
+            "q": "Can NRI parents in the UAE or Saudi Arabia check dues and pay?",
+            "a": "Yes. Parents anywhere in the world can log into the Feezo Android or iOS app to view fee statements, receive WhatsApp reminders and download digital receipts."
+          },
+          {
+            "q": "What is the starting price for a Kerala school?",
+            "a": "Feezo plans start at ₹899/month (or ₹9,499/year) with a free 14-day trial so your office can test it with real student data before committing."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Modernise your Kerala school office in one day",
+        "body": "Start a 14-day free trial or message our Malappuram team on WhatsApp for a quick Malayalam or English walkthrough."
+      },
+      "relatedLinks": [
+        { "href": "/school-fee-management-software-kerala", "label": "Kerala Location Overview" },
+        { "href": "/features/school-fee-management", "label": "Automated Fee Collection" },
+        { "href": "/features/school-accounting", "label": "School Accounting & Audit" },
+        { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" }
+      ]
+    },
+    "cbse-schools": {
+      "slug": "cbse-schools",
+      "key": "cbseSchools",
+      "path": "/solutions/cbse-schools",
+      "parentCrumb": { "label": "Solutions", "href": "/solutions" },
+      "crumb": "CBSE Schools",
+      "title": "CBSE School Fee Management & Public Disclosure Fee Software | Feezo",
+      "description": "CBSE school fee management software for Indian CBSE offices. Keep class-wise fee structures ready for mandatory public disclosure, collect UPI, issue receipts and track dues.",
+      "eyebrow": "Board solution · CBSE fee office",
+      "h1": "CBSE School Fee Management and Mandatory Public Disclosure Fee Structure Software",
+      "answerCapsule": "CBSE schools must keep a clear, class-wise fee structure that matches what they publish for mandatory public disclosure. Feezo stores those heads, collects INR fees, issues numbered receipts and shows pending dues without a second Excel file for the website notice.",
+      "roiDefaults": {
+        "students": 700,
+        "monthlyFeeInr": 2800,
+        "lateRatePct": 18,
+        "headline": "Estimate collection gains for your CBSE school office"
+      },
+      "highlights": [
+        {
+          "title": "Class-wise fee heads that match the published structure",
+          "body": "Set tuition, admission, annual, exam, transport and optional activity heads per class so the office ledger matches the disclosure table parents already saw."
+        },
+        {
+          "title": "SARAS and affiliation paperwork still needs clean numbers",
+          "body": "CBSE affiliation and SARAS updates ask schools to keep fee information consistent. A live class-wise structure reduces the scramble when the website notice and the counter disagree."
+        },
+        {
+          "title": "Term plus monthly collection in one student ledger",
+          "body": "Many CBSE schools bill monthly tuition and still collect annual or term charges in April or at admission. Feezo tracks both without mixing the balances."
+        },
+        {
+          "title": "Parent receipts after every UPI or counter payment",
+          "body": "Parents paying online through Cashfree, or at the counter, receive a numbered PDF receipt they can keep for reimbursement or records."
+        }
+      ],
+      "complianceNotes": {
+        "h2": "CBSE fee disclosure and office compliance notes",
+        "intro": "CBSE affiliation bye-laws expect schools to disclose the fee structure. The practical office job is to publish one structure and collect exactly that structure.",
+        "items": [
+          {
+            "title": "Mandatory public disclosure of the fee structure",
+            "body": "CBSE schools publish fee details on the school website as part of mandatory public disclosure. Keep tuition, admission, annual charges, transport and any optional heads listed by class. If the counter charges a different amount, parents and inspectors notice immediately."
+          },
+          {
+            "title": "SARAS affiliation records",
+            "body": "SARAS is CBSE’s school affiliation system. Affiliation and extension filings ask for school particulars that should stay consistent with the published fee notice. Feezo does not file SARAS for you. It keeps the live fee heads and receipts the office uses every day."
+          },
+          {
+            "title": "No hidden heads after the notice goes up",
+            "body": "If the school later adds a tour, lab or exam charge, record it as its own fee head and update the published notice. Do not bury the new amount inside a miscellaneous column on a spreadsheet."
+          }
+        ]
+      },
+      "comparison": {
+        "h2": "CBSE disclosure sheet vs generic ERP vs Feezo",
+        "intro": "CBSE offices need the published fee table, the counter and the parent statement to tell the same story.",
+        "columns": ["Capability", "Website PDF + Excel", "Generic school ERP", "Feezo"],
+        "rows": [
+          ["Class-wise published fee heads", "PDF on the site, different sheet at the counter", "Possible, but buried in setup screens", "Live class fee structures the office actually collects"],
+          ["Admission and annual charges", "Separate workbook each April", "Often a custom module", "Distinct fee heads with due dates"],
+          ["Parent proof of payment", "Handwritten or Excel receipt", "Portal receipt, quality varies", "Numbered PDF receipt after cash or UPI"],
+          ["Pending dues before exams", "Manual defaulter list", "Report that staff rarely open", "Live pending list by class"],
+          ["Transport alongside tuition", "Second register", "Transport module add-on", "Route-wise bus fee head"],
+          ["Monthly software cost", "Staff hours", "Implementation plus annual lock-in", "From ₹899 / month"]
+        ]
+      },
+      "cluster": {
+        "h2": "Guides for CBSE fee offices",
+        "intro": "Playbooks on choosing fee software in India, issuing online receipts and setting up a school office in one day.",
+        "category": "Fee Collection",
+        "keywords": ["cbse", "india", "fee", "receipt", "software", "parent", "setup", "disclosure"]
+      },
+      "faq": {
+        "h2": "CBSE school fee software FAQ",
+        "items": [
+          {
+            "q": "Does Feezo file CBSE SARAS or mandatory public disclosure for the school?",
+            "a": "No. The school remains responsible for SARAS filings and the website disclosure. Feezo keeps the class-wise fee structure, collections and receipts the office uses so those numbers stay consistent."
+          },
+          {
+            "q": "Can we publish one fee table and collect a different amount in Feezo?",
+            "a": "You can, but you should not. Set Feezo heads to match the published structure. If a concession applies, record it as a concession on that student rather than a silent change to the class fee."
+          },
+          {
+            "q": "Does Feezo support CBSE schools outside Kerala?",
+            "a": "Yes. Feezo is built for Indian schools. Kerala is the home team; CBSE offices elsewhere in India use the same INR fee, receipt and accounts workflow."
+          },
+          {
+            "q": "Can parents see the same fee heads the school published?",
+            "a": "Parents see their student’s dues and receipts in the parent app. Keep the published notice aligned with the heads you configure in Feezo."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Collect the fee structure you already published",
+        "body": "Start a 14-day trial with your CBSE class list and fee heads. Issue the first receipt without rebuilding the disclosure table in Excel."
+      },
+      "relatedLinks": [
+        { "href": "/solutions", "label": "All solutions" },
+        { "href": "/solutions/kerala-schools", "label": "Kerala schools" },
+        { "href": "/features/school-fee-management", "label": "Automated fee collection" },
+        { "href": "/compare/feezo-vs-excel", "label": "Feezo vs Excel" }
+      ]
+    },
+    "tamil-nadu-schools": {
+      "slug": "tamil-nadu-schools",
+      "key": "tamilNaduSchools",
+      "path": "/solutions/tamil-nadu-schools",
+      "parentCrumb": { "label": "Solutions", "href": "/solutions" },
+      "crumb": "Tamil Nadu Schools",
+      "title": "School Fee Management Software for Tamil Nadu Matriculation & CBSE | Feezo",
+      "description": "School fee management software for Tamil Nadu Matriculation and CBSE schools. Track term installments, fee-regulation committee norms, UPI collections, receipts and dues.",
+      "eyebrow": "State solution · Tamil Nadu",
+      "h1": "School Fee Management Software for Tamil Nadu Matriculation and CBSE Schools",
+      "answerCapsule": "Tamil Nadu Matriculation and CBSE offices collect tuition in term installments and must stay inside state fee-regulation norms. Feezo tracks those installments, issues receipts and shows pending dues so the office is not rebuilding the committee fee sheet every quarter.",
+      "roiDefaults": {
+        "students": 650,
+        "monthlyFeeInr": 2400,
+        "lateRatePct": 20,
+        "headline": "Estimate installment collection gains for your Tamil Nadu school"
+      },
+      "highlights": [
+        {
+          "title": "Term installment plans used by Matriculation schools",
+          "body": "Split the approved annual fee into the installments your office actually collects, with a due date on each installment rather than one lump sum."
+        },
+        {
+          "title": "Matriculation and CBSE on the same campus",
+          "body": "Many Tamil Nadu campuses run both streams. Keep separate class lists and fee heads so a Matriculation Term 1 installment never posts to a CBSE monthly plan."
+        },
+        {
+          "title": "Fee committee amounts stay visible",
+          "body": "When the Tamil Nadu fee determination or regulation process sets a ceiling, configure that approved amount as the class fee. Concessions stay on the student, not as a silent class-fee edit."
+        },
+        {
+          "title": "Tamil and English office support from the Feezo team",
+          "body": "Onboarding is remote from Malappuram. Staff can collect cash or UPI, print a receipt and follow up with parents without a local server."
+        }
+      ],
+      "complianceNotes": {
+        "h2": "Tamil Nadu fee-regulation and installment notes",
+        "intro": "Tamil Nadu private schools work under state fee norms. The software cannot decide the approved fee. It can keep the approved installment calendar honest at the counter.",
+        "items": [
+          {
+            "title": "Private Schools Fee Determination / regulation committee",
+            "body": "Tamil Nadu has used a fee determination committee process for private schools. Offices should collect the approved fee and keep receipts that match that approval. Confirm the current government order for your school category before you change a class fee."
+          },
+          {
+            "title": "Matriculation term installments",
+            "body": "Matriculation schools commonly collect in two or three term installments, plus admission or special fees where permitted. Put each installment on its own due date so a parent who paid Term 1 is not shown as a full-year defaulter."
+          },
+          {
+            "title": "CBSE monthly plus annual charges",
+            "body": "CBSE schools in Tamil Nadu often mix monthly tuition with annual charges at the start of the year. Keep those heads separate so a monthly reminder does not include the annual amount twice."
+          }
+        ]
+      },
+      "comparison": {
+        "h2": "Tamil Nadu fee office: registers vs ERP vs Feezo",
+        "intro": "The hard part is not the receipt. It is keeping term installments, approved fees and pending dues in one list.",
+        "columns": ["Capability", "Term registers and Excel", "Heavy ERP", "Feezo"],
+        "rows": [
+          ["Term installment tracking", "One column per term, easy to overwrite", "Possible after long setup", "Installment heads with due dates"],
+          ["Approved class fee", "Copied from the committee sheet by hand", "Configured by a partner", "Class fee heads the office can audit"],
+          ["Matriculation + CBSE campus", "Two workbooks", "Two academic structures", "Separate classes and fee heads in one workspace"],
+          ["Parent installment receipt", "Paper book", "Portal, if enabled", "Numbered PDF after cash or UPI"],
+          ["Pending list before the next term", "Manual calling sheet", "Report module", "Live dues by class and installment"],
+          ["Go-live time", "Immediate, then drift", "Weeks", "About one working day"]
+        ]
+      },
+      "cluster": {
+        "h2": "Guides for Tamil Nadu and Indian school offices",
+        "intro": "Read how Indian schools replace registers, send fee reminders and keep receipts parents can trust.",
+        "category": "Fee Collection",
+        "keywords": ["tamil", "india", "installment", "term", "fee", "receipt", "parent", "school"]
+      },
+      "faq": {
+        "h2": "Tamil Nadu school fee software FAQ",
+        "items": [
+          {
+            "q": "Does Feezo set the Tamil Nadu committee fee for us?",
+            "a": "No. The school and the applicable state fee process decide the approved fee. Feezo stores that approved amount, the installment dates and the receipts."
+          },
+          {
+            "q": "Can we run Matriculation term fees and CBSE monthly fees in one Feezo workspace?",
+            "a": "Yes. Create separate classes or batches and give each its own fee heads. Reports can still show the whole campus."
+          },
+          {
+            "q": "How should we record a parent who paid only the first installment?",
+            "a": "Record the payment against that installment. The remaining installments stay pending with their own due dates, so reminders stay specific."
+          },
+          {
+            "q": "Is Feezo only for Kerala schools?",
+            "a": "No. Feezo is built in Malappuram and used by Indian schools, academies and tuition centres. Tamil Nadu offices use the same INR workflow."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Put Tamil Nadu term installments on one dues list",
+        "body": "Start a 14-day trial with your Matriculation or CBSE class fees. See pending installments without rebuilding the Excel term sheet."
+      },
+      "relatedLinks": [
+        { "href": "/solutions", "label": "All solutions" },
+        { "href": "/solutions/cbse-schools", "label": "CBSE schools" },
+        { "href": "/tools/late-fee-calculator", "label": "Late-fee calculator" },
+        { "href": "/pricing", "label": "Plans and pricing" }
+      ]
+    },
+    "karnataka-schools": {
+      "slug": "karnataka-schools",
+      "key": "karnatakaSchools",
+      "path": "/solutions/karnataka-schools",
+      "parentCrumb": { "label": "Solutions", "href": "/solutions" },
+      "crumb": "Karnataka Schools",
+      "title": "School Fee Collection & Accounting Software for Karnataka Schools | Feezo",
+      "description": "School fee collection and accounting software for Karnataka schools. Track unaided-school fee heads, term collections, UPI receipts, dues and cash position in INR.",
+      "eyebrow": "State solution · Karnataka",
+      "h1": "School Fee Collection and Accounting Software for Karnataka Schools",
+      "answerCapsule": "Karnataka unaided schools collect tuition, term and transport fees under state fee norms and still need a clean receipt trail. Feezo records those heads, Cashfree UPI or counter payments, pending dues and school accounts so Bengaluru and district offices are not splitting fees from the cash book.",
+      "roiDefaults": {
+        "students": 700,
+        "monthlyFeeInr": 2600,
+        "lateRatePct": 16,
+        "headline": "Estimate collection and accounts gains for your Karnataka school"
+      },
+      "highlights": [
+        {
+          "title": "Unaided-school fee heads with a receipt for every collection",
+          "body": "Set the fee heads your school is allowed to collect, then issue a numbered receipt for cash, UPI or bank transfer."
+        },
+        {
+          "title": "Term and annual collections common in Karnataka private schools",
+          "body": "Many offices collect a large share at admission or term start, then chase the balance. Keep the remaining installment visible instead of marking the student paid."
+        },
+        {
+          "title": "Bengaluru multi-branch academies and district schools",
+          "body": "Premium and above support multiple branches. A district school can start on a single workspace and add a branch later."
+        },
+        {
+          "title": "School accounts beside the fee counter",
+          "body": "Fee income and day-to-day expenses post into school accounts so the principal can see cash position without waiting for a Tally close."
+        }
+      ],
+      "complianceNotes": {
+        "h2": "Karnataka fee-regulation and unaided-school notes",
+        "intro": "Karnataka private unaided schools have faced fee regulation through state committees and court directions. The office still has to collect, receipt and account for every rupee.",
+        "items": [
+          {
+            "title": "Fee regulation committee norms",
+            "body": "Karnataka has used fee regulation committees and related government orders for private unaided schools. Collect only the heads your school is permitted to charge, and keep the class-wise structure documented. Confirm the current order for your school type before changing fees."
+          },
+          {
+            "title": "Capitation and unofficial collections",
+            "body": "Do not record unofficial amounts as miscellaneous income. If a payment is a permitted fee, it needs a receipt and a student ledger. Feezo is built for that official trail."
+          },
+          {
+            "title": "Transport, term and optional activity heads",
+            "body": "Bengaluru and other city schools often bill transport by route and term fees by installment. Separate heads keep a transport defaulter distinct from a tuition defaulter when you send reminders."
+          }
+        ]
+      },
+      "comparison": {
+        "h2": "Karnataka fee counter: cash book vs ERP vs Feezo",
+        "intro": "Karnataka offices usually need both a fee ledger and a school cash position. Splitting those across Excel and Tally is where receipts go missing.",
+        "columns": ["Capability", "Cash book + Excel", "Legacy ERP", "Feezo"],
+        "rows": [
+          ["Unaided-school fee heads", "Typed each year", "Configured in a long setup", "Class fee heads with receipts"],
+          ["Term balance after admission collection", "Easy to mark fully paid", "Depends on module setup", "Remaining installment stays pending"],
+          ["UPI at the counter or from home", "Screenshot folder", "Gateway add-on", "Cashfree UPI with automatic receipt"],
+          ["Cash position for the principal", "Month-end Tally", "Finance module apart from fees", "Live income, expenses and cash book"],
+          ["Multi-branch Bengaluru academy", "One file per branch", "Per-campus licence", "Multi-branch on Premium and above"],
+          ["Starting cost", "Staff time", "High annual contract", "From ₹899 / month"]
+        ]
+      },
+      "cluster": {
+        "h2": "Guides for Karnataka and Indian school accounts",
+        "intro": "Playbooks on fee collection, receipts, mini ERP accounts and choosing software in India.",
+        "category": "Digital Receipts",
+        "keywords": ["karnataka", "accounts", "receipt", "cash", "fee", "india", "mini erp", "tally"]
+      },
+      "faq": {
+        "h2": "Karnataka school fee software FAQ",
+        "items": [
+          {
+            "q": "Does Feezo decide Karnataka fee committee amounts?",
+            "a": "No. The school follows the applicable state norms and orders. Feezo records the fee heads, collections and receipts the office is allowed to run."
+          },
+          {
+            "q": "Can a Bengaluru school collect term fees and monthly fees together?",
+            "a": "Yes. Configure each as its own fee head with its own due date. A parent who paid the term amount can still have monthly tuition pending."
+          },
+          {
+            "q": "Does Feezo help with school accounting as well as collection?",
+            "a": "Yes. Feezo includes income, expenses, cash position and financial reports so the fee counter and the cash book are not two systems."
+          },
+          {
+            "q": "Can parents pay from outside Karnataka?",
+            "a": "Yes. Parents can use the parent app and Cashfree UPI, card or net banking when Parent Pay is enabled, then download the receipt."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Run the Karnataka fee counter and cash book together",
+        "body": "Start a 14-day trial with your class fees and opening dues. See receipts and pending balances on day one."
+      },
+      "relatedLinks": [
+        { "href": "/solutions", "label": "All solutions" },
+        { "href": "/features/school-accounting", "label": "School accounting" },
+        { "href": "/compare/feezo-vs-tally", "label": "Feezo vs Tally" },
+        { "href": "/tools/fee-collection-rate-calculator", "label": "Collection-rate calculator" }
+      ]
+    },
+    "tuition-and-coaching-centres": {
+      "slug": "tuition-and-coaching-centres",
+      "key": "tuitionAndCoaching",
+      "path": "/solutions/tuition-and-coaching-centres",
+      "parentCrumb": { "label": "Solutions", "href": "/solutions" },
+      "crumb": "Tuition and coaching",
+      "title": "Fee & Installment Software for Coaching Institutes & Academies | Feezo",
+      "description": "Fee and installment management software for tuition centres, coaching institutes and academies. Batch fees, mid-year joins, UPI receipts, dues and parent reminders.",
+      "eyebrow": "Institute solution · Tuition and coaching",
+      "h1": "Fee and Installment Management Software for Coaching Institutes and Academies",
+      "answerCapsule": "Tuition and coaching centres bill by batch, course and installment, not a school term. Feezo tracks join dates, remaining installments, UPI receipts and pending dues so a centre can add a student mid-month without rebuilding the fee sheet.",
+      "roiDefaults": {
+        "students": 300,
+        "monthlyFeeInr": 3500,
+        "lateRatePct": 28,
+        "headline": "Estimate installment collection gains for your coaching centre"
+      },
+      "highlights": [
+        {
+          "title": "Batch and course fee heads",
+          "body": "Create batches for NEET, JEE, language, music or school tuition and give each batch its own fee and installment plan."
+        },
+        {
+          "title": "Mid-year and mid-month joins",
+          "body": "A student who joins in week three should not be billed as if they started on day one unless that is your policy. Record the agreed amount and remaining installments on that student."
+        },
+        {
+          "title": "Installments with their own due dates",
+          "body": "Split a course fee into two or three installments. Reminders then mention the installment that is actually due, not the full course price."
+        },
+        {
+          "title": "Receipts parents can forward for reimbursement",
+          "body": "Issue a numbered PDF receipt after cash or Cashfree UPI so a working parent has proof the same day."
+        }
+      ],
+      "complianceNotes": {
+        "h2": "Tuition and coaching fee-pattern notes",
+        "intro": "Coaching centres are not CBSE schools, but parents still expect a written fee, a receipt and a remaining balance. Most disputes start when a mid-batch join is billed from a generic sheet.",
+        "items": [
+          {
+            "title": "Course fee versus monthly tuition",
+            "body": "A crash course may be one or two installments. School tuition batches are often monthly. Do not force both into a single monthly school-fee template."
+          },
+          {
+            "title": "Seat booking and refundable deposits",
+            "body": "If you take a booking amount, record it as its own receipt and show whether it adjusts the first installment. Keep refunds as refunds, not as negative fee heads with no trail."
+          },
+          {
+            "title": "Multiple centres or evening batches",
+            "body": "A founder running two localities can use multi-branch on Premium and above. A single centre can stay on one workspace and still separate morning and evening batches."
+          }
+        ]
+      },
+      "comparison": {
+        "h2": "Coaching fee desk: notebook vs generic billing vs Feezo",
+        "intro": "Coaching centres lose money on missed installments and unclear join dates, not on a missing LMS.",
+        "columns": ["Capability", "Notebook and UPI screenshots", "Generic billing app", "Feezo"],
+        "rows": [
+          ["Batch-wise fee", "Separate page per batch", "Invoice per student, weak batch view", "Batch and course fee heads"],
+          ["Mid-month join", "Handwritten adjustment", "Manual credit note", "Student-level amount and remaining installments"],
+          ["Installment reminders", "Owner WhatsApp at night", "Email invoice", "Office reminders; WhatsApp on Enterprise"],
+          ["Same-day receipt", "Photo of a slip", "PDF invoice", "Numbered fee receipt"],
+          ["Pending list by batch", "Owner memory", "Unpaid invoice filter", "Live dues by batch"],
+          ["Monthly cost", "Owner evenings", "Per-invoice or seat pricing", "From ₹899 / month"]
+        ]
+      },
+      "cluster": {
+        "h2": "Guides for tuition centres and academies",
+        "intro": "Read how tuition centres collect fees, send reminders and stop chasing payments.",
+        "category": "Fee Collection",
+        "keywords": ["tuition", "coaching", "academy", "installment", "batch", "fee", "reminder", "parent"]
+      },
+      "faq": {
+        "h2": "Tuition and coaching fee software FAQ",
+        "items": [
+          {
+            "q": "Is Feezo only for schools, or can a coaching institute use it?",
+            "a": "Feezo is built for schools, tuition centres, coaching institutes and academies. Create batches instead of school divisions and set the fee plan that batch actually pays."
+          },
+          {
+            "q": "Can we collect a course fee in installments?",
+            "a": "Yes. Split the course fee into installment heads with due dates. Record each payment against the installment that was due."
+          },
+          {
+            "q": "What happens when a student joins after the batch has started?",
+            "a": "Admit the student to the batch and set the agreed fee or remaining installments. Do not copy the full-term amount unless that is your written policy."
+          },
+          {
+            "q": "Can parents pay by UPI without visiting the centre?",
+            "a": "When Parent Pay is enabled, parents can pay with Cashfree using UPI, card or net banking and receive a receipt. Confirm this on your plan before you promise it to parents."
+          }
+        ]
+      },
+      "cta": {
+        "h2": "Stop running coaching fees from a notebook",
+        "body": "Start a 14-day trial with one batch. Add installments, collect a UPI payment and send the receipt the same day."
+      },
+      "relatedLinks": [
+        { "href": "/solutions", "label": "All solutions" },
+        { "href": "/blog/fee-management-software-for-tuition-centres", "label": "Tuition centre fee guide" },
+        { "href": "/who-is-feezo-for", "label": "Who Feezo is for" },
+        { "href": "/tools/late-fee-calculator", "label": "Late-fee calculator" }
+      ]
+    }
+  }
+}

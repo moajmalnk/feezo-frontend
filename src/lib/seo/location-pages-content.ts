@@ -88,7 +88,8 @@ export type LocationCountryPage = {
       | "/why-feezo"
       | "/who-is-feezo-for"
       | "/contact"
-      | "/where-we-serve";
+      | "/where-we-serve"
+      | "/solutions/kerala-schools";
     label: string;
   }[];
 };
@@ -427,6 +428,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       { to: "/setup", label: "Setup" },
       { to: "/who-is-feezo-for", label: "Who Feezo is for" },
       { to: "/where-we-serve", label: "Where we serve" },
+      { to: "/solutions/kerala-schools", label: "Kerala schools solution" },
       { to: "/contact", label: "Contact" },
     ],
   },

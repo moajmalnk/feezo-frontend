@@ -16,6 +16,8 @@ const SITE = "https://www.feezo.app";
 const ENTITIES = JSON.parse(await readFile(path.join(root, "src/lib/seo/entity-graph.json"), "utf8"));
 const TRUST_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/trust-pages-content.json"), "utf8"));
 const PILLAR_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/pillar-pages-content.json"), "utf8"));
+const SOLUTIONS = JSON.parse(await readFile(path.join(root, "src/lib/seo/solutions-content.json"), "utf8"));
+const COMPARE = JSON.parse(await readFile(path.join(root, "src/lib/seo/compare-pages-content.json"), "utf8"));
 const ORG_ID = ENTITIES.organization["@id"];
 const WEBSITE_ID = ENTITIES.website["@id"];
 const SOFTWARE_ID = ENTITIES.software["@id"];
@@ -1238,7 +1240,7 @@ function locationCountryBody(page) {
   <p style="margin:0.75rem 0 0;color:#3f3f46">Institutions still face handwritten receipts, scattered spreadsheets, late follow-ups and slow management reports.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.helpsH2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo keeps fee structures, collection, digital receipts, dues tracking, reminders, reports and cash position in one system.</p>
-  <p style="margin:0.75rem 0 0"><a href="/features">Features</a> · <a href="/product">Product</a> · <a href="/who-is-feezo-for">Who Feezo is for</a></p>
+  <p style="margin:0.75rem 0 0"><a href="/features">Features</a> · <a href="/product">Product</a> · <a href="/who-is-feezo-for">Who Feezo is for</a>${page.key === "kerala" ? ' · <a href="/solutions/kerala-schools">Kerala schools solution</a>' : ""}</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Set up in a day</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Add your classes or batches, enter your fee structure, add students and start recording payments. <a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions</h2>
@@ -1426,7 +1428,7 @@ function trustPageBody(page) {
 `);
 }
 
-function pillarPageSeo(page) {
+function pillarPageSeo(page, updated = PILLAR_PAGES.updated) {
   const canonical = `${SITE}${page.path}`;
   return {
     title: page.title,
@@ -1436,11 +1438,14 @@ function pillarPageSeo(page) {
     ogDescription: page.description,
     ogUrl: canonical,
     jsonLd: [
-      breadcrumbLd([
-        { name: "Feezo", path: "/" },
-        { name: page.parentCrumb.label, path: page.parentCrumb.href },
-        { name: page.crumb, path: page.path },
-      ]),
+      {
+        ...breadcrumbLd([
+          { name: "Feezo", path: "/" },
+          { name: page.parentCrumb.label, path: page.parentCrumb.href },
+          { name: page.crumb, path: page.path },
+        ]),
+        "@id": `${canonical}#breadcrumb`,
+      },
       {
         "@type": "WebPage",
         "@id": `${canonical}#webpage`,
@@ -1448,7 +1453,7 @@ function pillarPageSeo(page) {
         name: page.title,
         description: page.description,
         inLanguage: "en-IN",
-        dateModified: PILLAR_PAGES.updated,
+        dateModified: updated,
         isPartOf: { "@id": WEBSITE_ID },
         about: { "@id": SOFTWARE_ID },
         mainEntity: { "@id": SOFTWARE_ID },
@@ -1483,6 +1488,15 @@ function pillarPageBody(page) {
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     ${page.highlights.map((h) => `<li><strong>${esc(h.title)}:</strong> ${esc(h.body)}</li>`).join("\n    ")}
   </ul>
+  ${
+    page.complianceNotes
+      ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.complianceNotes.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.complianceNotes.intro)}</p>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
+    ${page.complianceNotes.items.map((item) => `<li><strong>${esc(item.title)}:</strong> ${esc(item.body)}</li>`).join("\n    ")}
+  </ul>`
+      : ""
+  }
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.comparison.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.comparison.intro)}</p>
   <table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem">
@@ -1555,6 +1569,178 @@ function feeReminderToolSeo() {
       },
     ],
   };
+}
+
+function hubPageSeo(hub, updated, crumbs) {
+  const canonical = `${SITE}${hub.path}`;
+  return {
+    title: hub.title,
+    description: hub.description,
+    canonical,
+    ogTitle: hub.title,
+    ogDescription: hub.description,
+    ogUrl: canonical,
+    jsonLd: [
+      { ...breadcrumbLd(crumbs), "@id": `${canonical}#breadcrumb` },
+      {
+        "@type": "CollectionPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: hub.title,
+        description: hub.description,
+        inLanguage: "en-IN",
+        dateModified: updated,
+        isPartOf: { "@id": WEBSITE_ID },
+        about: { "@id": SOFTWARE_ID },
+        publisher: { "@id": ORG_ID },
+      },
+      { ...faqPageLd(hub.faq.items), "@id": `${canonical}#faq` },
+    ],
+  };
+}
+
+function hubPageBody(hub, items) {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(hub.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(hub.lead)}</p>
+  <ul style="margin:1.25rem 0 0;padding-left:1.25rem">
+    ${items.map((item) => `<li><a href="${item.path}">${esc(item.h1)}</a> — ${esc(item.lead)}</li>`).join("\n    ")}
+  </ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(hub.faq.h2)}</h2>
+  ${hub.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+`);
+}
+
+function comparePageSeo(page) {
+  const canonical = `${SITE}${page.path}`;
+  return {
+    title: page.title,
+    description: page.description,
+    canonical,
+    ogTitle: page.title,
+    ogDescription: page.description,
+    ogUrl: canonical,
+    jsonLd: [
+      {
+        ...breadcrumbLd([
+          { name: "Feezo", path: "/" },
+          { name: "Compare", path: "/compare" },
+          { name: page.crumb, path: page.path },
+        ]),
+        "@id": `${canonical}#breadcrumb`,
+      },
+      {
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: page.title,
+        description: page.description,
+        inLanguage: "en-IN",
+        dateModified: COMPARE.updated,
+        isPartOf: { "@id": WEBSITE_ID },
+        about: { "@id": SOFTWARE_ID },
+        mainEntity: { "@id": SOFTWARE_ID },
+        publisher: { "@id": ORG_ID },
+      },
+      { ...faqPageLd(page.faq.items), "@id": `${canonical}#faq` },
+    ],
+  };
+}
+
+function comparePageBody(page) {
+  const ths = page.matrix.columns
+    .map((c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`)
+    .join("");
+  const trs = page.matrix.rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell, i) =>
+            i === 0
+              ? `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(cell)}</th>`
+              : `<td style="padding:0.5rem;border:1px solid #e2e8f0">${esc(cell)}</td>`,
+          )
+          .join("")}</tr>`,
+    )
+    .join("\n      ");
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(page.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46"><strong>Which is better for Indian schools?</strong> ${esc(page.verdict)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.matrix.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.matrix.intro)}</p>
+  <table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem">
+    <thead><tr>${ths}</tr></thead>
+    <tbody>
+      ${trs}
+    </tbody>
+  </table>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.whenToChoose.h2)}</h2>
+  <h3 style="margin:1rem 0 0;font-size:1rem">${esc(page.whenToChoose.chooseThemTitle)}</h3>
+  <ul style="margin:0.5rem 0 0;padding-left:1.25rem">${page.whenToChoose.chooseThem.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+  <h3 style="margin:1rem 0 0;font-size:1rem">${esc(page.whenToChoose.chooseFeezoTitle)}</h3>
+  <ul style="margin:0.5rem 0 0;padding-left:1.25rem">${page.whenToChoose.chooseFeezo.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.faq.h2)}</h2>
+  ${page.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <p style="margin:1.25rem 0 0">${page.relatedLinks.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>
+`);
+}
+
+function toolPageSeo({ pathName, title, description, crumb, faqs, appName, updated }) {
+  const canonical = `${SITE}${pathName}`;
+  return {
+    title,
+    description,
+    canonical,
+    ogTitle: title,
+    ogDescription: description,
+    ogUrl: canonical,
+    jsonLd: [
+      {
+        ...breadcrumbLd([
+          { name: "Feezo", path: "/" },
+          { name: crumb, path: pathName },
+        ]),
+        "@id": `${canonical}#breadcrumb`,
+      },
+      {
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: title,
+        description,
+        inLanguage: "en-IN",
+        dateModified: updated,
+        isPartOf: { "@id": WEBSITE_ID },
+        about: { "@id": `${canonical}#webapp` },
+        publisher: { "@id": ORG_ID },
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${canonical}#webapp`,
+        name: appName,
+        url: canonical,
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        browserRequirements: "Requires JavaScript",
+        inLanguage: "en-IN",
+        description,
+        isPartOf: { "@id": WEBSITE_ID },
+        publisher: { "@id": ORG_ID },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+      },
+      { ...faqPageLd(faqs), "@id": `${canonical}#faq` },
+    ],
+  };
+}
+
+function toolPageBody({ h1, lead, faqs, links }) {
+  return seoShell(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(lead)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions</h2>
+  ${faqs.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <p style="margin:1.25rem 0 0">${links.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>
+`);
 }
 
 function feeReminderToolBody() {
@@ -1658,11 +1844,165 @@ async function main() {
     trustPageSeo(TRUST_PAGES.editorialPolicy, "WebPage"),
     trustPageBody(TRUST_PAGES.editorialPolicy),
   );
-  for (const pillarKey of ["schoolFeeManagement", "schoolAccounting", "keralaSchools"]) {
+  for (const pillarKey of ["schoolFeeManagement", "schoolAccounting"]) {
     const pillar = PILLAR_PAGES[pillarKey];
     await writeRoute(base, pillar.path, pillarPageSeo(pillar), pillarPageBody(pillar));
   }
+  await writeRoute(
+    base,
+    "/solutions",
+    hubPageSeo(SOLUTIONS.hub, SOLUTIONS.updated, [
+      { name: "Feezo", path: "/" },
+      { name: SOLUTIONS.hub.crumb, path: "/solutions" },
+    ]),
+    hubPageBody(
+      SOLUTIONS.hub,
+      Object.values(SOLUTIONS.pages).map((page) => ({
+        path: page.path,
+        h1: page.h1,
+        lead: page.answerCapsule,
+      })),
+    ),
+  );
+  for (const page of Object.values(SOLUTIONS.pages)) {
+    await writeRoute(base, page.path, pillarPageSeo(page, SOLUTIONS.updated), pillarPageBody(page));
+  }
+  await writeRoute(
+    base,
+    "/compare",
+    hubPageSeo(COMPARE.hub, COMPARE.updated, [
+      { name: "Feezo", path: "/" },
+      { name: COMPARE.hub.crumb, path: "/compare" },
+    ]),
+    hubPageBody(
+      COMPARE.hub,
+      Object.values(COMPARE.pages).map((page) => ({
+        path: page.path,
+        h1: page.h1,
+        lead: page.verdict,
+      })),
+    ),
+  );
+  for (const page of Object.values(COMPARE.pages)) {
+    await writeRoute(base, page.path, comparePageSeo(page), comparePageBody(page));
+  }
   await writeRoute(base, "/tools/fee-reminder-generator", feeReminderToolSeo(), feeReminderToolBody());
+  await writeRoute(
+    base,
+    "/tools/late-fee-calculator",
+    toolPageSeo({
+      pathName: "/tools/late-fee-calculator",
+      title: "School Late-Fee and Installment Fine Calculator (India) | Feezo",
+      description:
+        "Free school late-fee calculator for Indian offices. Compute per-day, per-week or slab fines across term installments, then copy or WhatsApp the breakdown.",
+      crumb: "Late-fee calculator",
+      appName: "Feezo School Late-Fee and Installment Fine Calculator",
+      updated: "2026-12-12",
+      faqs: [
+        {
+          q: "How do Indian schools usually calculate late fees?",
+          a: "Most offices use a flat amount after the due date, a per-day or per-week fine, or slabs such as ₹50 after 7 days and ₹150 after 15 days. Publish the rule with the fee notice before you apply it.",
+        },
+        {
+          q: "Should a late fee apply to each installment separately?",
+          a: "Yes. If Term 1 is paid and Term 2 is late, fine only Term 2. Mixing installments is how parents dispute the total.",
+        },
+        {
+          q: "Can I share this breakdown on WhatsApp?",
+          a: "Yes. After you calculate, copy the summary or open WhatsApp with the same text. This tool does not send the message for you.",
+        },
+        {
+          q: "Does Feezo apply late-fee rules automatically?",
+          a: "Feezo tracks pending dues, due dates and parent reminders. Record any late fee your school policy allows as part of the student balance, then remind and receipt from the same workspace. Confirm current reminder channels on the pricing page.",
+        },
+      ],
+    }),
+    toolPageBody({
+      h1: "School Late-Fee and Installment Fine Calculator for India",
+      lead: "Enter each installment, due date and payment date. Choose a per-day, per-week or slab fine. Copy the breakdown for the parent or the office register — then automate reminders in Feezo.",
+      faqs: [
+        {
+          q: "How do Indian schools usually calculate late fees?",
+          a: "Most offices use a flat amount after the due date, a per-day or per-week fine, or slabs such as ₹50 after 7 days and ₹150 after 15 days. Publish the rule with the fee notice before you apply it.",
+        },
+        {
+          q: "Should a late fee apply to each installment separately?",
+          a: "Yes. If Term 1 is paid and Term 2 is late, fine only Term 2. Mixing installments is how parents dispute the total.",
+        },
+        {
+          q: "Can I share this breakdown on WhatsApp?",
+          a: "Yes. After you calculate, copy the summary or open WhatsApp with the same text. This tool does not send the message for you.",
+        },
+        {
+          q: "Does Feezo apply late-fee rules automatically?",
+          a: "Feezo tracks pending dues, due dates and parent reminders. Record any late fee your school policy allows as part of the student balance, then remind and receipt from the same workspace. Confirm current reminder channels on the pricing page.",
+        },
+      ],
+      links: [
+        { href: "/tools/fee-reminder-generator", label: "Fee reminder generator" },
+        { href: "/tools/fee-collection-rate-calculator", label: "Collection-rate calculator" },
+        { href: "/features/school-fee-management", label: "Automated fee collection" },
+      ],
+    }),
+  );
+  await writeRoute(
+    base,
+    "/tools/fee-collection-rate-calculator",
+    toolPageSeo({
+      pathName: "/tools/fee-collection-rate-calculator",
+      title: "School Fee Collection Rate, DSO and Cash-Flow Calculator | Feezo",
+      description:
+        "Free school fee collection efficiency calculator. Compute collection rate, days sales outstanding and working capital trapped in overdue fees, then copy or print the summary.",
+      crumb: "Collection-rate calculator",
+      appName: "Feezo School Fee Collection Rate and Cash-Flow Calculator",
+      updated: "2026-12-12",
+      faqs: [
+        {
+          q: "What is a school fee collection rate?",
+          a: "Collection rate is fees collected divided by fees billed for the same period, shown as a percentage. A 92% rate means ₹8 of every ₹100 billed is still outstanding.",
+        },
+        {
+          q: "How do we estimate days sales outstanding for school fees?",
+          a: "A simple office DSO is overdue fees divided by average daily billed fees. If you billed ₹30,00,000 in 100 days and ₹4,50,000 is overdue, DSO is about 15 days.",
+        },
+        {
+          q: "What does working capital trapped in overdue fees mean?",
+          a: "It is cash the school has already earned on paper but cannot spend because parents have not paid. Salaries, vendor bills and bus diesel still go out on time.",
+        },
+        {
+          q: "How does Feezo help raise collection rate?",
+          a: "Feezo shows live pending dues, numbered receipts and parent reminders. WhatsApp integration is on Enterprise. Start a trial and measure the same collection-rate formula after one fee cycle.",
+        },
+      ],
+    }),
+    toolPageBody({
+      h1: "School Fee Collection Efficiency and Cash-Flow Leak Calculator",
+      lead: "Enter billed fees, collected fees and overdue balances. See collection rate, DSO and the cash sitting in unpaid fees — then use Feezo to close the leak.",
+      faqs: [
+        {
+          q: "What is a school fee collection rate?",
+          a: "Collection rate is fees collected divided by fees billed for the same period, shown as a percentage. A 92% rate means ₹8 of every ₹100 billed is still outstanding.",
+        },
+        {
+          q: "How do we estimate days sales outstanding for school fees?",
+          a: "A simple office DSO is overdue fees divided by average daily billed fees. If you billed ₹30,00,000 in 100 days and ₹4,50,000 is overdue, DSO is about 15 days.",
+        },
+        {
+          q: "What does working capital trapped in overdue fees mean?",
+          a: "It is cash the school has already earned on paper but cannot spend because parents have not paid. Salaries, vendor bills and bus diesel still go out on time.",
+        },
+        {
+          q: "How does Feezo help raise collection rate?",
+          a: "Feezo shows live pending dues, numbered receipts and parent reminders. WhatsApp integration is on Enterprise. Start a trial and measure the same collection-rate formula after one fee cycle.",
+        },
+      ],
+      links: [
+        { href: "/blog/school-fee-collection-stop-chasing-payments", label: "Stop chasing school fee payments" },
+        { href: "/tools/late-fee-calculator", label: "Late-fee calculator" },
+        { href: "/features/school-fee-management", label: "Automated fee collection" },
+      ],
+    }),
+  );
   for (const location of LOCATION_COUNTRIES) {
     await writeRoute(base, location.path, locationPageSeo(location), locationCountryBody(location));
   }

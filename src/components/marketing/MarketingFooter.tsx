@@ -199,6 +199,9 @@ export function MarketingFooter() {
                   {item.label}
                 </FooterNavLink>
               ))}
+              <FooterNavLink href="/solutions">Solutions</FooterNavLink>
+              <FooterNavLink href="/compare">Compare</FooterNavLink>
+              <FooterNavLink href="/tools/fee-reminder-generator">Tools</FooterNavLink>
               <FooterNavLink
                 href="/where-we-serve"
                 className={

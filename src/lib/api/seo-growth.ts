@@ -317,6 +317,24 @@ export type SeoGrowthReport = {
     position: number;
     change: string;
   }>;
+  strikingDistance?: Array<{
+    query: string;
+    page: string;
+    impressions: number;
+    clicks: number;
+    ctr: number;
+    position: number;
+  }>;
+  contentDecay?: Array<{
+    slug: string;
+    title: string;
+    url: string;
+    clicks28: number;
+    clicksPrev28: number;
+    dropPct: number | null;
+    stale: boolean;
+    reason: string;
+  }>;
   lowCtr: Array<{
     query: string;
     page: string;

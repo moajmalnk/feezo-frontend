@@ -2,7 +2,7 @@ import { CANONICAL_ORIGIN, canonicalUrl } from "./canonical";
 import { ENTITY_IDS } from "./entityGraph";
 import PILLAR_PAGES_JSON from "./pillar-pages-content.json";
 
-export type PillarPageKey = "schoolFeeManagement" | "schoolAccounting" | "keralaSchools";
+export type PillarPageKey = "schoolFeeManagement" | "schoolAccounting";
 
 export type PillarPageCopy = {
   key: PillarPageKey;
@@ -113,5 +113,4 @@ function pillarPageSeo(page: PillarPageCopy): PillarPageSeo {
 export const PILLAR_PAGE_SEO: Record<PillarPageKey, PillarPageSeo> = {
   schoolFeeManagement: pillarPageSeo(PILLAR_PAGES.schoolFeeManagement),
   schoolAccounting: pillarPageSeo(PILLAR_PAGES.schoolAccounting),
-  keralaSchools: pillarPageSeo(PILLAR_PAGES.keralaSchools),
 };

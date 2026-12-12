@@ -22,8 +22,12 @@ import {
 } from "@/lib/seo/marketing-pages-content";
 import { canonicalUrl } from "@/lib/seo/canonical";
 import { ENTITY_IDS, buildEntityGraph } from "@/lib/seo/entityGraph";
+import { COMPARE_HUB_SEO, COMPARE_PAGE_SEO } from "@/lib/seo/compare-pages";
+import { COLLECTION_RATE_TOOL_SEO } from "@/lib/seo/fee-collection-rate-calculator";
 import { FEE_REMINDER_TOOL_SEO } from "@/lib/seo/fee-reminder-tool";
+import { LATE_FEE_TOOL_SEO } from "@/lib/seo/late-fee-calculator";
 import { PILLAR_PAGE_SEO } from "@/lib/seo/pillar-pages";
+import { SOLUTION_PAGE_SEO, SOLUTIONS_HUB_SEO } from "@/lib/seo/solutions-pages";
 import { TRUST_PAGE_SEO } from "@/lib/seo/trust-pages";
 
 export const SITE_ORIGIN = "https://www.feezo.app";
@@ -48,7 +52,18 @@ export type PublicPageKey =
   | "pillarFeeManagement"
   | "pillarSchoolAccounting"
   | "pillarKeralaSchools"
+  | "solutionsHub"
+  | "solutionCbseSchools"
+  | "solutionTamilNaduSchools"
+  | "solutionKarnatakaSchools"
+  | "solutionTuitionCoaching"
+  | "compareHub"
+  | "compareExcel"
+  | "compareTally"
+  | "compareTraditionalErp"
   | "toolFeeReminderGenerator"
+  | "toolLateFeeCalculator"
+  | "toolFeeCollectionRateCalculator"
   | "locationKerala"
   | "locationUae"
   | "locationSaudiArabia"
@@ -384,8 +399,19 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   editorialPolicy: TRUST_PAGE_SEO.editorialPolicy,
   pillarFeeManagement: PILLAR_PAGE_SEO.schoolFeeManagement,
   pillarSchoolAccounting: PILLAR_PAGE_SEO.schoolAccounting,
-  pillarKeralaSchools: PILLAR_PAGE_SEO.keralaSchools,
+  pillarKeralaSchools: SOLUTION_PAGE_SEO["kerala-schools"],
+  solutionsHub: SOLUTIONS_HUB_SEO,
+  solutionCbseSchools: SOLUTION_PAGE_SEO["cbse-schools"],
+  solutionTamilNaduSchools: SOLUTION_PAGE_SEO["tamil-nadu-schools"],
+  solutionKarnatakaSchools: SOLUTION_PAGE_SEO["karnataka-schools"],
+  solutionTuitionCoaching: SOLUTION_PAGE_SEO["tuition-and-coaching-centres"],
+  compareHub: COMPARE_HUB_SEO,
+  compareExcel: COMPARE_PAGE_SEO["feezo-vs-excel"],
+  compareTally: COMPARE_PAGE_SEO["feezo-vs-tally"],
+  compareTraditionalErp: COMPARE_PAGE_SEO["feezo-vs-traditional-erp"],
   toolFeeReminderGenerator: FEE_REMINDER_TOOL_SEO,
+  toolLateFeeCalculator: LATE_FEE_TOOL_SEO,
+  toolFeeCollectionRateCalculator: COLLECTION_RATE_TOOL_SEO,
   locationKerala: locationPageSeo(LOCATION_PAGES.kerala),
   locationUae: locationPageSeo(LOCATION_PAGES.uae),
   locationSaudiArabia: locationPageSeo(LOCATION_PAGES.saudiArabia),

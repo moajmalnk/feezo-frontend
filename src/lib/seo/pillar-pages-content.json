@@ -1,15 +1,15 @@
 {
-  "updated": "2026-12-11",
+    "updated": "2026-12-12",
   "schoolFeeManagement": {
     "key": "schoolFeeManagement",
     "path": "/features/school-fee-management",
     "parentCrumb": { "label": "Features", "href": "/features" },
     "crumb": "School Fee Management",
     "title": "School Fee Management Software | UPI, Receipts & WhatsApp Reminders | Feezo",
-    "description": "Automate school fee collection with UPI pay links, instant online receipts, WhatsApp reminders and live dues tracking. Built for Indian schools, tuition centres and academies.",
-    "eyebrow": "Pillar Guide · Automated Fee Collection",
-    "h1": "Automated School Fee Collection, UPI & WhatsApp Reminders",
-    "answerCapsule": "Feezo automates school fee collection end to end: set class-wise fee structures once, send scheduled WhatsApp reminders with Cashfree UPI pay links, issue numbered online receipts instantly, and track pending dues by student, class or branch without Excel sheets.",
+    "description": "School fee collection with UPI pay links, numbered receipts, staff-triggered WhatsApp follow-ups and live dues tracking. Built for Indian schools, tuition centres and academies.",
+    "eyebrow": "Pillar Guide · Fee Collection",
+    "h1": "School Fee Collection, UPI Receipts and Staff WhatsApp Follow-ups",
+    "answerCapsule": "Feezo runs school fee collection from one office workspace: set class-wise fee structures once, send 1-click and bulk staff-triggered WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links, issue numbered receipts, and track pending dues without Excel sheets. Record the fee once — receipt, student dues, and school books update together.",
     "roiDefaults": {
       "students": 450,
       "monthlyFeeInr": 1800,
@@ -19,19 +19,19 @@
     "highlights": [
       {
         "title": "Class, batch & transport fee structures",
-        "body": "Configure monthly, term or annual fees, concessions, sibling discounts and separate transport routes in minutes."
+        "body": "Configure monthly, term or annual fees, concessions and waivers, and separate transport routes in minutes."
       },
       {
         "title": "Cashfree UPI, card & net banking pay links",
-        "body": "Parents pay directly from a WhatsApp link or the Feezo parent app — no manual bank-statement matching."
+        "body": "Stop screenshot reconciliation with Cashfree payment links and instant numbered PDF receipts. When Parent Pay is enabled, parents pay from a shared link or the parent app."
       },
       {
         "title": "Instant numbered online fee receipts",
         "body": "Every counter cash payment or online UPI payment generates a tamper-proof PDF receipt with school branding."
       },
       {
-        "title": "Automated WhatsApp due reminders",
-        "body": "Send polite pre-due, due-date and overdue reminders to parents in one click without staff calling every family."
+        "title": "Staff-triggered WhatsApp follow-ups",
+        "body": "Send 1-click and bulk staff-triggered WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. WhatsApp integration is on the Enterprise plan."
       }
     ],
     "comparison": {
@@ -41,7 +41,7 @@
       "rows": [
         ["Setup time", "Immediate, breaks at 100+ students", "4–8 weeks with IT consultant", "Live in 1 day with Excel import"],
         ["Online UPI & card pay links", "Manual bank transfer + screenshot", "Paid add-on, complex gateway setup", "Built-in Cashfree UPI, card & net banking"],
-        ["WhatsApp fee reminders", "Manual copy-paste or phone calls", "SMS credits only or extra module", "1-click WhatsApp reminders with pay link"],
+        ["WhatsApp fee follow-ups", "Manual copy-paste or phone calls", "SMS credits only or extra module", "1-click and bulk staff-triggered WhatsApp follow-ups with Cashfree pay links"],
         ["Receipt numbering & audit trail", "Handwritten books, easy to lose", "Desktop-only or slow PDF export", "Instant numbered PDF receipts, searchable"],
         ["Defaulter & dues visibility", "Hours of VLOOKUP reconciliation", "Buried in multi-step reports", "Live class, route & branch dues dashboard"],
         ["Monthly cost (India)", "Hidden staff hours + leakage", "₹5,000–₹15,000+ / month", "From ₹899 / month + 14-day free trial"]
@@ -58,7 +58,7 @@
       "items": [
         {
           "q": "Can parents pay school fees using UPI from WhatsApp?",
-          "a": "Yes. When Parent Pay is enabled with Cashfree, Feezo attaches a secure pay link to WhatsApp reminders so parents can pay via UPI, debit/credit card or net banking, and receive an automatic receipt."
+          "a": "Yes, when Parent Pay is enabled with Cashfree. Staff can attach a secure pay link to a WhatsApp follow-up so parents in India can pay via UPI, debit/credit card or net banking and receive a numbered receipt."
         },
         {
           "q": "Does Feezo support partial payments and fee concessions?",
@@ -76,7 +76,7 @@
     },
     "cta": {
       "h2": "Stop chasing pending fees every month",
-      "body": "Try Feezo free for 14 days with your own student list, fee structures and WhatsApp reminders."
+      "body": "Live this week from ₹899/month — no implementation partner required. Try Feezo free for 14 days with your own student list, fee structures and staff WhatsApp follow-ups."
     },
     "relatedLinks": [
       { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" },
@@ -94,7 +94,7 @@
     "description": "Run school accounts without a full-time accountant: double-entry chart of accounts, expense ledgers, cash & bank books, trial balance, P&L and clean audit exports.",
     "eyebrow": "Pillar Guide · School Accounting & Compliance",
     "h1": "School Accounting, Ledgers, GSTIN & Audit Compliance",
-    "answerCapsule": "Feezo pairs school fee collection with built-in double-entry school accounting: every fee receipt and expense posts automatically to your chart of accounts, giving management live cash position, trial balance, profit & loss and balance sheet reports ready for CA audit or Tally.",
+    "answerCapsule": "Feezo runs the fee counter, receipts, and day-to-day books (Daybook, Ledger, Trial Balance, P&L, Balance Sheet); your CA gets clean period statements ready for Tally. Every recorded fee receipt and expense posts to the chart of accounts so management sees live cash position without a separate register.",
     "roiDefaults": {
       "students": 600,
       "monthlyFeeInr": 2200,
@@ -143,7 +143,7 @@
       "items": [
         {
           "q": "Do we still need Tally if we use Feezo for school accounting?",
-          "a": "Many small and mid-sized schools run all daily fee collection, expenses, cash book, Trial Balance and P&L directly inside Feezo. Schools whose CA files trust returns in Tally use Feezo for daily student fees and share clean period summaries with their CA."
+          "a": "Feezo runs the fee counter, receipts, and day-to-day books (Daybook, Ledger, Trial Balance, P&L, Balance Sheet); your CA gets clean period statements ready for Tally. Feezo does not export a native Tally XML file."
         },
         {
           "q": "Does Feezo support double-entry accounting and a chart of accounts?",
@@ -164,95 +164,10 @@
       "body": "Start a 14-day free trial and see how Feezo connects fee receipts directly to your school accounts."
     },
     "relatedLinks": [
-      { "href": "/features/school-fee-management", "label": "Automated Fee Collection" },
+      { "href": "/features/school-fee-management", "label": "School Fee Collection" },
       { "href": "/solutions/kerala-schools", "label": "Solutions for Kerala Schools" },
       { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" },
       { "href": "/pricing", "label": "View Plans & Pricing" }
-    ]
-  },
-  "keralaSchools": {
-    "key": "keralaSchools",
-    "path": "/solutions/kerala-schools",
-    "parentCrumb": { "label": "Where We Serve", "href": "/where-we-serve" },
-    "crumb": "Kerala Schools",
-    "title": "School Fee Management Software for Kerala CBSE, ICSE & State Schools | Feezo",
-    "description": "Built in Malappuram, Kerala for CBSE, ICSE, State syllabus schools, madrasas and tuition centres. Collect INR fees via UPI, send WhatsApp reminders and run school accounts.",
-    "eyebrow": "Regional Pillar · Kerala Education Institutions",
-    "h1": "School Fee Management Software for Kerala CBSE, ICSE & State Schools",
-    "answerCapsule": "Built in Malappuram by MAC ADZ, Feezo is tailored for Kerala's CBSE, ICSE and State board schools, aided/unaided institutions, madrasas and tuition centres — supporting monthly and term INR fee cycles, WhatsApp parent reminders, Cashfree UPI payments and Malayalam + English support.",
-    "roiDefaults": {
-      "students": 500,
-      "monthlyFeeInr": 1500,
-      "lateRatePct": 25,
-      "headline": "Estimate monthly collection gains for your Kerala school"
-    },
-    "highlights": [
-      {
-        "title": "Built in Malappuram with Malayalam & English support",
-        "body": "Talk directly to our Kerala onboarding and support team on WhatsApp or phone — Mon–Sat, 9:30 AM to 6:30 PM IST."
-      },
-      {
-        "title": "Fits Kerala CBSE, ICSE, State & madrasa fee cycles",
-        "body": "Handle monthly tuition, term fees, bus fees by route, exam fees and sibling concessions without custom coding."
-      },
-      {
-        "title": "Works for NRI parents in the Gulf too",
-        "body": "Parents working in UAE, Saudi Arabia, Qatar or Oman can view dues in the parent app and pay online with instant receipts."
-      },
-      {
-        "title": "Simple enough for a 1-person school office",
-        "body": "No IT department needed. Staff record counter cash, UPI or bank transfers in seconds and print or WhatsApp receipts."
-      }
-    ],
-    "comparison": {
-      "h2": "Paper Registers vs. Heavy National ERPs vs. Feezo for Kerala Schools",
-      "intro": "Why schools across Malappuram, Kozhikode, Thrissur, Ernakulam, Kannur and Thiruvananthapuram choose Feezo.",
-      "columns": ["Capability", "Paper Receipt Books & Excel", "Heavy National ERP", "Feezo (Built in Kerala)"],
-      "rows": [
-        ["Local onboarding & support", "None", "Ticket queue, Hindi/English call centre", "Direct Malappuram team (Malayalam & English)"],
-        ["WhatsApp parent communication", "Manual group messages & calls", "Paid SMS packs, low open rate", "1-click WhatsApp fee reminders + pay links"],
-        ["Transport / bus fee tracking", "Separate bus register per route", "Complex transport module", "Built-in route-wise bus fee tracking"],
-        ["NRI parent access (GCC)", "Parents call office for balance", "Clunky desktop portal", "Clean Android & iOS parent app"],
-        ["School accounts & expenses", "Manual cash book + Tally", "Disconnected from fee counter", "Built-in expenses, cash position & P&L"],
-        ["Pricing for Kerala schools", "Staff hours + missing receipts", "High per-student annual lock-in", "Transparent plans from ₹899 / month"]
-      ]
-    },
-    "cluster": {
-      "h2": "Guides for Kerala & Indian School Offices",
-      "intro": "Read our practical playbooks on choosing fee software in India, setting up in one day and managing multi-branch academies.",
-      "category": "Getting Started",
-      "keywords": ["india", "setup", "tuition", "transport", "price", "receipt", "fee collection", "parent"]
-    },
-    "faq": {
-      "h2": "Frequently asked questions from Kerala schools",
-      "items": [
-        {
-          "q": "Where is the Feezo team based in Kerala?",
-          "a": "Feezo is built and supported by MAC ADZ in Malappuram, Kerala. Our support team assists schools across all 14 districts of Kerala via WhatsApp, phone and online screen-share."
-        },
-        {
-          "q": "Does Feezo work for CBSE, ICSE, Kerala State syllabus schools and madrasas?",
-          "a": "Yes. You can define any combination of classes, divisions, batches, monthly or term fee heads, transport routes and concessions."
-        },
-        {
-          "q": "Can NRI parents in the UAE or Saudi Arabia check dues and pay?",
-          "a": "Yes. Parents anywhere in the world can log into the Feezo Android or iOS app to view fee statements, receive WhatsApp reminders and download digital receipts."
-        },
-        {
-          "q": "What is the starting price for a Kerala school?",
-          "a": "Feezo plans start at ₹899/month (or ₹9,499/year) with a free 14-day trial so your office can test it with real student data before committing."
-        }
-      ]
-    },
-    "cta": {
-      "h2": "Modernise your Kerala school office in one day",
-      "body": "Start a 14-day free trial or message our Malappuram team on WhatsApp for a quick Malayalam or English walkthrough."
-    },
-    "relatedLinks": [
-      { "href": "/school-fee-management-software-kerala", "label": "Kerala Location Overview" },
-      { "href": "/features/school-fee-management", "label": "Automated Fee Collection" },
-      { "href": "/features/school-accounting", "label": "School Accounting & Audit" },
-      { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" }
     ]
   }
 }

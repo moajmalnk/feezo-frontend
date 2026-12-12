@@ -179,10 +179,45 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
-    "/solutions/kerala-schools": {
-      id: "/solutions/kerala-schools";
-      path: "/solutions/kerala-schools";
-      fullPath: "/solutions/kerala-schools";
+    "/compare": {
+      id: "/compare";
+      path: "/compare";
+      fullPath: "/compare";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/compare/": {
+      id: "/compare/";
+      path: "/";
+      fullPath: "/compare/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/compare/$slug": {
+      id: "/compare/$slug";
+      path: "/$slug";
+      fullPath: "/compare/$slug";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/solutions": {
+      id: "/solutions";
+      path: "/solutions";
+      fullPath: "/solutions";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/solutions/": {
+      id: "/solutions/";
+      path: "/";
+      fullPath: "/solutions/";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/solutions/$slug": {
+      id: "/solutions/$slug";
+      path: "/$slug";
+      fullPath: "/solutions/$slug";
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
@@ -190,6 +225,20 @@ declare module "@tanstack/react-router" {
       id: "/tools/fee-reminder-generator";
       path: "/tools/fee-reminder-generator";
       fullPath: "/tools/fee-reminder-generator";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/tools/late-fee-calculator": {
+      id: "/tools/late-fee-calculator";
+      path: "/tools/late-fee-calculator";
+      fullPath: "/tools/late-fee-calculator";
+      preLoaderRoute: unknown;
+      parentRoute: unknown;
+    };
+    "/tools/fee-collection-rate-calculator": {
+      id: "/tools/fee-collection-rate-calculator";
+      path: "/tools/fee-collection-rate-calculator";
+      fullPath: "/tools/fee-collection-rate-calculator";
       preLoaderRoute: unknown;
       parentRoute: unknown;
     };
