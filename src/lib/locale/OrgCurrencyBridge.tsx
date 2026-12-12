@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { isTenantWorkspaceSession, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth-context";
+import { isTenantWorkspaceSession } from "@/lib/auth-home";
 import { bindOrgCurrencyTenant, clearOrgCurrency, setMoneyMode } from "@/lib/money";
 
 /**

@@ -1,13 +1,19 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
-import { AttendanceWorkspace } from "@/components/school/attendance/AttendanceWorkspace";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
 import { attendanceTabFromSearch, isAttendanceTab, type AttendanceTab } from "@/lib/attendance-tabs";
 import { useAuth } from "@/lib/auth";
 import { firstAllowedTenantPath, planAllowsStudentAttendance } from "@/lib/permissions";
 import "@/file-routes";
+
+const AttendanceWorkspace = lazy(() =>
+  import("@/components/school/attendance/AttendanceWorkspace").then((m) => ({
+    default: m.AttendanceWorkspace,
+  })),
+);
 
 type AttendanceSearch = {
   tab?: AttendanceTab;
@@ -18,6 +24,7 @@ export const Route = createFileRoute("/tenant/attendance")({
     tab: isAttendanceTab(search.tab) ? search.tab : undefined,
   }),
   component: AttendanceRoute,
+  pendingComponent: () => <WorkspacePending label="Opening attendance…" />,
 });
 
 function AttendanceRoute() {
@@ -34,7 +41,11 @@ function AttendanceRoute() {
   }, [hydrated, session, navigate]);
 
   if (!planAllowsStudentAttendance(session?.planFlags)) return null;
-  return <AttendanceWorkspace />;
+  return (
+    <Suspense fallback={<WorkspacePending label="Opening attendance…" />}>
+      <AttendanceWorkspace />
+    </Suspense>
+  );
 }
 
 export { attendanceTabFromSearch };

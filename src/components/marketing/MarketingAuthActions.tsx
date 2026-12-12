@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
 
 import { TrialSignupLink } from "@/components/marketing/TrialSignupLink";
-import { homePathForSession, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth-context";
+import { homePathForSession } from "@/lib/auth-home";
 import { cn } from "@/lib/utils";
 
 const PRIMARY =

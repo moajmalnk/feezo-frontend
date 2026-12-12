@@ -69,8 +69,8 @@ function MenuToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
   );
 }
 
-export function MarketingMobileNav() {
-  const [open, setOpen] = useState(false);
+export function MarketingMobileNav({ defaultOpen = false }: { defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [mounted, setMounted] = useState(false);
   const activeSection = useMarketingActiveSection();
 

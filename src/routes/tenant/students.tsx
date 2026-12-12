@@ -4,8 +4,9 @@ import { lazy, Suspense } from "react";
 import {
   isStudentProfileTab,
   type StudentProfileTabId,
-} from "@/components/school/ProfileDetailTabs";
+} from "@/components/school/profile-tab-ids";
 import { WorkspaceOpeningScreen } from "@/components/school/TenantDirectorySkeleton";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
 
 const StudentsLedger = lazy(() =>
@@ -26,11 +27,7 @@ export const Route = createFileRoute("/tenant/students")({
   }),
   component: StudentsRoute,
   pendingComponent: () => (
-    <WorkspaceOpeningScreen
-      label="Opening students"
-      detail="Loading the student directory…"
-      variant="directory"
-    />
+    <WorkspacePending label="Opening students…" detail="Loading the student directory…" />
   ),
 });
 

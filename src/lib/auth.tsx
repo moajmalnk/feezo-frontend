@@ -1,12 +1,16 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+
+import { AuthContext, useAuth, type AuthState } from "@/lib/auth-context";
+import { homePathForSession } from "@/lib/auth-home";
+
+export { useAuth, type AuthState };
+export { homePathForSession, isTenantWorkspaceSession } from "@/lib/auth-home";
 
 import {
   apiGoogleLogin,
@@ -33,7 +37,6 @@ import {
 import { clearBranchContext, setBranchContext } from "@/lib/branch-context";
 import {
   ALL_PERMISSIONS,
-  firstAllowedTenantPath,
   hasFullAccess,
   hasPermission as hasPermissionKey,
   hasAnyFinance as hasAnyFinancePerm,
@@ -87,34 +90,6 @@ export type LoginResult =
   | { ok: true; redirect: string; session: Session }
   | { ok: false; error: string };
 
-type AuthState = {
-  session: Session | null;
-  hydrated: boolean;
-  /** Email or staff phone (linked HR profile). */
-  login: (identifier: string, password: string) => Promise<LoginResult>;
-  /** Sign in with a Google Identity Services ID token (credential JWT). */
-  loginWithGoogle: (credential: string) => Promise<LoginResult>;
-  /** Apply tokens already persisted by apiRegisterTrial / similar. */
-  acceptLoginResponse: (data: ApiLoginResponse) => LoginResult;
-  /** `local` clears this browser only, after the server call already finished. */
-  logout: (scope?: "device" | "everywhere" | "local") => void;
-  updateSession: (
-    patch: Partial<
-      Pick<
-        Session,
-        | "displayName"
-        | "tenantName"
-        | "permissions"
-        | "staffId"
-        | "tier"
-        | "planName"
-        | "planFlags"
-        | "branchIds"
-      >
-    >,
-  ) => void;
-};
-
 const SESSION_HEARTBEAT_MS = 60_000;
 const STORAGE_KEY = "school-accounts/session/v1";
 const IMPERSONATION_KEY = "school-accounts/impersonation/v1";
@@ -124,13 +99,6 @@ export const ROLE_HOME: Record<"super_admin" | "school_admin", string> = {
   super_admin: "/super-admin/overview",
   school_admin: "/tenant/dashboard",
 };
-
-export function homePathForSession(session: Session): string {
-  if (session.role === "tenant_user") {
-    return firstAllowedTenantPath(session.permissions, session.staffId);
-  }
-  return ROLE_HOME[session.role];
-}
 
 export const INVALID_CREDENTIALS_MESSAGE =
   "Invalid email or password. Please review your credentials and try again.";
@@ -487,13 +455,6 @@ export function sessionCanAccessFinanceView(
   return canAccessFinanceViewPerm(session.permissions, view);
 }
 
-export function isTenantWorkspaceSession(
-  session: Session | null | undefined,
-): session is Session & { role: "school_admin" | "tenant_user" } {
-  return session?.role === "school_admin" || session?.role === "tenant_user";
-}
-
-const AuthContext = createContext<AuthState | null>(null);
 
 export function clearAllAuthState() {
   clearImpersonationSession();
@@ -745,12 +706,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used inside <AuthProvider>");
-  }
-  return ctx;
 }

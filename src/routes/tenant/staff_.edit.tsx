@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
-import { StaffEditPage } from "@/components/school/StaffEditPage";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
+
+const StaffEditPage = lazy(() =>
+  import("@/components/school/StaffEditPage").then((m) => ({ default: m.StaffEditPage })),
+);
 
 type EditSearch = { id?: string };
 
@@ -10,9 +15,14 @@ export const Route = createFileRoute("/tenant/staff_/edit")({
     id: typeof search.id === "string" && search.id.length > 0 ? search.id : undefined,
   }),
   component: EditStaffRoute,
+  pendingComponent: () => <WorkspacePending label="Opening staff editor…" />,
 });
 
 function EditStaffRoute() {
   useRequirePermission("staff");
-  return <StaffEditPage />;
+  return (
+    <Suspense fallback={<WorkspacePending label="Opening staff editor…" />}>
+      <StaffEditPage />
+    </Suspense>
+  );
 }

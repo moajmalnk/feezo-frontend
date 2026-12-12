@@ -6,13 +6,18 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import {
   isPublicIndexablePath,
   PublicPageFallback,
 } from "@/components/seo/PublicPageFallback";
-import { AuthProvider } from "@/lib/auth";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
+import { PublicAuthProvider, usesPublicAuth } from "@/lib/auth-public";
+
+const AuthProvider = lazy(() =>
+  import("@/lib/auth").then((m) => ({ default: m.AuthProvider })),
+);
 import { dismissBootShell } from "@/lib/boot-shell";
 import { LocaleProvider } from "@/lib/locale/LocaleProvider";
 import { OrgCurrencyBridge } from "@/lib/locale/OrgCurrencyBridge";
@@ -196,12 +201,24 @@ function DeferredDashboardPwaPrompts() {
   );
 }
 
+function RootAuth({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (usesPublicAuth(pathname)) {
+    return <PublicAuthProvider>{children}</PublicAuthProvider>;
+  }
+  return (
+    <Suspense fallback={<WorkspacePending label="Opening Feezo…" />}>
+      <AuthProvider>{children}</AuthProvider>
+    </Suspense>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <RootAuth>
         <LocaleProvider>
           <OrgCurrencyBridge />
           <PwaProvider>
@@ -211,7 +228,7 @@ function RootComponent() {
             <DeferredToaster />
           </PwaProvider>
         </LocaleProvider>
-      </AuthProvider>
+      </RootAuth>
     </QueryClientProvider>
   );
 }

@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
-import { isStaffProfileTab, type StaffProfileTabId } from "@/components/school/ProfileDetailTabs";
+import { isStaffProfileTab, type StaffProfileTabId } from "@/components/school/profile-tab-ids";
 import { WorkspaceOpeningScreen } from "@/components/school/TenantDirectorySkeleton";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
 
 const StaffRoster = lazy(() =>
@@ -23,11 +24,7 @@ export const Route = createFileRoute("/tenant/staff")({
   }),
   component: StaffRoute,
   pendingComponent: () => (
-    <WorkspaceOpeningScreen
-      label="Opening staff"
-      detail="Loading the staff directory…"
-      variant="directory"
-    />
+    <WorkspacePending label="Opening staff…" detail="Loading the staff directory…" />
   ),
 });
 

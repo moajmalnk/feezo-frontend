@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 import { WorkspaceOpeningScreen } from "@/components/school/TenantDirectorySkeleton";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
 import {
   financeViewHref,
@@ -41,11 +42,7 @@ export const Route = createFileRoute("/tenant/finance")({
   },
   component: FinanceRoute,
   pendingComponent: () => (
-    <WorkspaceOpeningScreen
-      label="Opening finance"
-      detail="Loading books and reports…"
-      variant="directory"
-    />
+    <WorkspacePending label="Opening finance…" detail="Loading books and reports…" />
   ),
 });
 

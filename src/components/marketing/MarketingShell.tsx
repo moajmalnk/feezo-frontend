@@ -1,11 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { FeezoMark } from "@/components/brand/FeezoBrand";
 import { MarketingAuthActions } from "@/components/marketing/MarketingAuthActions";
-import { MarketingFooter } from "@/components/marketing/MarketingFooter";
-import { MarketingMobileNav } from "@/components/marketing/MarketingMobileNav";
 import { MarketingNavLink } from "@/components/marketing/MarketingNavLink";
 import { MARKETING_THEME_VARS } from "@/components/marketing/marketing-theme";
 import { WhatsAppFab } from "@/components/marketing/WhatsAppFab";
@@ -13,6 +10,71 @@ import { useMarketingActiveSection } from "@/hooks/useMarketingActiveSection";
 import { BRAND } from "@/lib/brand";
 import { MARKETING_NAV } from "@/lib/seo/marketing-pages-content";
 import { pushMarketingEvent } from "@/lib/seo/analytics";
+
+const MarketingFooter = lazy(() =>
+  import("@/components/marketing/MarketingFooter").then((m) => ({
+    default: m.MarketingFooter,
+  })),
+);
+const MarketingMobileNav = lazy(() =>
+  import("@/components/marketing/MarketingMobileNav").then((m) => ({
+    default: m.MarketingMobileNav,
+  })),
+);
+
+function MenuButton({
+  open,
+  onClick,
+}: {
+  open: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-controls="marketing-mobile-menu"
+      aria-label={open ? "Close menu" : "Open menu"}
+      className="relative grid h-11 w-11 place-items-center rounded-xl border border-[var(--mkt-line)] bg-white/80 shadow-sm backdrop-blur-sm transition-colors hover:border-[var(--mkt-green)]/40 hover:bg-[var(--mkt-soft)] active:scale-95 xl:hidden"
+    >
+      <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+      <span className="relative flex h-4 w-5 flex-col justify-between">
+        <span className="block h-0.5 w-full origin-center rounded-full bg-[var(--mkt-ink)]" />
+        <span className="block h-0.5 w-full rounded-full bg-[var(--mkt-ink)]" />
+        <span className="block h-0.5 w-full origin-center rounded-full bg-[var(--mkt-ink)]" />
+      </span>
+    </button>
+  );
+}
+
+function DeferredMobileNav() {
+  const [ready, setReady] = useState(false);
+  const [openOnLoad, setOpenOnLoad] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 4500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!ready) {
+    return (
+      <MenuButton
+        open={false}
+        onClick={() => {
+          setOpenOnLoad(true);
+          setReady(true);
+        }}
+      />
+    );
+  }
+
+  return (
+    <Suspense fallback={<MenuButton open={openOnLoad} onClick={() => undefined} />}>
+      <MarketingMobileNav defaultOpen={openOnLoad} />
+    </Suspense>
+  );
+}
 
 export function MarketingShell({
   children,
@@ -111,7 +173,7 @@ export function MarketingShell({
               {BRAND.contact.phoneDisplay}
             </a>
             <MarketingAuthActions variant="header" />
-            <MarketingMobileNav />
+            <DeferredMobileNav />
           </div>
         </div>
       </header>
@@ -127,7 +189,11 @@ export function MarketingShell({
           {children}
         </main>
 
-        {showFooter ? <MarketingFooter /> : null}
+        {showFooter ? (
+          <Suspense fallback={null}>
+            <MarketingFooter />
+          </Suspense>
+        ) : null}
       </div>
 
       <WhatsAppFab />

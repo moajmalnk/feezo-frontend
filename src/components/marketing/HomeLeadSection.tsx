@@ -1,4 +1,4 @@
-import { ContactForm } from "@/components/marketing/ContactPage";
+import { ContactForm } from "@/components/marketing/ContactForm";
 import { MARKETING_THEME_VARS } from "@/components/marketing/marketing-theme";
 
 /** Compact demo / trial lead form for the marketing homepage. */

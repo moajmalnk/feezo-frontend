@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
 import { WorkspaceOpeningScreen } from "@/components/school/TenantDirectorySkeleton";
+import { WorkspacePending } from "@/components/workspace/WorkspacePending";
 import { useRequirePermission } from "@/hooks/useRequirePermission";
 
 const SchoolDashboard = lazy(() =>
@@ -18,11 +19,7 @@ const PostSignupSupportPrompt = lazy(() =>
 export const Route = createFileRoute("/tenant/dashboard")({
   component: DashboardRoute,
   pendingComponent: () => (
-    <WorkspaceOpeningScreen
-      label="Opening dashboard"
-      detail="Loading school overview…"
-      variant="dashboard"
-    />
+    <WorkspacePending label="Opening dashboard…" detail="Loading school overview…" />
   ),
 });
 
