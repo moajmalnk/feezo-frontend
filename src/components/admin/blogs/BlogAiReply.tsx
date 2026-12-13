@@ -57,9 +57,25 @@ function inlineNodes(text: string): ReactNode[] {
 
 function cleanReply(raw: string): string {
   return raw
-    .replace(/```json[\s\S]*?```/g, "")
+    .replace(/```json[\s\S]*?(?:```|$)/g, "")
+    .replace(/```[\s\S]*$/g, "")
     .replace(/\r\n/g, "\n")
     .trim();
+}
+
+export function extractBlogAiFence(raw: string): { text: string; blocks: BlogAiUiBlock[] } {
+  const text = cleanReply(raw);
+  const match = raw.match(/```json\s*([\s\S]*?)(?:```|$)/);
+  if (!match) return { text, blocks: [] };
+  try {
+    const parsed = JSON.parse(match[1].trim()) as { text?: unknown; blocks?: unknown };
+    const blocks = sanitizeBlogAiBlocks(parsed.blocks);
+    const before = raw.split(/```json/)[0]?.replace(/\r\n/g, "\n").trim() ?? "";
+    const fenced = typeof parsed.text === "string" ? parsed.text.trim() : "";
+    return { text: before || fenced || text, blocks };
+  } catch {
+    return { text, blocks: [] };
+  }
 }
 
 function asText(value: unknown, max = 80): string {
@@ -100,7 +116,7 @@ export function sanitizeBlogAiBlocks(raw: unknown): BlogAiUiBlock[] {
         if (!Array.isArray(row)) return [];
         const cells = columns.map((_, index) => {
           const cell = row[index];
-          return typeof cell === "number" ? cell : asText(cell, 80);
+          return typeof cell === "number" ? cell : asText(cell, 180);
         });
         return [cells];
       });
@@ -298,8 +314,8 @@ function BlogAiTable({ block }: { block: Extract<BlogAiUiBlock, { type: "table" 
       {block.title ? (
         <p className="border-b border-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700">{block.title}</p>
       ) : null}
-      <div className="max-h-52 overflow-auto">
-        <table className="w-full min-w-[220px] text-left text-[11px]">
+      <div className="max-h-80 overflow-auto">
+        <table className="w-full min-w-[520px] text-left text-[11px]">
           <thead className="sticky top-0 bg-slate-50">
             <tr>
               {block.columns.map((col) => (
@@ -313,7 +329,7 @@ function BlogAiTable({ block }: { block: Extract<BlogAiUiBlock, { type: "table" 
             {block.rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="border-t border-slate-100">
                 {block.columns.map((_, cellIndex) => (
-                  <td key={cellIndex} className="px-2.5 py-1.5 text-slate-800">
+                  <td key={cellIndex} className="max-w-[280px] break-words px-2.5 py-1.5 align-top text-slate-800">
                     {row[cellIndex] ?? "—"}
                   </td>
                 ))}
@@ -366,9 +382,11 @@ function BlogAiVisualBlocks({ blocks }: { blocks: BlogAiUiBlock[] }) {
 }
 
 export function BlogAiReply({ text, blocks }: { text: string; blocks?: unknown }) {
+  const extracted = extractBlogAiFence(text);
   const visual = sanitizeBlogAiBlocks(blocks);
-  const inferred = visual.length ? visual : inferBlogAiBlocks(text);
-  const prose = parseBlogAiReply(text).filter((block) => {
+  const shown = extracted.text || text;
+  const inferred = visual.length ? visual : extracted.blocks.length ? extracted.blocks : inferBlogAiBlocks(shown);
+  const prose = parseBlogAiReply(shown).filter((block) => {
     if (!inferred.length) return true;
     if (block.type === "paragraph" && /Feezo currently has \d+ published blogs/i.test(block.text)) return false;
     return true;
@@ -389,14 +407,30 @@ export function BlogAiReply({ text, blocks }: { text: string; blocks?: unknown }
           if (block.ordered) {
             return (
               <div key={index} className="space-y-1.5">
-                {block.items.map((item, itemIndex) => (
-                  <div key={`${itemIndex}-${item}`} className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#0F766E]">
-                      Step {itemIndex + 1}
-                    </p>
-                    <p className="text-[13px] leading-5 text-slate-800">{inlineNodes(item)}</p>
-                  </div>
-                ))}
+                {block.items.map((item, itemIndex) => {
+                  const mark = item.match(/^(Did|Not did)\s+[—-]\s+(.+)$/i);
+                  const did = mark?.[1].toLowerCase() === "did";
+                  const body = mark?.[2] ?? item;
+                  return (
+                    <div key={`${itemIndex}-${item}`} className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                      <div className="flex items-center gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#0F766E]">
+                          Step {itemIndex + 1}
+                        </p>
+                        {mark ? (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              did ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {did ? "Did" : "Not did"}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-[13px] leading-5 text-slate-800">{inlineNodes(body)}</p>
+                    </div>
+                  );
+                })}
               </div>
             );
           }

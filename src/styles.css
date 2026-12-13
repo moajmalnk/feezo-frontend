@@ -1208,6 +1208,11 @@
 [data-sonner-toaster] {
   width: auto !important;
   font-family: inherit !important;
+  z-index: 400 !important;
+}
+
+body:has([data-super-admin-header]) [data-sonner-toaster][data-y-position="top"] {
+  top: calc(88px + env(safe-area-inset-top)) !important;
 }
 
 [data-sonner-toaster][data-x-position="center"] {

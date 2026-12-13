@@ -28,7 +28,7 @@ import {
   type BlogAiPendingAction,
   type BlogAiUiBlock,
 } from "@/lib/api/blog-ai";
-import { BlogAiReply, sanitizeBlogAiBlocks } from "@/components/admin/blogs/BlogAiReply";
+import { BlogAiReply, extractBlogAiFence, sanitizeBlogAiBlocks } from "@/components/admin/blogs/BlogAiReply";
 import { useBlogAiVoice } from "@/components/admin/blogs/useBlogAiVoice";
 import {
   applyBlogAiPatch,
@@ -212,7 +212,7 @@ function speakBlogAi(text: string, locale: BlogAiLocale, onEnd?: () => void) {
     return;
   }
   const spoken = text
-    .replace(/```json[\s\S]*?```/g, "")
+    .replace(/```json[\s\S]*?(?:```|$)/g, "")
     .replace(/[#*_`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -359,7 +359,9 @@ export function BlogAiAssistant() {
           },
         );
         if (chatGenRef.current !== gen) return;
-        const reply = res.reply || (locale === "ml" ? "മറുപടി ലഭിച്ചില്ല." : "No reply returned.");
+        const fenced = extractBlogAiFence(res.reply || "");
+        const reply = fenced.text || res.reply || (locale === "ml" ? "മറുപടി ലഭിച്ചില്ല." : "No reply returned.");
+        const replyBlocks = sanitizeBlogAiBlocks(res.blocks);
         const replyId = uid();
         setMessages((prev) => [
           ...prev,
@@ -367,7 +369,7 @@ export function BlogAiAssistant() {
             id: replyId,
             role: "assistant",
             content: reply,
-            blocks: sanitizeBlogAiBlocks(res.blocks),
+            blocks: replyBlocks.length ? replyBlocks : fenced.blocks,
             pendingActions: res.pendingActions,
             navigations: res.navigations,
             model: res.model,

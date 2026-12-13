@@ -1,7 +1,8 @@
 import "@/file-routes";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Mail, Plus, RefreshCcw, Sparkles, Target } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCcw, Sparkles, Target, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -1747,19 +1748,23 @@ function IndexingHint({
   title,
   body,
   next,
+  side = "top",
   children,
 }: {
   title: string;
   body: string;
   next: string;
+  side?: "top" | "bottom" | "left" | "right";
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent
-        side="top"
-        className="max-w-[300px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+        side={side}
+        sideOffset={8}
+        collisionPadding={16}
+        className="z-[360] max-w-[280px] rounded-lg bg-zinc-900 px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
       >
         <p className="font-semibold text-white">{title}</p>
         <p className="mt-1 text-white/85">{body}</p>
@@ -1769,12 +1774,95 @@ function IndexingHint({
   );
 }
 
+function properInspectionUrl(url: string, path: string, origin: string) {
+  const base = (origin || "https://www.feezo.app").replace(/\/+$/, "") || "https://www.feezo.app";
+  const fallbackPath = !path || path === "/" ? "/" : path.startsWith("/") ? path : `/${path}`;
+  try {
+    const parsed = new URL((url || fallbackPath).trim() || fallbackPath, `${base}/`);
+    const host = parsed.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1" || host.endsWith(".local");
+    const feezo = host === "feezo.app" || host === "www.feezo.app";
+    const pathname = parsed.pathname || "/";
+    const cleanPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
+    if (local || feezo) return cleanPath === "/" ? `${base}/` : `${base}${cleanPath}`;
+    return `${parsed.protocol}//${parsed.host}${cleanPath === "/" ? "/" : cleanPath}`;
+  } catch {
+    return fallbackPath === "/" ? `${base}/` : `${base}${fallbackPath}`;
+  }
+}
+
+function searchConsoleInspectUrl(property: string | null | undefined, pageUrl: string) {
+  const resource = (property || "").trim() || "sc-domain:feezo.app";
+  return `https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(resource)}&q=${encodeURIComponent(pageUrl)}`;
+}
+
+async function copyInspectionUrl(url: string, notify = true) {
+  try {
+    await navigator.clipboard.writeText(url);
+    if (notify) toast.success("Proper URL copied for Search Console");
+    return true;
+  } catch {
+    if (notify) toast.error("Could not copy URL");
+    return false;
+  }
+}
+
 function IndexingCard({ report }: { report: SeoGrowthReport }) {
   const [filter, setFilter] = useState<IndexingFilter>("all");
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [popupUrl, setPopupUrl] = useState<string | null>(null);
+  const [copiedQueue, setCopiedQueue] = useState<string[]>([]);
+  const [copyError, setCopyError] = useState("");
   const rows = report.indexInventory?.length ? report.indexInventory : (report.inspections ?? []);
+  const notIndexedRows = rows.filter((r) => !r.pending && !r.error && !r.indexed);
   const indexedCount = rows.filter((r) => !r.pending && !r.error && r.indexed).length;
-  const notIndexedCount = rows.filter((r) => !r.pending && !r.error && !r.indexed).length;
+  const notIndexedCount = notIndexedRows.length;
   const pendingCount = rows.filter((r) => r.pending || Boolean(r.error)).length;
+  const popupRow = rows.find((row) => row.url === popupUrl) ?? null;
+  const popupQueueIndex = notIndexedRows.findIndex((row) => row.url === popupUrl);
+  const siteOrigin = report.site.siteOrigin || "https://www.feezo.app";
+  const gscProperty = report.measurement.gscProperty || report.site.gscProperty || "sc-domain:feezo.app";
+  const popupProperUrl = popupRow
+    ? properInspectionUrl(popupRow.url, popupRow.path, siteOrigin)
+    : "";
+  const popupInspectUrl = popupProperUrl ? searchConsoleInspectUrl(gscProperty, popupProperUrl) : "";
+
+  async function copyRowUrl(url: string) {
+    const row = rows.find((item) => item.url === url);
+    const proper = properInspectionUrl(row?.url || url, row?.path || "", siteOrigin);
+    const ok = await copyInspectionUrl(proper, true);
+    if (!ok) return;
+    setCopiedUrl(proper);
+  }
+
+  async function openUrlPopup(url: string) {
+    const row = rows.find((item) => item.url === url);
+    const proper = properInspectionUrl(row?.url || url, row?.path || "", siteOrigin);
+    setPopupUrl(url);
+    toast.dismiss();
+    const ok = await copyInspectionUrl(proper, false);
+    if (!ok) {
+      setCopyError("Could not copy this URL. Select it and copy manually.");
+      return;
+    }
+    setCopyError("");
+    setCopiedUrl(proper);
+    setCopiedQueue((prev) => (prev.includes(url) ? prev : [...prev, url]));
+  }
+
+  useEffect(() => {
+    if (!popupUrl) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPopupUrl(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [popupUrl]);
   const visible = rows.filter((r) => {
     if (filter === "indexed") return !r.pending && !r.error && r.indexed;
     if (filter === "not") return !r.pending && !r.error && !r.indexed;
@@ -1974,7 +2062,27 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
             {rows.length} page{rows.length === 1 ? "" : "s"} · {indexedCount} indexed · {notIndexedCount} not indexed · {pendingCount} pending
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {notIndexedCount > 0 ? (
+            <IndexingHint
+              title="Open the inspection queue"
+              body="This is the only control that opens the URL popup. Row Copy URL buttons copy one address and leave the list in place."
+              next="Open the queue, inspect the current URL in Search Console, then move to the next not-indexed page."
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const first = notIndexedRows[0];
+                  if (first) void openUrlPopup(first.url);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/5 px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-[#0F766E]/10"
+              >
+                <Copy className="h-3 w-3" />
+                Inspection queue
+                <span className="rounded-full bg-[#0F766E] px-1.5 py-px text-[10px] text-white">{notIndexedCount}</span>
+              </button>
+            </IndexingHint>
+          ) : null}
           {(
             [
               ["all", "All"],
@@ -2022,10 +2130,10 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
             const tip = indexingRowTip(r);
             const subtitle = pending
               ? "Inspection queued · Sync or the 10-minute cron will fill this status"
-              : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}`;
+              : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}${r.checkedAt ? ` · checked ${r.checkedAt.slice(0, 16).replace("T", " ")}` : ""}`;
             return (
               <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
                     <p className="truncate font-medium text-black/80">
                       {r.path}
@@ -2037,27 +2145,49 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
                       ) : null}
                     </p>
                   </IndexingHint>
+                  <p className="truncate text-[11px] text-black/40">
+                    {properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app")}
+                  </p>
                   <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
                     <p className="text-[11px] text-black/45">{subtitle}</p>
                   </IndexingHint>
                 </div>
-                <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
-                  <span
-                    tabIndex={0}
-                    className={cn(
-                      "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                      r.error
-                        ? "border-amber-200 bg-amber-50 text-amber-950"
-                        : pending
-                          ? "border-amber-200 bg-amber-50 text-amber-900"
-                          : r.indexed
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                            : "border-red-200 bg-red-50 text-red-900",
-                    )}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <IndexingHint
+                    title="Copy this URL"
+                    body={`Copies ${properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app")} for Search Console.`}
+                    next="Paste that full https URL into Inspect any URL. Open Inspection queue when you want the guided popup."
                   >
-                    {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
-                  </span>
-                </IndexingHint>
+                    <button
+                      type="button"
+                      aria-label={`Copy ${r.url}`}
+                      onClick={() => {
+                        void copyRowUrl(r.url);
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 text-[11px] font-semibold text-black/60 hover:border-[#0F766E]/40 hover:text-[#0F766E]"
+                    >
+                      {copiedUrl === properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app") ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedUrl === properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app") ? "Copied" : "Copy URL"}
+                    </button>
+                  </IndexingHint>
+                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                    <span
+                      tabIndex={0}
+                      className={cn(
+                        "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                        r.error
+                          ? "border-amber-200 bg-amber-50 text-amber-950"
+                          : pending
+                            ? "border-amber-200 bg-amber-50 text-amber-900"
+                            : r.indexed
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                              : "border-red-200 bg-red-50 text-red-900",
+                      )}
+                    >
+                      {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
+                    </span>
+                  </IndexingHint>
+                </div>
               </li>
             );
           })}
@@ -2065,6 +2195,211 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
       )}
     </div>
     </div>
+    {popupUrl && popupRow && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[240] grid place-items-center bg-slate-950/55 p-3 sm:p-5"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPopupUrl(null);
+            }}
+          >
+            <TooltipProvider delayDuration={250}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="inspection-url-popup-title"
+                className="flex h-[min(860px,calc(100vh-1.5rem))] w-[min(1040px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_28px_80px_-28px_rgba(15,23,42,0.55)]"
+              >
+                <div className="h-1 bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#0F766E]" />
+                <div className="flex items-start justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
+                      Search Console URL
+                    </p>
+                    <h2 id="inspection-url-popup-title" className="mt-1 break-all text-[15px] font-semibold tracking-tight text-black">
+                      {popupProperUrl}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close URL popup"
+                    onClick={() => setPopupUrl(null)}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E5E5E5] text-black/50 hover:border-black/20 hover:text-black"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-4">
+                  <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0F766E]">
+                        {popupQueueIndex >= 0
+                          ? `Not indexed · ${popupQueueIndex + 1} of ${notIndexedRows.length}`
+                          : popupRow.indexed
+                            ? "Indexed URL"
+                            : "Inspection URL"}
+                      </p>
+                      <span
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                          popupRow.indexed
+                            ? "border-emerald-200 bg-white text-emerald-800"
+                            : "border-red-200 bg-white text-red-800",
+                        )}
+                      >
+                        {popupRow.coverageState || (popupRow.indexed ? "Indexed" : "Not indexed")}
+                      </span>
+                    </div>
+                    <a
+                      href={popupProperUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 block select-all break-all rounded-xl border border-[#0F766E]/15 bg-white px-3 py-2.5 font-mono text-[13px] font-medium leading-relaxed text-black hover:text-[#0F766E]"
+                    >
+                      {popupProperUrl}
+                    </a>
+                    {copyError ? (
+                      <p className="mt-2 text-[12px] font-medium text-red-700">{copyError}</p>
+                    ) : copiedUrl === popupProperUrl ? (
+                      <p className="mt-2 text-[12px] font-medium text-[#0F766E]">
+                        Copied. Paste this URL into Search Console.
+                      </p>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <IndexingHint
+                        side="bottom"
+                        title="Copy this URL"
+                        body="Copies only the address shown in this popup."
+                        next="Paste it into Search Console Inspect any URL."
+                      >
+                        <Button
+                          type="button"
+                          className="h-8 rounded-full bg-[#0F766E] px-3 text-[12px] hover:bg-[#0d655e]"
+                          onClick={() => void openUrlPopup(popupRow.url)}
+                        >
+                          {copiedUrl === popupProperUrl ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
+                          {copiedUrl === popupProperUrl ? "Copied" : "Copy URL"}
+                        </Button>
+                      </IndexingHint>
+                      <IndexingHint
+                        side="bottom"
+                        title="Open this URL in Search Console"
+                        body="Opens URL Inspection for this exact live URL on the feezo.app property."
+                        next="If the inspect box is empty, paste the copied URL and press Enter. Then Request indexing if the page is not on Google."
+                      >
+                        <Button asChild type="button" variant="outline" className="h-8 rounded-full px-3 text-[12px]">
+                          <a href={popupInspectUrl} target="_blank" rel="noreferrer">
+                            <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                            Inspect this URL
+                          </a>
+                        </Button>
+                      </IndexingHint>
+                      <IndexingHint
+                        side="bottom"
+                        title="Open the live page"
+                        body="Opens the proper https URL so you can confirm the page returns 200."
+                        next="After the live page loads, return to Search Console and request indexing if needed."
+                      >
+                        <Button asChild type="button" variant="outline" className="h-8 rounded-full px-3 text-[12px]">
+                          <a href={popupProperUrl} target="_blank" rel="noreferrer">
+                            <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                            Open live URL
+                          </a>
+                        </Button>
+                      </IndexingHint>
+                      {popupQueueIndex >= 0 ? (
+                        <div className="ml-auto flex items-center gap-1.5">
+                          <IndexingHint
+                            side="bottom"
+                            title="Previous URL"
+                            body="Opens the previous not-indexed URL in this popup and copies it."
+                            next="Paste the new URL after clearing the inspect box."
+                          >
+                            <button
+                              type="button"
+                              aria-label="Previous URL"
+                              disabled={popupQueueIndex <= 0}
+                              onClick={() => {
+                                const previous = notIndexedRows[popupQueueIndex - 1];
+                                if (previous) void openUrlPopup(previous.url);
+                              }}
+                              className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </button>
+                          </IndexingHint>
+                          <IndexingHint
+                            side="bottom"
+                            title="Next URL"
+                            body="Opens the next not-indexed URL in this popup and copies it."
+                            next="Clear the inspect box before pasting."
+                          >
+                            <button
+                              type="button"
+                              aria-label="Next URL"
+                              disabled={popupQueueIndex >= notIndexedRows.length - 1}
+                              onClick={() => {
+                                const next = notIndexedRows[popupQueueIndex + 1];
+                                if (next) void openUrlPopup(next.url);
+                              }}
+                              className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </IndexingHint>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                  {notIndexedRows.length > 0 ? (
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E5E5E5]">
+                      <div className="flex items-center justify-between border-b border-[#F1F1F1] bg-[#FAFAFA] px-3 py-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">Not indexed queue</p>
+                        <p className="text-[11px] text-black/45">
+                          {copiedQueue.filter((url) => notIndexedRows.some((row) => row.url === url)).length} of {notIndexedRows.length} copied
+                        </p>
+                      </div>
+                      <ul className="min-h-0 flex-1 divide-y divide-[#F1F1F1] overflow-auto">
+                        {notIndexedRows.map((row, index) => {
+                          const active = row.url === popupRow.url;
+                          const copied = copiedQueue.includes(row.url);
+                          return (
+                            <li key={row.url}>
+                              <button
+                                type="button"
+                                onClick={() => void openUrlPopup(row.url)}
+                                className={cn(
+                                  "flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left",
+                                  active && "bg-[#F0FDFA]",
+                                )}
+                              >
+                                <span className="min-w-0">
+                                  <span className="block break-all font-mono text-[12px] font-semibold text-black/80">
+                                    <span className="mr-1.5 tabular-nums text-black/35">{index + 1}.</span>
+                                    {properInspectionUrl(row.url, row.path, siteOrigin)}
+                                  </span>
+                                  <span className="mt-0.5 block text-[11px] leading-relaxed text-black/45">
+                                    {row.path}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-[11px] font-semibold text-[#0F766E]">
+                                  {copied ? "Copied" : active ? "Current" : "Open"}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </TooltipProvider>
+          </div>,
+          document.body,
+        )
+      : null}
     </TooltipProvider>
   );
 }
