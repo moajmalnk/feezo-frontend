@@ -23,3 +23,12 @@ export function resolveBlogSlugRedirect(slug: string): string | null {
   if (!key) return null;
   return BLOG_SLUG_REDIRECTS[key] ?? null;
 }
+
+/** Retired slugs stay as redirects and must not appear as live cards or sitemap URLs. */
+export function isRedirectedBlogSlug(slug: string): boolean {
+  return resolveBlogSlugRedirect(slug) !== null;
+}
+
+export function withoutRedirectedBlogSlugs<T extends { slug: string }>(items: T[]): T[] {
+  return items.filter((item) => !isRedirectedBlogSlug(item.slug));
+}

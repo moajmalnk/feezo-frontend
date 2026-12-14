@@ -11,6 +11,7 @@ import {
   buildAuthorMeta,
 } from "@/lib/seo/authorSeo";
 import { formatBlogDate, blogPublishedAt } from "@/lib/seo/blogBotHtml";
+import { withoutRedirectedBlogSlugs } from "@/lib/seo/blogSlugRedirects";
 import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
 
 function readAuthorBootstrap(slug: string): BlogAuthorPublicProfile | null {
@@ -31,7 +32,11 @@ const JSONLD_HOLDER_ID = "feezo-author-jsonld";
 export function AuthorPage({ slug }: { slug: string }) {
   const bootRef = useRef<BlogAuthorPublicProfile | null | undefined>(undefined);
   if (bootRef.current === undefined) bootRef.current = readAuthorBootstrap(slug);
-  const [profile, setProfile] = useState<BlogAuthorPublicProfile | null>(bootRef.current);
+  const [profile, setProfile] = useState<BlogAuthorPublicProfile | null>(
+    bootRef.current
+      ? { ...bootRef.current, posts: withoutRedirectedBlogSlugs(bootRef.current.posts ?? []) }
+      : null,
+  );
   const [status, setStatus] = useState<"loading" | "ready" | "missing">(
     bootRef.current ? "ready" : "loading",
   );
@@ -42,7 +47,8 @@ export function AuthorPage({ slug }: { slug: string }) {
     bootRef.current = null;
     void (async () => {
       try {
-        const data = boot ?? (await fetchPublicBlogAuthor(slug));
+        const raw = boot ?? (await fetchPublicBlogAuthor(slug));
+        const data = { ...raw, posts: withoutRedirectedBlogSlugs(raw.posts ?? []) };
         if (cancelled) return;
         setProfile(data);
         setStatus("ready");

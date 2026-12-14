@@ -4,6 +4,7 @@ import {
   formatBlogSerpTitle,
   normalizeBlogTitleWhitespace,
 } from "./blogSerpTitle";
+import { withoutRedirectedBlogSlugs } from "./blogSlugRedirects";
 import { canonicalUrl, normalizeCanonicalUrl } from "./canonical";
 import {
   ENTITY_IDS,
@@ -614,7 +615,10 @@ export async function fetchSitemapDataForBot(
       success?: boolean;
       data?: { blogs?: BlogSitemapEntry[]; authors?: AuthorSitemapEntry[] };
     };
-    return { blogs: payload.data?.blogs ?? [], authors: payload.data?.authors ?? [] };
+    return {
+      blogs: withoutRedirectedBlogSlugs(payload.data?.blogs ?? []),
+      authors: payload.data?.authors ?? [],
+    };
   } catch {
     return { blogs: [], authors: [] };
   }
@@ -652,7 +656,8 @@ export async function fetchBlogLlmsEntries(
       success?: boolean;
       data?: { blogs?: BlogLlmsEntry[] };
     };
-    return payload.data?.blogs ?? null;
+    const blogs = payload.data?.blogs;
+    return blogs ? withoutRedirectedBlogSlugs(blogs) : null;
   } catch {
     return null;
   }

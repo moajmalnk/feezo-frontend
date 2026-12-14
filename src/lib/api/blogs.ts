@@ -1,4 +1,5 @@
 import { apiBaseUrl, apiRequest, apiRequestOrigin, getApiToken } from "@/lib/api/client";
+import { withoutRedirectedBlogSlugs } from "@/lib/seo/blogSlugRedirects";
 
 export type BlogCategory = {
   id: number;
@@ -231,10 +232,11 @@ export type BlogAuthorPublicProfile = {
 };
 
 export async function fetchPublicBlogAuthor(slug: string): Promise<BlogAuthorPublicProfile> {
-  return apiRequest<BlogAuthorPublicProfile>(
+  const profile = await apiRequest<BlogAuthorPublicProfile>(
     `/api/public/blogs.php?action=author&slug=${encodeURIComponent(slug)}`,
     { auth: false },
   );
+  return { ...profile, posts: withoutRedirectedBlogSlugs(profile.posts ?? []) };
 }
 
 export type PaginatedBlogAdminResponse = {
@@ -436,7 +438,8 @@ export async function fetchPublicBlogs(params?: {
   if (params?.limit) q.set("limit", String(params.limit));
   if (params?.search) q.set("search", params.search);
   if (params?.category) q.set("category", params.category);
-  return apiRequest<PaginatedBlogPublicResponse>(`/api/public/blogs.php?${q}`, { auth: false });
+  const res = await apiRequest<PaginatedBlogPublicResponse>(`/api/public/blogs.php?${q}`, { auth: false });
+  return { ...res, data: withoutRedirectedBlogSlugs(res.data ?? []) };
 }
 
 export async function fetchPublicBlogCategories(): Promise<BlogCategory[]> {
@@ -473,7 +476,7 @@ export async function fetchRelatedBlogs(slug: string): Promise<BlogAdmin[]> {
     `/api/public/blogs.php?action=related&slug=${encodeURIComponent(slug)}`,
     { auth: false },
   );
-  return res.data ?? [];
+  return withoutRedirectedBlogSlugs(res.data ?? []);
 }
 
 export async function fetchBlogSitemapUrls(): Promise<{ slug: string; updatedAt: string }[]> {
@@ -486,7 +489,7 @@ export async function fetchBlogSitemapUrls(): Promise<{ slug: string; updatedAt:
     success?: boolean;
     data?: { blogs?: { slug: string; updatedAt: string }[] };
   };
-  return payload.data?.blogs ?? [];
+  return withoutRedirectedBlogSlugs(payload.data?.blogs ?? []);
 }
 
 export async function submitBlogLead(
