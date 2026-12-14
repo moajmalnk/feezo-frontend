@@ -90,7 +90,7 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     where: "Public /sitemap.xml · publish pipeline (auto-list published posts)",
     how: {
       pass: "URL appears exactly once in sitemap.xml with sensible lastmod.",
-      warn: "Re-save the post so sitemap lastmod matches the content date, or regenerate sitemap if lastmod is stale.",
+      warn: "The check message shows the sitemap lastmod and the content date. Re-run after /sitemap.xml shows the content date. Re-save only if the stored content date is wrong.",
       fail: "Confirm the post is Published, then re-run checks. If still missing, fix sitemap generation so every published blog slug gets one <loc>.",
     },
     expert:
@@ -124,7 +124,7 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     how: {
       pass: "URL Inspection reports the page as indexed (or on track for the scheduled day check).",
       warn: "Wait for the day 1/3/7 monitor, or request indexing in GSC after fixing crawl/canonical issues.",
-      fail: "Confirm the service account has access to the Search Console property, fix coverage errors (redirect, soft 404, noindex), then re-inspect.",
+      fail: "Re-run SEO Checks first so the result uses the latest URL Inspection. If Google still reports the URL as not indexed, confirm the page is 200, self-canonical, and index, follow, then request indexing once.",
     },
     expert:
       "Indexing is a lagging indicator. Fix technical blockers first; GSC credentials only report truth — they don’t invent rankings.",

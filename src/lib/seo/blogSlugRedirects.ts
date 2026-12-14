@@ -12,6 +12,10 @@ export const BLOG_SLUG_REDIRECTS: Record<string, string> = {
   "stop-chasing-school-fee-payments": "school-fee-collection-stop-chasing-payments",
   "track-fee-dues-without-excel": "replace-excel-for-school-fee-collection",
   "track-school-fee-dues-without-excel": "replace-excel-for-school-fee-collection",
+  "multi-branch-fee-collection-for-growing-academies":
+    "multi-branch-fee-collection-academies",
+  "online-fee-receipts-vs-handwritten-receipts":
+    "online-fee-receipts-vs-handwritten",
 };
 
 export function resolveBlogSlugRedirect(slug: string): string | null {
