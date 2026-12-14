@@ -425,6 +425,7 @@ export type SeoGrowthReport = {
     ahrefsApi?: SeoSyncSource;
   };
   synced: { kind: string; status: string; message: string; createdAt: string } | null;
+  digestNotes?: string;
 };
 
 export type SeoKeyword = {
@@ -552,6 +553,7 @@ export async function sendSeoGrowthDigest(opts?: {
   reportType?: SeoDigestReportType;
   startDate?: string;
   endDate?: string;
+  notes?: string;
 }) {
   return apiRequest<{
     digest: {
@@ -568,8 +570,9 @@ export async function sendSeoGrowthDigest(opts?: {
       reportType: opts?.reportType ?? "weekly",
       ...(opts?.startDate ? { startDate: opts.startDate } : {}),
       ...(opts?.endDate ? { endDate: opts.endDate } : {}),
+      ...(opts?.notes !== undefined ? { notes: opts.notes } : {}),
     },
-    timeoutMs: 60_000,
+    timeoutMs: 120_000,
   });
 }
 

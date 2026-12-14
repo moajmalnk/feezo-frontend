@@ -163,6 +163,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
   const [digestType, setDigestType] = useState<SeoDigestReportType>("weekly");
   const [digestStart, setDigestStart] = useState("");
   const [digestEnd, setDigestEnd] = useState("");
+  const [digestNotes, setDigestNotes] = useState("");
   const [digestProgress, setDigestProgress] = useState(0);
 
   const digestStage =
@@ -199,6 +200,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
     try {
       const res = await sendSeoGrowthDigest({
         reportType: digestType,
+        notes: digestNotes,
         ...(digestType === "custom" ? { startDate: digestStart, endDate: digestEnd } : {}),
       });
       window.clearInterval(timer);
@@ -266,7 +268,10 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             variant="outline"
             className="rounded-full"
             disabled={busy}
-            onClick={() => setDigestOpen(true)}
+            onClick={() => {
+              setDigestNotes(report?.digestNotes ?? "");
+              setDigestOpen(true);
+            }}
           >
             {busy ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -339,6 +344,20 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                         ]}
                       />
                     </div>
+                  </div>
+                ) : null}
+                {digestType !== "evening" ? (
+                  <div className="space-y-1 pt-1">
+                    <Label className="text-xs">Work done / next plan</Label>
+                    <Textarea
+                      value={digestNotes}
+                      onChange={(e) => setDigestNotes(e.target.value)}
+                      placeholder="What was done this period, and what is next."
+                      className="min-h-[96px] text-sm"
+                    />
+                    <p className="text-[11px] text-black/50">
+                      Saved with this send. Daily and Monday auto reports reuse the last saved notes.
+                    </p>
                   </div>
                 ) : null}
               </div>
