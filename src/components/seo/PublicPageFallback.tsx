@@ -31,9 +31,9 @@ const LOCATION_FALLBACKS: Record<string, { title: string; summary: string }> = {
       "See where Feezo serves: school fee management software for schools, tuition centres and academies in India and the Gulf. Start a free 14-day trial.",
   },
   "/school-fee-management-software-kerala": {
-    title: "School Fee Management Software in Kerala",
+    title: "Feezo School Fee Software for Kerala Offices",
     summary:
-      "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
+      "Kerala location page for Feezo: collect school and academy fees in INR, issue receipts, track dues, and get Malayalam and English support from Malappuram. Free 14-day trial.",
   },
   "/school-fee-management-software-uae": {
     title: "School Fee Management Software in the UAE",

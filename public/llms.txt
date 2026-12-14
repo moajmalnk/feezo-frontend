@@ -84,7 +84,7 @@ Source of truth: https://www.feezo.app/pricing
 
 ## How to start or get help
 
-- Start trial: https://www.feezo.app/signup
+- Start trial: https://www.feezo.app/signup/school
 - Sign in: https://www.feezo.app/login
 - Contact / sales: https://www.feezo.app/contact
 - Support hub: https://www.feezo.app/support
@@ -99,7 +99,7 @@ Q: Who operates Feezo?
 A: MAC ADZ, Malappuram, Kerala, India. Contact: info@feezo.app, support@feezo.app, +91 94473 39048.
 
 Q: Is there a free trial?  
-A: Yes. Every plan includes a 14-day trial. Start at https://www.feezo.app/signup
+A: Yes. Every plan includes a 14-day trial. Start at https://www.feezo.app/signup/school
 
 Q: Does Feezo send WhatsApp fee reminders?  
 A: Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. This is not an unattended scheduled WhatsApp or SMS cron. WhatsApp integration is on the Enterprise plan. Confirm plans at https://www.feezo.app/pricing

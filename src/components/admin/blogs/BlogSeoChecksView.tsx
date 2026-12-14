@@ -134,6 +134,7 @@ export function BlogSeoChecksView() {
     approvedPhones: "",
     approvedWhatsapp: "",
     alertEmails: "",
+    linkedinAutoShare: false,
     domainHost: "feezo.app",
     domainAuthority: "7",
     domainAuthorityTarget: "20",
@@ -176,6 +177,7 @@ export function BlogSeoChecksView() {
       approvedPhones: settings.approvedPhones.join("\n"),
       approvedWhatsapp: settings.approvedWhatsapp.join("\n"),
       alertEmails: settings.alertEmails.join("\n"),
+      linkedinAutoShare: Boolean(settings.linkedinAutoShare),
       domainHost: settings.domainHost || "feezo.app",
       domainAuthority:
         settings.domainAuthority === null || settings.domainAuthority === undefined
@@ -311,6 +313,7 @@ export function BlogSeoChecksView() {
         approvedPhones: linesToList(form.approvedPhones),
         approvedWhatsapp: linesToList(form.approvedWhatsapp),
         alertEmails: linesToList(form.alertEmails),
+        linkedinAutoShare: form.linkedinAutoShare,
         domainHost: form.domainHost.trim() || "feezo.app",
         domainAuthority: form.domainAuthority.trim() === "" ? null : Number(form.domainAuthority),
         domainAuthorityTarget:
@@ -375,6 +378,8 @@ export function BlogSeoChecksView() {
             <p className="mt-2 text-xs text-black/40">
               IndexNow: {settings.indexNowConfigured ? "configured" : "missing INDEXNOW_KEY"} · GSC:{" "}
               {settings.gscConfigured ? "configured" : "missing GSC credentials"}
+              {" · "}
+              LinkedIn: {settings.linkedin?.state ?? "unconfigured"}
             </p>
           ) : null}
         </div>
@@ -826,6 +831,27 @@ export function BlogSeoChecksView() {
               />
               Strip trailing slash from URLs
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.linkedinAutoShare}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, linkedinAutoShare: e.target.checked }))
+                }
+              />
+              Auto-share new posts to the Feezo LinkedIn company page
+            </label>
+            <p className="text-[11px] leading-relaxed text-black/45">
+              Stays off until LINKEDIN_ACCESS_TOKEN and LINKEDIN_ORG_URN are set. A LinkedIn
+              error never blocks publish. Last attempt:{" "}
+              {settings?.linkedin?.lastShare
+                ? `${settings.linkedin.lastShare.status}${
+                    settings.linkedin.lastShare.error
+                      ? ` — ${settings.linkedin.lastShare.error}`
+                      : ""
+                  }`
+                : "none"}
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Min internal links</Label>

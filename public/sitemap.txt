@@ -1,14 +1,17 @@
 # Feezo public URL list (plain-text sitemap)
 # Canonical host: https://www.feezo.app
-# Generated: 2026-12-02
+# Generated: 2026-12-14
 # Prefer https://www.feezo.app (apex redirects here).
 # Also see: https://www.feezo.app/sitemap.xml and https://www.feezo.app/llms.txt
+# Production middleware merges published blog and author URLs with this static list.
 
 https://www.feezo.app/
 https://www.feezo.app/why-feezo
 https://www.feezo.app/who-is-feezo-for
 https://www.feezo.app/product
 https://www.feezo.app/features
+https://www.feezo.app/features/school-fee-management
+https://www.feezo.app/features/school-accounting
 https://www.feezo.app/solutions
 https://www.feezo.app/solutions/kerala-schools
 https://www.feezo.app/solutions/cbse-schools
@@ -19,11 +22,14 @@ https://www.feezo.app/compare
 https://www.feezo.app/compare/feezo-vs-excel
 https://www.feezo.app/compare/feezo-vs-tally
 https://www.feezo.app/compare/feezo-vs-traditional-erp
+https://www.feezo.app/tools/fee-reminder-generator
 https://www.feezo.app/tools/late-fee-calculator
 https://www.feezo.app/tools/fee-collection-rate-calculator
 https://www.feezo.app/setup
 https://www.feezo.app/pricing
 https://www.feezo.app/where-we-serve
+https://www.feezo.app/about
+https://www.feezo.app/editorial-policy
 https://www.feezo.app/school-fee-management-software-kerala
 https://www.feezo.app/school-fee-management-software-uae
 https://www.feezo.app/school-fee-management-software-saudi-arabia

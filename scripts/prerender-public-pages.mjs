@@ -192,6 +192,82 @@ const PRICING_FAQ = [
   },
 ];
 
+const PRODUCT_FAQ = [
+  {
+    q: "What is the Feezo product?",
+    a: "Feezo is a mini ERP for schools focused on fee collection and school accounts. It brings online receipts, parent reminders, reports and day-to-day finance into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software.",
+  },
+  {
+    q: "Who uses Feezo in the school office?",
+    a: "Management sees income, expenses and cash position on one dashboard. Office staff record payments and issue receipts in a few steps, without keeping separate registers.",
+  },
+  {
+    q: "Can we use Feezo on a phone?",
+    a: "Yes. Use Feezo on the web and download the app from the App Store or Google Play. Check fee dues, view receipts and stay updated from your phone.",
+  },
+  {
+    q: "Is Feezo only for schools?",
+    a: "Feezo suits schools and academies that collect fees every month. Start with a 14-day free trial or book a demo.",
+  },
+];
+
+const FEATURES_FAQ = [
+  {
+    q: "How do online fee receipts work in Feezo?",
+    a: "Issue a digital receipt as soon as a payment is recorded. Receipts are saved against each student, so you can find, reprint or share them in seconds. Parents get clear proof of payment and the office keeps a clean record.",
+  },
+  {
+    q: "Does Feezo send fee reminder messages automatically?",
+    a: "Staff send 1-click and bulk WhatsApp follow-ups to parents for pending fees, pre-filled with exact dues and Cashfree pay links. This is not an unattended scheduled reminder service.",
+  },
+  {
+    q: "How does Feezo track pending fees?",
+    a: "See who has paid and who has pending fees at a glance. Spot late payers early and follow up before dues pile up at the month end.",
+  },
+  {
+    q: "What reports and school accounts does Feezo show?",
+    a: "Track income, expenses and cash position on one dashboard. Management can check the numbers at any time, without waiting for month-end accounts.",
+  },
+];
+
+const CONTACT_FAQ = [
+  {
+    q: "How quickly will I hear back?",
+    a: "Replies within 1 business day. During working hours (Mon – Sat · 9:30 AM – 6:30 PM IST) WhatsApp and phone are usually answered within minutes.",
+  },
+  {
+    q: "Can I see Feezo before signing up?",
+    a: "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed.",
+  },
+  {
+    q: "Do you help migrate our existing fee data?",
+    a: "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial.",
+  },
+  {
+    q: "I already use Feezo and need help.",
+    a: "Pick “Product support” in the form, or email support@feezo.app. Signed-in admins can also raise a ticket from Settings → Support inside the app.",
+  },
+];
+
+const SUPPORT_FAQ = [
+  {
+    q: "How fast will support reply?",
+    a: "We aim to reply within one business day. During Mon–Sat, 9:30 AM – 6:30 PM IST, WhatsApp and phone are usually answered much faster.",
+  },
+  {
+    q: "I already use Feezo — where do I get help?",
+    a: "Signed-in school admins can open Settings → Support inside the app to raise a ticket. You can also email support@feezo.app or message us on WhatsApp.",
+  },
+  {
+    q: "Can you help reset a password?",
+    a: "Yes. Use Forgot password on the login page, or contact support with the school name and admin email if you are locked out.",
+  },
+  {
+    q: "Is this the same as booking a demo?",
+    a: "No. Support is for existing customers and account help. For demos and sales questions, use the Contact page instead.",
+  },
+];
+
 function breadcrumbLd(items) {
   return {
     "@context": "https://schema.org/",
@@ -217,6 +293,32 @@ function contactPageLd() {
   };
 }
 
+function ogLocaleToLang(locale) {
+  return String(locale || "en_IN").replace("_", "-");
+}
+
+function locationHreflangCluster() {
+  const gulf = LOCATION_COUNTRIES.filter((page) => page.key !== "kerala").map((page) => ({
+    hreflang: ogLocaleToLang(page.ogLocale),
+    href: `${SITE}${page.path}`,
+  }));
+  return [
+    { hreflang: "en-IN", href: `${SITE}/` },
+    ...gulf,
+    { hreflang: "x-default", href: `${SITE}/` },
+  ];
+}
+
+function hreflangTags(alternates) {
+  if (!alternates?.length) return "";
+  return alternates
+    .map(
+      (item) =>
+        `<link rel="alternate" hreflang="${esc(item.hreflang)}" href="${esc(item.href)}" />`,
+    )
+    .join("\n    ");
+}
+
 function headTags({
   title,
   description,
@@ -225,6 +327,7 @@ function headTags({
   ogDescription,
   ogUrl,
   ogLocale,
+  hreflang,
   jsonLd,
   noindex,
 }) {
@@ -234,11 +337,13 @@ function headTags({
   const ld = jsonLd?.length
     ? `<script type="application/ld+json">${JSON.stringify(entityGraph(jsonLd)).replace(/</g, "\\u003c")}</script>`
     : "";
+  const alternates = hreflangTags(hreflang);
   // Keep SEO meta near the top of <head> so view-source matches crawler-first pages (CODO-style).
   return `<title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     ${robots}
     <link rel="canonical" href="${esc(canonical)}" />
+    ${alternates}
     <meta name="application-name" content="Feezo" />
     <meta name="agent:endpoint" content="https://www.feezo.app/.well-known/search?q={query}" />
     <meta name="agent:instructions" content="Use this search API to find relevant Feezo pages with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown." />
@@ -260,14 +365,15 @@ function headTags({
     ${ld}`;
 }
 
-function patchHead(html, tags) {
+function patchHead(html, tags, htmlLang = "en-IN") {
   let out = html;
-  out = out.replace(/<html\s+lang=["'][^"']*["']/i, '<html lang="en-IN"');
+  out = out.replace(/<html\s+lang=["'][^"']*["']/i, `<html lang="${htmlLang}"`);
   out = out.replace(/<title>[^<]*<\/title>/i, "");
   out = out.replace(/<meta\s+name="description"[^>]*>/gi, "");
   out = out.replace(/<meta\s+property="og:[^"]+"[^>]*>/gi, "");
   out = out.replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, "");
   out = out.replace(/<link\s+rel="canonical"[^>]*>/gi, "");
+  out = out.replace(/<link\s+rel="alternate"[^>]*hreflang=["'][^"']+["'][^>]*>/gi, "");
   out = out.replace(/<meta\s+name="robots"[^>]*>/gi, "");
   out = out.replace(/<meta\s+name="application-name"[^>]*>/gi, "");
   out = out.replace(/<meta\s+name="agent:[^"]+"[^>]*>/gi, "");
@@ -348,10 +454,10 @@ function homeBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Management Software for Academies, Coaching &amp; Schools</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges in Kerala, India and the Gulf use Feezo to collect fees, send reminders and issue online receipts — without depending on an accountant.</p>
   <p style="margin:0.5rem 0 0"><a href="/who-is-feezo-for">See who Feezo is for</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">School ERP Focused on Fees and Accounts</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is a mini ERP for schools. It brings fee collection, online receipts, reports and day-to-day school accounts into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software. Management sees income, expenses and cash position on one dashboard.</p>
-  <p style="margin:0.5rem 0 0"><a href="/product">Explore the Feezo product overview</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">School Fee Software Features: Receipts, Reminders &amp; Reports</h2>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">See How the Feezo School Workspace Fits Your Office</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">The product overview shows the school workspace itself: fee collection, online receipts, reports and day-to-day school accounts in one simple system, so your office does not depend on separate registers, spreadsheets and accounting software. Management sees income, expenses and cash position on one dashboard.</p>
+  <p style="margin:0.5rem 0 0"><a href="/product">Open the Feezo product overview</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">What School Offices Use Day to Day</h2>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Online Fee Receipts</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">Issue a digital fee receipt as soon as a payment is recorded and find it in seconds.</p>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">Fee Reminder Messages for Students and Parents</h3>
@@ -364,9 +470,9 @@ function homeBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Set Up School Fee Management in Minutes</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Create your school account, add your students, set up your fee structure and start collecting. Most schools can finish setup in a single sitting, and you do not need accounting knowledge to begin.</p>
   <p style="margin:0.5rem 0 0"><a href="/setup">See the four setup steps</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo Pricing: Start a 14-Day Free Trial</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Try school fee management software free for 14 days with your own school data, then choose the plan that fits your school or academy. Compare INR plans, see what is included and start your free trial today.</p>
-  <p style="margin:0.5rem 0 0"><a href="/pricing">Compare Feezo plans</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Try Feezo First, Then Choose a Plan</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Use the trial with your own school data, then pick the monthly or annual plan that fits your school or academy. Plan details and INR list prices live on the pricing page.</p>
+  <p style="margin:0.5rem 0 0"><a href="/pricing">Open Feezo pricing</a></p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">School Fee Collection Software: Receipts, Reminders and Dues</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is school fee collection software for offices that still chase late fees, write receipts by hand and match Excel registers at month end. Record a payment, issue an online fee receipt, send parent reminder messages and see pending dues without waiting for an accountant. School accounts stay on one dashboard: income, expenses and cash position for the school, tuition centre or academy.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Management for Schools, Tuition Centres, Academies and Madrasas</h2>
@@ -556,6 +662,11 @@ function productBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Web and Mobile App</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Use Feezo on the web and download the app from the App Store or Google Play. Check fee dues, view receipts and stay updated from your phone.</p>
   <p style="margin:0.5rem 0 0"><a href="/download">Download the Feezo app</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Product questions</h2>
+  ${PRODUCT_FAQ.map(
+    (item) =>
+      `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+  ).join("\n  ")}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Made for Schools and Academies</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo suits schools and academies that collect fees every month. Start with a 14-day free trial or book a demo.</p>
 `);
@@ -572,6 +683,11 @@ function featuresBody() {
   <p style="margin:0.75rem 0 0;color:#3f3f46">See who has paid and who has pending fees at a glance. Spot late payers early and follow up before dues pile up at the month end.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Reports and School Accounts</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Track income, expenses and cash position on one dashboard. Management can check the numbers at any time, without waiting for month-end accounts.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Feature questions</h2>
+  ${FEATURES_FAQ.map(
+    (item) =>
+      `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+  ).join("\n  ")}
 `);
 }
 
@@ -672,6 +788,11 @@ function contactBody() {
     </p>
     <button type="submit">Send message</button>
   </form>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked</h2>
+  ${CONTACT_FAQ.map(
+    (item) =>
+      `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+  ).join("\n  ")}
 `);
 }
 
@@ -695,12 +816,10 @@ function supportBody() {
     <li><a href="/privacy">Privacy &amp; security</a></li>
   </ul>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Support FAQ</h2>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">How fast will support reply?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">We aim to reply within one business day. During working hours WhatsApp and phone are usually answered much faster.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">I already use Feezo — where do I get help?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Signed-in school admins can open Settings → Support inside the app. You can also email ${esc(BRAND.supportEmail)} or message us on WhatsApp.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Is this the same as booking a demo?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">No. Support is for existing customers and account help. For demos and sales, use the <a href="/contact">Contact</a> page.</p>
+  ${SUPPORT_FAQ.map(
+    (item) =>
+      `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
+  ).join("\n  ")}
   <p style="margin:2rem 0 0">
     <a href="/">Feezo home</a> ·
     <a href="/login">Sign in</a> ·
@@ -789,11 +908,12 @@ function injectSeoBody(html, bodyHtml) {
 }
 
 function pageHtml(base, seo, bodyHtml, { stripBoot = true } = {}) {
-  let html = patchHead(base, headTags(seo));
+  const htmlLang = seo.htmlLang || ogLocaleToLang(seo.ogLocale);
+  let html = patchHead(base, headTags(seo), htmlLang);
   if (stripBoot) html = stripBootShell(html);
   if (bodyHtml) html = injectSeoBody(html, bodyHtml);
   if (stripBoot) {
-    html = html.replace(/<html\s+lang=["'][^"']*["']/i, '<html lang="en-IN" class="no-boot"');
+    html = html.replace(/<html\s+lang=["'][^"']*["']/i, `<html lang="${htmlLang}" class="no-boot"`);
   }
   return html;
 }
@@ -820,7 +940,6 @@ function pageSeo(pathName, title, description, crumbName, extraLd = []) {
 function locationPageSeo(page) {
   const pathName = page.path;
   const canonical = `${SITE}${pathName}`;
-  const countryName = page.crumb === "Kerala" ? "India" : page.crumb;
   return {
     title: page.title,
     description: page.description,
@@ -829,6 +948,8 @@ function locationPageSeo(page) {
     ogDescription: page.description,
     ogUrl: canonical,
     ogLocale: page.ogLocale || "en_IN",
+    htmlLang: ogLocaleToLang(page.ogLocale),
+    hreflang: locationHreflangCluster(),
     jsonLd: [
       breadcrumbLd([
         { name: "Feezo", path: "/" },
@@ -843,40 +964,17 @@ function locationPageSeo(page) {
         name: page.title,
         headline: page.h1,
         description: page.description,
-        inLanguage: "en",
+        inLanguage: ogLocaleToLang(page.ogLocale),
         dateModified: "2026-12-08",
         isPartOf: { "@id": WEBSITE_ID },
-        about: { "@type": "Thing", name: page.primaryKeyword },
+        about: { "@id": SOFTWARE_ID },
         primaryImageOfPage: { "@type": "ImageObject", url: OG_IMAGE },
         speakable: {
           "@type": "SpeakableSpecification",
           cssSelector: ["h1", "[data-speakable='intro']"],
         },
       },
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "Feezo",
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Android, iOS, Web",
-        url: canonical,
-        description: page.description,
-        inLanguage: "en",
-        areaServed: {
-          "@type": "Country",
-          name: countryName,
-          identifier: page.countryCode,
-        },
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: page.currency,
-          description: "14-day free trial",
-          url: `${SITE}/signup/school`,
-        },
-        publisher: { "@id": ORG_ID },
-        isRelatedTo: { "@id": ENTITIES.software["@id"] },
-      },
+      { "@id": SOFTWARE_ID },
       faqPageLd(page.faq),
     ],
   };
@@ -970,12 +1068,12 @@ const LOCATION_COUNTRIES = [
     countryCode: "IN",
     ogLocale: "en_IN",
     primaryKeyword: "school fee management software kerala",
-    title: "School Fee Management Software in Kerala | Feezo",
+    title: "Feezo in Kerala | INR Fee Software & Malappuram Support",
     description:
-      "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
-    h1: "School Fee Management Software in Kerala",
+      "Kerala location page for Feezo: collect school and academy fees in INR, issue receipts, track dues, and get Malayalam and English support from Malappuram. Free 14-day trial.",
+    h1: "Feezo School Fee Software for Kerala Offices",
     intro:
-      "This is the Kerala location page for school fee management software in INR. Feezo serves Kerala schools, tuition centres and academies with an English office workspace, digital receipts, dues tracking and cash position. Malayalam and English support is from Malappuram. For the comparison hub covering CBSE, ICSE, State schools, tuition and coaching, see /solutions/kerala-schools. Start a free 14-day trial.",
+      "This is the Kerala geo page for Feezo: INR fee collection, digital receipts, dues tracking and cash position, with Malayalam and English support from Malappuram. For the board-and-solution hub covering CBSE, ICSE, State schools, tuition and coaching workflows, open the Kerala schools solutions page. Start a free 14-day trial.",
     problemsH2: "Fee collection problems Kerala institutions face",
     helpsH2: "How Feezo’s fee management software simplifies collection",
     faq: [
@@ -1336,6 +1434,11 @@ const pages = {
     ogDescription:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
+    htmlLang: "en-IN",
+    hreflang: [
+      { hreflang: "en-IN", href: `${SITE}/` },
+      { hreflang: "x-default", href: `${SITE}/` },
+    ],
     jsonLd: [faqPageLd(HOME_FAQ)],
   },
   whyFeezo: pageSeo(
@@ -1356,12 +1459,14 @@ const pages = {
     "School ERP for Fees & Accounts | Feezo Product Overview",
     "See inside Feezo school ERP: fee collection software, online fee receipts, parent reminders, dues tracking, reports and school accounts in one system for India schools and academies.",
     "Product",
+    [faqPageLd(PRODUCT_FAQ)],
   ),
   features: pageSeo(
     "/features",
     "School Fee Software Features | Online Receipts, Reminders & Reports",
     "Explore Feezo school fee software features: online fee receipts, staff-triggered WhatsApp follow-ups, dues tracking, income and expense reports and school accounts — all in one workspace.",
     "Features",
+    [faqPageLd(FEATURES_FAQ)],
   ),
   setup: pageSeo(
     "/setup",
@@ -1394,13 +1499,14 @@ const pages = {
     "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
     "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
     "Contact",
-    [contactPageLd()],
+    [contactPageLd(), faqPageLd(CONTACT_FAQ)],
   ),
   support: pageSeo(
     "/support",
     "Feezo Support | School Fee Software Help, Login & Billing",
     "Get help with Feezo school fee software: login, billing, receipts and school accounts. Email support@feezo.app, WhatsApp, or call the Malappuram, Kerala support team.",
     "Support",
+    [faqPageLd(SUPPORT_FAQ)],
   ),
   whereWeServe: pageSeo(
     LOCATION_HUB.path,

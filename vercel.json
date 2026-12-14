@@ -260,11 +260,15 @@
       ]
     },
     {
-      "source": "/(super-admin|tenant|family|login|impersonate|signup|forgot-password|reset-password|staff|parent)",
+      "source": "/login",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+    },
+    {
+      "source": "/(super-admin|tenant|family|impersonate|signup|forgot-password|reset-password|staff|parent)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
-      "source": "/(super-admin|tenant|family|login|impersonate|signup|forgot-password|reset-password|staff|parent)/(.*)",
+      "source": "/(super-admin|tenant|family|impersonate|signup|forgot-password|reset-password|staff|parent)/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ],

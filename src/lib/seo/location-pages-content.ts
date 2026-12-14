@@ -296,13 +296,13 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     countryName: "Kerala",
     crumbName: "Kerala",
     primaryKeyword: "school fee management software kerala",
-    title: "School Fee Management Software in Kerala | Feezo",
+    title: "Feezo in Kerala | INR Fee Software & Malappuram Support",
     description:
-      "School fee management software in Kerala for schools, tuition centres and academies. Collect fees in INR, send receipts, track dues. Free 14-day trial.",
-    h1: "School Fee Management Software in Kerala",
+      "Kerala location page for Feezo: collect school and academy fees in INR, issue receipts, track dues, and get Malayalam and English support from Malappuram. Free 14-day trial.",
+    h1: "Feezo School Fee Software for Kerala Offices",
     eyebrow: "Kerala · INR",
     intro:
-      "This is the Kerala location page for school fee management software in INR. Feezo serves Kerala schools, tuition centres and academies with an English office workspace, digital receipts, dues tracking and cash position. Malayalam and English support is from Malappuram. For the comparison hub covering CBSE, ICSE, State schools, tuition and coaching, see /solutions/kerala-schools. Start a free 14-day trial.",
+      "This is the Kerala geo page for Feezo: INR fee collection, digital receipts, dues tracking and cash position, with Malayalam and English support from Malappuram. For the board-and-solution hub covering CBSE, ICSE, State schools, tuition and coaching workflows, open the Kerala schools solutions page. Start a free 14-day trial.",
     problems: {
       h2: "Fee collection problems Kerala institutions face",
       intro:
@@ -428,7 +428,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       { to: "/setup", label: "Setup" },
       { to: "/who-is-feezo-for", label: "Who Feezo is for" },
       { to: "/where-we-serve", label: "Where we serve" },
-      { to: "/solutions/kerala-schools", label: "Kerala schools solution" },
+      { to: "/solutions/kerala-schools", label: "Kerala CBSE, ICSE and State school solutions" },
       { to: "/contact", label: "Contact" },
     ],
   },

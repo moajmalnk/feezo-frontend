@@ -537,7 +537,7 @@ const SEARCH_PAGES: SearchHit[] = [
   { title: "Feezo setup", path: "/setup", type: "Page", summary: "Create a school account, add students, set fee structures and start collecting." },
   { title: "Feezo pricing", path: "/pricing", type: "Page", summary: "INR plans for school fee software, with a 14-day free trial." },
   { title: "Where Feezo serves", path: "/where-we-serve", type: "Location", summary: "School fee software for Kerala, India and Gulf countries." },
-  { title: "School fee management software in Kerala", path: "/school-fee-management-software-kerala", type: "Location", summary: "Fee collection, receipts and school accounts for Kerala schools." },
+  { title: "Feezo school fee software for Kerala offices", path: "/school-fee-management-software-kerala", type: "Location", summary: "INR fee collection, receipts and Malappuram support for Kerala schools and academies." },
   { title: "School fee management software in the UAE", path: "/school-fee-management-software-uae", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in the UAE." },
   { title: "School fee management software in Saudi Arabia", path: "/school-fee-management-software-saudi-arabia", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Saudi Arabia." },
   { title: "School fee management software in Qatar", path: "/school-fee-management-software-qatar", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Qatar." },

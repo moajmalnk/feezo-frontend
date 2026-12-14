@@ -54,14 +54,14 @@ export const HOME_PAGE = {
     },
     product: {
       id: "product-overview",
-      h2: "School ERP Focused on Fees and Accounts",
-      body: "Feezo is a mini ERP for schools. It brings fee collection, online receipts, reports and day-to-day school accounts into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software. Management sees income, expenses and cash position on one dashboard.",
-      linkLabel: "Explore the Feezo product overview",
+      h2: "See How the Feezo School Workspace Fits Your Office",
+      body: "The product overview shows the school workspace itself: fee collection, online receipts, reports and day-to-day school accounts in one simple system, so your office does not depend on separate registers, spreadsheets and accounting software. Management sees income, expenses and cash position on one dashboard.",
+      linkLabel: "Open the Feezo product overview",
       href: "/product",
     },
     features: {
       id: "features-overview",
-      h2: "School Fee Software Features: Receipts, Reminders & Reports",
+      h2: "What School Offices Use Day to Day",
       items: [
         {
           h3: "Online Fee Receipts",
@@ -92,9 +92,9 @@ export const HOME_PAGE = {
     },
     pricing: {
       id: "pricing-overview",
-      h2: "Feezo Pricing: Start a 14-Day Free Trial",
-      body: "Try school fee management software free for 14 days with your own school data, then choose the plan that fits your school or academy. Compare INR plans, see what is included and start your free trial today.",
-      linkLabel: "Compare Feezo plans",
+      h2: "Try Feezo First, Then Choose a Plan",
+      body: "Use the trial with your own school data, then pick the monthly or annual plan that fits your school or academy. Plan details and INR list prices live on the pricing page.",
+      linkLabel: "Open Feezo pricing",
       href: "/pricing",
     },
     faq: {
@@ -420,6 +420,27 @@ export const PRODUCT_PAGE = {
     h2: "Made for Schools and Academies",
     body: "Feezo suits schools and academies that collect fees every month. Start with a 14-day free trial or book a demo.",
   },
+  faq: {
+    h2: "Product questions",
+    items: [
+      {
+        q: "What is the Feezo product?",
+        a: "Feezo is a mini ERP for schools focused on fee collection and school accounts. It brings online receipts, parent reminders, reports and day-to-day finance into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software.",
+      },
+      {
+        q: "Who uses Feezo in the school office?",
+        a: "Management sees income, expenses and cash position on one dashboard. Office staff record payments and issue receipts in a few steps, without keeping separate registers.",
+      },
+      {
+        q: "Can we use Feezo on a phone?",
+        a: "Yes. Use Feezo on the web and download the app from the App Store or Google Play. Check fee dues, view receipts and stay updated from your phone.",
+      },
+      {
+        q: "Is Feezo only for schools?",
+        a: "Feezo suits schools and academies that collect fees every month. Start with a 14-day free trial or book a demo.",
+      },
+    ],
+  },
 } as const;
 
 export const FEATURES_PAGE = {
@@ -446,6 +467,27 @@ export const FEATURES_PAGE = {
       body: "Track income, expenses and cash position on one dashboard. Management can check the numbers at any time, without waiting for month-end accounts.",
     },
   ],
+  faq: {
+    h2: "Feature questions",
+    items: [
+      {
+        q: "How do online fee receipts work in Feezo?",
+        a: "Issue a digital receipt as soon as a payment is recorded. Receipts are saved against each student, so you can find, reprint or share them in seconds. Parents get clear proof of payment and the office keeps a clean record.",
+      },
+      {
+        q: "Does Feezo send fee reminder messages automatically?",
+        a: "Staff send 1-click and bulk WhatsApp follow-ups to parents for pending fees, pre-filled with exact dues and Cashfree pay links. This is not an unattended scheduled reminder service.",
+      },
+      {
+        q: "How does Feezo track pending fees?",
+        a: "See who has paid and who has pending fees at a glance. Spot late payers early and follow up before dues pile up at the month end.",
+      },
+      {
+        q: "What reports and school accounts does Feezo show?",
+        a: "Track income, expenses and cash position on one dashboard. Management can check the numbers at any time, without waiting for month-end accounts.",
+      },
+    ],
+  },
 } as const;
 
 export const SETUP_PAGE = {
@@ -533,6 +575,27 @@ export const CONTACT_PAGE_SEO = {
   },
   form: {
     h2: "Send Us a Message",
+  },
+  faq: {
+    h2: "Frequently asked",
+    items: [
+      {
+        q: "How quickly will I hear back?",
+        a: "Replies within 1 business day. During working hours (Mon – Sat · 9:30 AM – 6:30 PM IST) WhatsApp and phone are usually answered within minutes.",
+      },
+      {
+        q: "Can I see Feezo before signing up?",
+        a: "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed.",
+      },
+      {
+        q: "Do you help migrate our existing fee data?",
+        a: "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial.",
+      },
+      {
+        q: "I already use Feezo and need help.",
+        a: "Pick “Product support” in the form, or email support@feezo.app. Signed-in admins can also raise a ticket from Settings → Support inside the app.",
+      },
+    ],
   },
 } as const;
 

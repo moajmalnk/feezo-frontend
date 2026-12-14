@@ -40,6 +40,8 @@
     />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://www.feezo.app/" />
+    <link rel="alternate" hreflang="en-IN" href="https://www.feezo.app/" />
+    <link rel="alternate" hreflang="x-default" href="https://www.feezo.app/" />
     <meta property="og:site_name" content="Feezo" />
     <meta property="og:locale" content="en_IN" />
     <meta
@@ -160,17 +162,50 @@
           "/who-is-feezo-for": 1,
           "/product": 1,
           "/features": 1,
+          "/features/school-fee-management": 1,
+          "/features/school-accounting": 1,
           "/setup": 1,
           "/pricing": 1,
+          "/blog": 1,
           "/contact": 1,
           "/support": 1,
           "/download": 1,
+          "/where-we-serve": 1,
+          "/about": 1,
+          "/editorial-policy": 1,
+          "/solutions": 1,
+          "/solutions/kerala-schools": 1,
+          "/solutions/cbse-schools": 1,
+          "/solutions/tamil-nadu-schools": 1,
+          "/solutions/karnataka-schools": 1,
+          "/solutions/tuition-and-coaching-centres": 1,
+          "/compare": 1,
+          "/compare/feezo-vs-excel": 1,
+          "/compare/feezo-vs-tally": 1,
+          "/compare/feezo-vs-traditional-erp": 1,
+          "/tools/fee-reminder-generator": 1,
+          "/tools/late-fee-calculator": 1,
+          "/tools/fee-collection-rate-calculator": 1,
+          "/school-fee-management-software-kerala": 1,
+          "/school-fee-management-software-uae": 1,
+          "/school-fee-management-software-saudi-arabia": 1,
+          "/school-fee-management-software-qatar": 1,
+          "/school-fee-management-software-kuwait": 1,
+          "/school-fee-management-software-oman": 1,
+          "/school-fee-management-software-bahrain": 1,
           "/terms": 1,
+          "/privacy": 1,
+          "/refund-policy": 1,
           "/payment-policy": 1,
+          "/data-deletion": 1,
         };
         window.__feezoIsMarketingHome = isHome;
         if (!isHome) document.documentElement.classList.add("no-boot");
-        if (!marketingPaths[path]) {
+        var isPublicMarketing =
+          !!marketingPaths[path] ||
+          path.indexOf("/blog/") === 0 ||
+          path.indexOf("/author/") === 0;
+        if (!isPublicMarketing) {
           // Vercel SPA fallback serves this same index.html for /super-admin, /tenant, …
           document.documentElement.classList.add("app-boot");
         }

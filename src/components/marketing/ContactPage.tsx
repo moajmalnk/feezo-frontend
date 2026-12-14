@@ -101,24 +101,7 @@ const CHANNELS: Channel[] = [
   },
 ];
 
-const FAQS = [
-  {
-    q: "How quickly will I hear back?",
-    a: `${C.responseTime}. During working hours (${C.hours}) WhatsApp and phone are usually answered within minutes.`,
-  },
-  {
-    q: "Can I see Feezo before signing up?",
-    a: "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed.",
-  },
-  {
-    q: "Do you help migrate our existing fee data?",
-    a: "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial.",
-  },
-  {
-    q: "I already use Feezo and need help.",
-    a: `Pick “Product support” in the form, or email ${BRAND.legal.supportEmail}. Signed-in admins can also raise a ticket from Settings → Support inside the app.`,
-  },
-];
+const FAQS = CONTACT_PAGE_SEO.faq.items;
 
 export function ContactPage() {
   const reduce = useReducedMotion();
@@ -274,7 +257,7 @@ export function ContactPage() {
           {...fadeUp()}
           className="text-center text-[1.6rem] font-bold tracking-tight text-[var(--mkt-ink)] sm:text-[2rem]"
         >
-          Frequently asked
+          {CONTACT_PAGE_SEO.faq.h2}
         </motion.h2>
         <motion.div {...fadeUp(0.05)}>
           <Accordion type="single" collapsible className="mt-6">

@@ -127,9 +127,31 @@ export type PublicPageSeo = {
   ogImage: string;
   /** Open Graph locale override (default en_IN). */
   ogLocale?: string;
+  /** HTML / schema language. Defaults from ogLocale or en-IN. */
+  htmlLang?: string;
+  /** Regional alternates. Emitted only on the homepage and location pages. */
+  hreflang?: readonly { hreflang: string; href: string }[];
   noindex?: boolean;
   jsonLd: Record<string, unknown>[];
 };
+
+function ogLocaleToLang(locale: string): string {
+  return locale.replace("_", "-");
+}
+
+export function locationHreflangCluster(): { hreflang: string; href: string }[] {
+  const gulf = (Object.values(LOCATION_PAGES) as LocationCountryPage[])
+    .filter((page) => page.key !== "kerala")
+    .map((page) => ({
+      hreflang: ogLocaleToLang(page.ogLocale),
+      href: canonicalUrl(page.path),
+    }));
+  return [
+    { hreflang: "en-IN", href: `${SITE_ORIGIN}/` },
+    ...gulf,
+    { hreflang: "x-default", href: `${SITE_ORIGIN}/` },
+  ];
+}
 
 const JSON_LD_ATTR = "data-feezo-jsonld";
 
@@ -203,31 +225,8 @@ function legalPageSeo(page: { path: string; crumb: string; title: string; descri
   return pageSeo(page.path, page.title, page.description, page.crumb);
 }
 
-function locationSoftwareLd(page: LocationCountryPage) {
-  return {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Feezo",
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Android, iOS, Web",
-    url: `${SITE_ORIGIN}${page.path}`,
-    description: page.description,
-    inLanguage: "en",
-    areaServed: {
-      "@type": "Country",
-      name: page.crumbName === "Kerala" ? "India" : page.crumbName,
-      identifier: page.countryCode,
-    },
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: page.currency,
-      description: "14-day free trial",
-      url: `${SITE_ORIGIN}/signup/school`,
-    },
-    publisher: { "@id": ENTITY_IDS.organization },
-    isRelatedTo: { "@id": ENTITY_IDS.software },
-  };
+function locationSoftwareLd(_page: LocationCountryPage) {
+  return { "@id": ENTITY_IDS.software };
 }
 
 function locationWebPageLd(page: LocationCountryPage) {
@@ -239,13 +238,10 @@ function locationWebPageLd(page: LocationCountryPage) {
     name: page.title,
     headline: page.h1,
     description: page.description,
-    inLanguage: "en",
+    inLanguage: ogLocaleToLang(page.ogLocale),
     dateModified: LOCATION_CONTENT_UPDATED,
     isPartOf: { "@id": ENTITY_IDS.website },
-    about: {
-      "@type": "Thing",
-      name: page.primaryKeyword,
-    },
+    about: { "@id": ENTITY_IDS.software },
     primaryImageOfPage: {
       "@type": "ImageObject",
       url: OG_IMAGE_URL,
@@ -269,6 +265,8 @@ function locationPageSeo(page: LocationCountryPage): PublicPageSeo {
     ogUrl: canonical,
     ogImage: OG_IMAGE_URL,
     ogLocale: page.ogLocale,
+    htmlLang: ogLocaleToLang(page.ogLocale),
+    hreflang: locationHreflangCluster(),
     jsonLd: [
       breadcrumbLd([
         { name: "Feezo", path: "/" },
@@ -348,6 +346,11 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     ogDescription: HOME_PAGE.description,
     ogUrl: `${SITE_ORIGIN}/`,
     ogImage: OG_IMAGE_URL,
+    htmlLang: "en-IN",
+    hreflang: [
+      { hreflang: "en-IN", href: `${SITE_ORIGIN}/` },
+      { hreflang: "x-default", href: `${SITE_ORIGIN}/` },
+    ],
     // Organization / WebSite / SoftwareApplication come from the shared entity graph.
     jsonLd: [faqPageLd(HOME_PAGE.sections.faq.items)],
   },
@@ -359,8 +362,12 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     "Who It's For",
     [faqPageLd(WHO_ITS_FOR_PAGE.faq.items)],
   ),
-  product: pageSeo("/product", PRODUCT_PAGE.title, PRODUCT_PAGE.description, "Product"),
-  features: pageSeo("/features", FEATURES_PAGE.title, FEATURES_PAGE.description, "Features"),
+  product: pageSeo("/product", PRODUCT_PAGE.title, PRODUCT_PAGE.description, "Product", [
+    faqPageLd(PRODUCT_PAGE.faq.items),
+  ]),
+  features: pageSeo("/features", FEATURES_PAGE.title, FEATURES_PAGE.description, "Features", [
+    faqPageLd(FEATURES_PAGE.faq.items),
+  ]),
   setup: pageSeo("/setup", SETUP_PAGE.title, SETUP_PAGE.description, "Setup"),
   pricing: pageSeo("/pricing", PRICING_PAGE.title, PRICING_PAGE.description, "Pricing", [
     faqPageLd(PRICING_PAGE.questions.items),
@@ -369,9 +376,12 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   contact: {
     ...pageSeo("/contact", CONTACT_PAGE_SEO.title, CONTACT_PAGE_SEO.description, "Contact", [
       contactPageLd(),
+      faqPageLd(CONTACT_PAGE_SEO.faq.items),
     ]),
   },
-  support: pageSeo("/support", SUPPORT_PAGE_SEO.title, SUPPORT_PAGE_SEO.description, "Support"),
+  support: pageSeo("/support", SUPPORT_PAGE_SEO.title, SUPPORT_PAGE_SEO.description, "Support", [
+    faqPageLd(SUPPORT_PAGE_SEO.faq.items),
+  ]),
   signup: {
     path: "/signup/school",
     canonical: `${SITE_ORIGIN}/signup/school`,
@@ -616,6 +626,13 @@ export function productPrerenderBodyHtml(): string {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.webAndMobile.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.webAndMobile.body)}</p>
   <p style="margin:0.5rem 0 0"><a href="/download">Download the Feezo app</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.faq.h2)}</h2>
+  ${p.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.madeFor.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.madeFor.body)}</p>
 `);
@@ -629,6 +646,13 @@ export function featuresPrerenderBodyHtml(): string {
     .map(
       (f) =>
         `<h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(f.h2)}</h2><p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(f.body)}</p>`,
+    )
+    .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.faq.h2)}</h2>
+  ${p.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
     )
     .join("\n  ")}
 `);
@@ -728,6 +752,13 @@ export function contactPrerenderBodyHtml(): string {
     </p>
     <button type="submit">Send message</button>
   </form>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(c.faq.h2)}</h2>
+  ${c.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
   <p style="margin:2rem 0 0">
     <a href="/">Feezo home</a> ·
     <a href="/signup/school">Start a 14-day trial</a> ·
@@ -893,8 +924,21 @@ export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): str
 }
 
 /** Apply public-page meta tags + JSON-LD in the browser after client navigations. */
+function applyHreflang(alternates: PublicPageSeo["hreflang"]): void {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  if (!alternates?.length) return;
+  for (const item of alternates) {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "alternate");
+    link.setAttribute("hreflang", item.hreflang);
+    link.setAttribute("href", item.href);
+    document.head.appendChild(link);
+  }
+}
+
 export function applyDocumentSeo(page: PublicPageSeo): void {
   if (typeof document === "undefined") return;
+  document.documentElement.lang = page.htmlLang ?? ogLocaleToLang(page.ogLocale ?? "en_IN");
   document.title = page.title;
   setMeta('meta[name="description"]', "content", page.description);
   setMeta('meta[property="og:title"]', "content", page.ogTitle);
@@ -909,6 +953,7 @@ export function applyDocumentSeo(page: PublicPageSeo): void {
   setMeta('meta[name="twitter:title"]', "content", page.ogTitle);
   setMeta('meta[name="twitter:description"]', "content", page.ogDescription);
   setLinkCanonical(page.canonical);
+  applyHreflang(page.hreflang);
   if (page.noindex) {
     setMeta('meta[name="robots"]', "content", "noindex, nofollow");
   } else {

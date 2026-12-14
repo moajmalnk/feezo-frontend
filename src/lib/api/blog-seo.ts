@@ -108,6 +108,21 @@ export type BlogSeoSettings = {
   alertEmails: string[];
   indexNowConfigured: boolean;
   gscConfigured: boolean;
+  linkedinAutoShare?: boolean;
+  linkedin?: {
+    configured: boolean;
+    enabled: boolean;
+    envDisabled: boolean;
+    state: string;
+    lastShare: {
+      blogId: number;
+      slug: string;
+      status: string;
+      error: string | null;
+      linkedinId: string | null;
+      updatedAt: string;
+    } | null;
+  };
   domainHost?: string;
   domainAuthority?: number | null;
   domainAuthorityTarget?: number | null;
