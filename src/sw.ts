@@ -44,6 +44,7 @@ const NAVIGATION_DENYLIST: RegExp[] = [
   /^\/sitemap\.txt$/,
   /^\/llms\.txt$/,
   /^\/llm\.txt$/,
+  /^\/\.well-known\//,
   /^\/not-found\.html$/,
   /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|mp4|webmanifest|txt|xml|json|pdf)$/i,
 ];

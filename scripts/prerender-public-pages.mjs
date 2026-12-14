@@ -239,6 +239,11 @@ function headTags({
     <meta name="description" content="${esc(description)}" />
     ${robots}
     <link rel="canonical" href="${esc(canonical)}" />
+    <meta name="application-name" content="Feezo" />
+    <meta name="agent:endpoint" content="https://www.feezo.app/.well-known/search?q={query}" />
+    <meta name="agent:instructions" content="Use this search API to find relevant Feezo pages with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown." />
+    <meta name="agent:method" content="GET" />
+    <meta name="agent:documentation" content="https://www.feezo.app/.well-known/agent-skills/site-search/SKILL.md" />
     <meta property="og:site_name" content="Feezo" />
     <meta property="og:locale" content="${esc(ogLocale || "en_IN")}" />
     <meta property="og:title" content="${esc(ogTitle)}" />
@@ -264,6 +269,8 @@ function patchHead(html, tags) {
   out = out.replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, "");
   out = out.replace(/<link\s+rel="canonical"[^>]*>/gi, "");
   out = out.replace(/<meta\s+name="robots"[^>]*>/gi, "");
+  out = out.replace(/<meta\s+name="application-name"[^>]*>/gi, "");
+  out = out.replace(/<meta\s+name="agent:[^"]+"[^>]*>/gi, "");
   // Drop any prior JSON-LD so re-prerender / Vite-injected blocks cannot duplicate.
   out = out.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
   // Collapse blank lines left by stripped tags.
@@ -275,6 +282,12 @@ function patchHead(html, tags) {
     out = out.replace(/<\/head>/i, `    ${tags}\n  </head>`);
   }
   return out;
+}
+
+function seoLinkList(items) {
+  return `<ul style="margin:0.75rem 0 0;padding-left:1.25rem">${items
+    .map((item) => `<li><a href="${item.href}">${esc(item.label)}</a></li>`)
+    .join("")}</ul>`;
 }
 
 function seoShell(inner) {
@@ -304,6 +317,16 @@ ${inner}
     <a href="/download">Download the app</a>
   </p>
 </main>
+<footer style="max-width:40rem;margin:0 auto;padding:0 1.25rem 3rem;font-family:system-ui,sans-serif;font-size:0.9rem;line-height:1.5">
+  <nav aria-label="Footer">
+    <p style="margin:0 0 0.5rem;font-weight:700">Fee management</p>
+    <p style="margin:0"><a href="/features/school-fee-management">School fee management</a> · <a href="/features/school-accounting">School accounting</a> · <a href="/solutions">Solutions</a> · <a href="/compare">Compare</a></p>
+    <p style="margin:1rem 0 0.5rem;font-weight:700">Locations</p>
+    <p style="margin:0"><a href="/where-we-serve">Where we serve</a> · <a href="/school-fee-management-software-kerala">Kerala</a> · <a href="/school-fee-management-software-uae">UAE</a> · <a href="/school-fee-management-software-saudi-arabia">Saudi Arabia</a> · <a href="/school-fee-management-software-qatar">Qatar</a> · <a href="/school-fee-management-software-kuwait">Kuwait</a> · <a href="/school-fee-management-software-oman">Oman</a> · <a href="/school-fee-management-software-bahrain">Bahrain</a></p>
+    <p style="margin:1rem 0 0.5rem;font-weight:700">Company</p>
+    <p style="margin:0"><a href="/about">About</a> · <a href="/blog">Blog</a> · <a href="/support">Support</a> · <a href="/contact">Contact</a> · <a href="/download">Download</a></p>
+  </nav>
+</footer>
 </div>`;
 }
 
@@ -344,6 +367,40 @@ function homeBody() {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo Pricing: Start a 14-Day Free Trial</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Try school fee management software free for 14 days with your own school data, then choose the plan that fits your school or academy. Compare INR plans, see what is included and start your free trial today.</p>
   <p style="margin:0.5rem 0 0"><a href="/pricing">Compare Feezo plans</a></p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">School Fee Collection Software: Receipts, Reminders and Dues</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is school fee collection software for offices that still chase late fees, write receipts by hand and match Excel registers at month end. Record a payment, issue an online fee receipt, send parent reminder messages and see pending dues without waiting for an accountant. School accounts stay on one dashboard: income, expenses and cash position for the school, tuition centre or academy.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Management for Schools, Tuition Centres, Academies and Madrasas</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Schools, pre-schools, tuition centres, coaching institutes, language academies, madrasas, arts academies, sports academies and colleges use Feezo to collect monthly, term or course fees. The same fee management software covers CBSE, ICSE and Kerala state board schools, plus institutes serving Malayali and Indian families.</p>
+  ${seoLinkList([
+    { href: "/solutions", label: "Fee management solutions" },
+    { href: "/solutions/kerala-schools", label: "Fee software for Kerala schools" },
+    { href: "/solutions/cbse-schools", label: "Fee software for CBSE schools" },
+    { href: "/solutions/tamil-nadu-schools", label: "Fee software for Tamil Nadu schools" },
+    { href: "/solutions/karnataka-schools", label: "Fee software for Karnataka schools" },
+    { href: "/solutions/tuition-and-coaching-centres", label: "Fee software for tuition and coaching centres" },
+    { href: "/features/school-fee-management", label: "School fee management features" },
+    { href: "/features/school-accounting", label: "School accounting features" },
+  ])}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">School Fee Software in Kerala, India and the Gulf</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is operated by MAC ADZ in Malappuram, Kerala. School offices in Kerala and across India use it for fee collection and school accounts. Institutes serving Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain use the same workspace, with country pages for local fee collection.</p>
+  ${seoLinkList([
+    { href: "/where-we-serve", label: "Where Feezo serves" },
+    { href: "/school-fee-management-software-kerala", label: "School fee management software in Kerala" },
+    { href: "/school-fee-management-software-uae", label: "School fee management software in the UAE" },
+    { href: "/school-fee-management-software-saudi-arabia", label: "School fee management software in Saudi Arabia" },
+    { href: "/school-fee-management-software-qatar", label: "School fee management software in Qatar" },
+    { href: "/school-fee-management-software-kuwait", label: "School fee management software in Kuwait" },
+    { href: "/school-fee-management-software-oman", label: "School fee management software in Oman" },
+    { href: "/school-fee-management-software-bahrain", label: "School fee management software in Bahrain" },
+  ])}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo Compared with Excel, Tally and Traditional School ERP</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Many school offices still run fee collection in spreadsheets, a general accounting package, or a large school ERP that the office does not use every day. Feezo is a mini ERP focused on fees and school accounts, so receipts, reminders, dues and cash position stay in one place.</p>
+  ${seoLinkList([
+    { href: "/compare", label: "Compare Feezo" },
+    { href: "/compare/feezo-vs-excel", label: "Feezo vs Excel" },
+    { href: "/compare/feezo-vs-tally", label: "Feezo vs Tally" },
+    { href: "/compare/feezo-vs-traditional-erp", label: "Feezo vs traditional school ERP" },
+  ])}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently Asked Questions About School Fee Management Software</h2>
   <h3 style="margin:1rem 0 0;font-size:1.05rem">What is school fee management software?</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">School fee management software helps a school office collect fees, issue receipts, track dues and keep school accounts in one place. Feezo focuses first on fee collection and school accounts — the work that takes most office time in India schools and academies.</p>

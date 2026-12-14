@@ -238,6 +238,21 @@
       ]
     },
     {
+      "source": "/.well-known/search",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=300" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
+    },
+    {
+      "source": "/.well-known/agent-skills/site-search/SKILL.md",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
       "source": "/llm.txt",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
@@ -255,7 +270,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|og/|home/|manifest\\.webmanifest|version\\.json|sw\\.js|workbox-|robots\\.txt|sitemap\\.xml|llms\\.txt|llm\\.txt|not-found\\.html|.*\\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|mp4|webmanifest|txt|xml|json|pdf)$).*)",
+      "source": "/((?!api/|assets/|og/|home/|\\.well-known/|manifest\\.webmanifest|version\\.json|sw\\.js|workbox-|robots\\.txt|sitemap\\.xml|llms\\.txt|llm\\.txt|not-found\\.html|.*\\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|mp4|webmanifest|txt|xml|json|pdf|md)$).*)",
       "destination": "/index.html"
     }
   ]

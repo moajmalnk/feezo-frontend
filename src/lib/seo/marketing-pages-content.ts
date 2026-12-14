@@ -123,6 +123,51 @@ export const HOME_PAGE = {
         },
       ],
     },
+    // Crawlable homepage copy for prerendered #seo-content. Not rendered in the painted UI.
+    crawl: {
+      collection: {
+        h2: "School Fee Collection Software: Receipts, Reminders and Dues",
+        body: "Feezo is school fee collection software for offices that still chase late fees, write receipts by hand and match Excel registers at month end. Record a payment, issue an online fee receipt, send parent reminder messages and see pending dues without waiting for an accountant. School accounts stay on one dashboard: income, expenses and cash position for the school, tuition centre or academy.",
+      },
+      audiences: {
+        h2: "Fee Management for Schools, Tuition Centres, Academies and Madrasas",
+        body: "Schools, pre-schools, tuition centres, coaching institutes, language academies, madrasas, arts academies, sports academies and colleges use Feezo to collect monthly, term or course fees. The same fee management software covers CBSE, ICSE and Kerala state board schools, plus institutes serving Malayali and Indian families.",
+        links: [
+          { href: "/solutions", label: "Fee management solutions" },
+          { href: "/solutions/kerala-schools", label: "Fee software for Kerala schools" },
+          { href: "/solutions/cbse-schools", label: "Fee software for CBSE schools" },
+          { href: "/solutions/tamil-nadu-schools", label: "Fee software for Tamil Nadu schools" },
+          { href: "/solutions/karnataka-schools", label: "Fee software for Karnataka schools" },
+          { href: "/solutions/tuition-and-coaching-centres", label: "Fee software for tuition and coaching centres" },
+          { href: "/features/school-fee-management", label: "School fee management features" },
+          { href: "/features/school-accounting", label: "School accounting features" },
+        ],
+      },
+      locations: {
+        h2: "School Fee Software in Kerala, India and the Gulf",
+        body: "Feezo is operated by MAC ADZ in Malappuram, Kerala. School offices in Kerala and across India use it for fee collection and school accounts. Institutes serving Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain use the same workspace, with country pages for local fee collection.",
+        links: [
+          { href: "/where-we-serve", label: "Where Feezo serves" },
+          { href: "/school-fee-management-software-kerala", label: "School fee management software in Kerala" },
+          { href: "/school-fee-management-software-uae", label: "School fee management software in the UAE" },
+          { href: "/school-fee-management-software-saudi-arabia", label: "School fee management software in Saudi Arabia" },
+          { href: "/school-fee-management-software-qatar", label: "School fee management software in Qatar" },
+          { href: "/school-fee-management-software-kuwait", label: "School fee management software in Kuwait" },
+          { href: "/school-fee-management-software-oman", label: "School fee management software in Oman" },
+          { href: "/school-fee-management-software-bahrain", label: "School fee management software in Bahrain" },
+        ],
+      },
+      compare: {
+        h2: "Feezo Compared with Excel, Tally and Traditional School ERP",
+        body: "Many school offices still run fee collection in spreadsheets, a general accounting package, or a large school ERP that the office does not use every day. Feezo is a mini ERP focused on fees and school accounts, so receipts, reminders, dues and cash position stay in one place.",
+        links: [
+          { href: "/compare", label: "Compare Feezo" },
+          { href: "/compare/feezo-vs-excel", label: "Feezo vs Excel" },
+          { href: "/compare/feezo-vs-tally", label: "Feezo vs Tally" },
+          { href: "/compare/feezo-vs-traditional-erp", label: "Feezo vs traditional school ERP" },
+        ],
+      },
+    },
   },
 } as const;
 

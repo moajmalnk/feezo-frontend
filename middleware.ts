@@ -506,6 +506,119 @@ async function buildSitemapTxt(): Promise<string> {
   return lines.join("\n");
 }
 
+type SearchHit = {
+  title: string;
+  path: string;
+  type: "Page" | "Solution" | "Compare" | "Tool" | "Location" | "Article";
+  summary: string;
+};
+
+const SEARCH_PAGES: SearchHit[] = [
+  { title: "Feezo school fee management software", path: "/", type: "Page", summary: "School fee management and accounting software for schools, tuition centres and academies in Kerala, India and the Gulf." },
+  { title: "Why schools choose Feezo", path: "/why-feezo", type: "Page", summary: "Replace paper receipts, Excel registers and manual parent follow-ups with one fee collection system." },
+  { title: "Who Feezo is for", path: "/who-is-feezo-for", type: "Page", summary: "Fee management software for schools, tuition centres, coaching institutes, madrasas and academies." },
+  { title: "Feezo product overview", path: "/product", type: "Page", summary: "School ERP for fee collection, online receipts, reminders, dues tracking, reports and school accounts." },
+  { title: "School fee software features", path: "/features", type: "Page", summary: "Online fee receipts, parent reminders, dues tracking, reports and school accounts." },
+  { title: "School fee management features", path: "/features/school-fee-management", type: "Page", summary: "Collect fees, issue receipts and track pending fees for each student." },
+  { title: "School accounting features", path: "/features/school-accounting", type: "Page", summary: "Track income, expenses and cash position on one school accounts dashboard." },
+  { title: "Fee management solutions", path: "/solutions", type: "Solution", summary: "Fee software for Kerala, CBSE, Tamil Nadu and Karnataka schools, plus tuition and coaching centres." },
+  { title: "Fee software for Kerala schools", path: "/solutions/kerala-schools", type: "Solution", summary: "School fee management for Kerala schools and academies." },
+  { title: "Fee software for CBSE schools", path: "/solutions/cbse-schools", type: "Solution", summary: "Fee collection and receipts for CBSE schools." },
+  { title: "Fee software for Tamil Nadu schools", path: "/solutions/tamil-nadu-schools", type: "Solution", summary: "Fee collection and school accounts for Tamil Nadu schools." },
+  { title: "Fee software for Karnataka schools", path: "/solutions/karnataka-schools", type: "Solution", summary: "Fee collection and school accounts for Karnataka schools." },
+  { title: "Fee software for tuition and coaching centres", path: "/solutions/tuition-and-coaching-centres", type: "Solution", summary: "Monthly and course fee collection for tuition centres and coaching institutes." },
+  { title: "Compare Feezo", path: "/compare", type: "Compare", summary: "Compare Feezo with Excel, Tally and traditional school ERP." },
+  { title: "Feezo vs Excel", path: "/compare/feezo-vs-excel", type: "Compare", summary: "Replace Excel fee registers with receipts, dues tracking and reminders." },
+  { title: "Feezo vs Tally", path: "/compare/feezo-vs-tally", type: "Compare", summary: "Fee collection and school accounts without using a general accounting package for daily fee work." },
+  { title: "Feezo vs traditional school ERP", path: "/compare/feezo-vs-traditional-erp", type: "Compare", summary: "A mini ERP focused on fees and school accounts." },
+  { title: "Fee reminder generator", path: "/tools/fee-reminder-generator", type: "Tool", summary: "Draft fee reminder messages for parents." },
+  { title: "Late fee calculator", path: "/tools/late-fee-calculator", type: "Tool", summary: "Calculate late fees for pending school payments." },
+  { title: "Fee collection rate calculator", path: "/tools/fee-collection-rate-calculator", type: "Tool", summary: "Measure how much of billed school fees has been collected." },
+  { title: "Feezo setup", path: "/setup", type: "Page", summary: "Create a school account, add students, set fee structures and start collecting." },
+  { title: "Feezo pricing", path: "/pricing", type: "Page", summary: "INR plans for school fee software, with a 14-day free trial." },
+  { title: "Where Feezo serves", path: "/where-we-serve", type: "Location", summary: "School fee software for Kerala, India and Gulf countries." },
+  { title: "School fee management software in Kerala", path: "/school-fee-management-software-kerala", type: "Location", summary: "Fee collection, receipts and school accounts for Kerala schools." },
+  { title: "School fee management software in the UAE", path: "/school-fee-management-software-uae", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in the UAE." },
+  { title: "School fee management software in Saudi Arabia", path: "/school-fee-management-software-saudi-arabia", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Saudi Arabia." },
+  { title: "School fee management software in Qatar", path: "/school-fee-management-software-qatar", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Qatar." },
+  { title: "School fee management software in Kuwait", path: "/school-fee-management-software-kuwait", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Kuwait." },
+  { title: "School fee management software in Oman", path: "/school-fee-management-software-oman", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Oman." },
+  { title: "School fee management software in Bahrain", path: "/school-fee-management-software-bahrain", type: "Location", summary: "Fee collection for schools and institutes serving Indian families in Bahrain." },
+  { title: "Download the Feezo app", path: "/download", type: "Page", summary: "Feezo for iOS and Android." },
+  { title: "Contact Feezo", path: "/contact", type: "Page", summary: "Sales and demo enquiries for Feezo school fee software." },
+  { title: "Feezo support", path: "/support", type: "Page", summary: "Help topics for school fee collection, receipts and accounts." },
+  { title: "Feezo blog", path: "/blog", type: "Article", summary: "Guides on school fee collection, receipts, reminders and Excel replacement." },
+  { title: "About Feezo", path: "/about", type: "Page", summary: "Feezo is operated by MAC ADZ in Malappuram, Kerala." },
+];
+
+function searchTokens(query: string): string[] {
+  return query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 1);
+}
+
+function scoreSearchHit(hit: SearchHit, tokens: string[]): number {
+  const title = hit.title.toLowerCase();
+  const hay = `${hit.title} ${hit.summary} ${hit.path} ${hit.type}`.toLowerCase();
+  let score = 0;
+  for (const token of tokens) {
+    if (title.includes(token)) score += 5;
+    else if (hay.includes(token)) score += 2;
+  }
+  return score;
+}
+
+function searchMarkdown(statusLine: string, body: string, status: number): Response {
+  return new Response(`${statusLine}\n\n${body}\n`, {
+    status,
+    headers: {
+      "content-type": "text/markdown; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "x-robots-tag": "noindex",
+      "access-control-allow-origin": "*",
+    },
+  });
+}
+
+async function siteSearchResponse(url: URL): Promise<Response> {
+  const query = (url.searchParams.get("q") || "").trim();
+  if (!query) {
+    return searchMarkdown(
+      '# Search results for: ""',
+      "Add a query: `/.well-known/search?q=fee%20receipt`.",
+      400,
+    );
+  }
+
+  const tokens = searchTokens(query);
+  const blogs = (await fetchBlogLlmsEntries()) ?? [];
+  const catalog: SearchHit[] = [
+    ...SEARCH_PAGES,
+    ...blogs.map((blog) => ({
+      title: blog.title,
+      path: `/blog/${blog.slug}`,
+      type: "Article" as const,
+      summary: blog.metaDescription?.trim() || blog.excerpt?.trim() || "Feezo blog guide on school fee management.",
+    })),
+  ];
+
+  const ranked = catalog
+    .map((hit) => ({ hit, score: scoreSearchHit(hit, tokens) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.hit.title.localeCompare(b.hit.title))
+    .slice(0, 10);
+
+  const lines = ranked.length
+    ? ranked.map((item, index) => {
+        const href = `${BLOG_SITE_ORIGIN}${item.hit.path}`;
+        return `${index + 1}. [${item.hit.title}](${href}) (${item.hit.type})\n   ${item.hit.summary}`;
+      })
+    : ["No matching Feezo pages. Try a shorter query, or read https://www.feezo.app/llms.txt."];
+
+  return searchMarkdown(`# Search results for: "${query.replace(/"/g, "")}"`, lines.join("\n\n"), 200);
+}
+
 /**
  * Keep middleware OFF the marketing homepage and other static prerenders.
  * A catch-all matcher cold-starts Edge on every `/` hit and can add multi-second
@@ -523,6 +636,8 @@ export const config = {
     "/sitemap.txt",
     "/llms.txt",
     "/llms-full.txt",
+    "/.well-known/search",
+    "/.well-known/agent-skills/site-search/SKILL.md",
     // IndexNow ownership file (key from INDEXNOW_KEY); other .txt names pass through.
     "/:key([A-Za-z0-9-]{8,128}).txt",
   ],
@@ -531,6 +646,13 @@ export const config = {
 export default async function middleware(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
+
+  if (pathname === "/.well-known/search") {
+    return siteSearchResponse(url);
+  }
+  if (pathname === "/.well-known/agent-skills/site-search/SKILL.md") {
+    return passthrough();
+  }
 
   if (pathname === "/sitemap.xml") {
     const xml = await buildSitemapXml();

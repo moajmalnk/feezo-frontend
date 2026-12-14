@@ -187,4 +187,6 @@ Full index:
 - Sitemap (TXT): https://www.feezo.app/sitemap.txt
 - This file: https://www.feezo.app/llms.txt
 - Full context (all blog summaries + FAQs): https://www.feezo.app/llms-full.txt
+- Agent search (Markdown): https://www.feezo.app/.well-known/search?q={query}
+- Agent search docs: https://www.feezo.app/.well-known/agent-skills/site-search/SKILL.md
 - robots.txt: https://www.feezo.app/robots.txt
