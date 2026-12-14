@@ -841,19 +841,31 @@ export function buildStudentFeeStatement(input: {
   transportVehicles?: import("@/lib/tenant-store").TransportVehicle[];
   academicYear: string;
   feeBreaks?: StudentFeeBreak[];
+  /** Pre-filtered academic-year receipts — skips a full payments scan. */
+  yearPayments?: Payment[];
+  /** Pre-filtered academic-year fee terms. */
+  yearTerms?: FeeTerm[];
+  /** Receipts already matched to this student. */
+  studentPayments?: Payment[];
+  /** Cached class tier for this student (`null` = no matching class). */
+  classConfig?: ClassConfig | null;
 }): StudentFeeStatement {
   const { student, academicYear } = input;
   const transportRoutes = input.transportRoutes ?? [];
   const transportVehicles = input.transportVehicles ?? [];
   const feeBreaks = input.feeBreaks ?? [];
-  const yearPayments = filterByAcademicYear(input.payments, academicYear);
-  const yearTerms = filterByAcademicYear(input.feeTerms, academicYear);
-  const studentPayments = yearPayments
-    .filter((p) => paymentMatchesStudent(p, student))
+  const yearPayments = input.yearPayments ?? filterByAcademicYear(input.payments, academicYear);
+  const yearTerms = input.yearTerms ?? filterByAcademicYear(input.feeTerms, academicYear);
+  const studentPayments = (
+    input.studentPayments ?? yearPayments.filter((p) => paymentMatchesStudent(p, student))
+  )
     .slice()
     .sort((a, b) => String(a.time).localeCompare(String(b.time)));
 
-  const classConfig = resolveClassConfigForStudent(input.classes, student.cls);
+  const classConfig =
+    input.classConfig !== undefined
+      ? (input.classConfig ?? undefined)
+      : resolveClassConfigForStudent(input.classes, student.cls);
   const tuitionExpected = markBreaksOnCharges(
     expectedTuitionChargeLines(student, classConfig, yearTerms),
     feeBreaks,
@@ -1072,8 +1084,66 @@ export type StudentFeeRosterTotals = {
   overdueByStudentId: Record<string, number>;
 };
 
-/** Same totals as each student Payments tab, summed across a roster. */
-export function sumStudentFeeRoster(input: {
+function emptyStudentFeeRosterTotals(): StudentFeeRosterTotals {
+  return {
+    totalFee: 0,
+    totalPaid: 0,
+    pendingDue: 0,
+    overdueDue: 0,
+    outstanding: 0,
+    outstandingCount: 0,
+    overdueCount: 0,
+    paidCount: 0,
+    dueByStudentId: {},
+    pendingByStudentId: {},
+    overdueByStudentId: {},
+  };
+}
+
+/** Cheap first-paint totals from stored `student.due` until live statements finish. */
+export function rosterTotalsFromStoredDues(students: Student[]): StudentFeeRosterTotals {
+  const totals = emptyStudentFeeRosterTotals();
+  for (const student of students) {
+    const due = Math.max(0, Math.round(Number(student.due) || 0));
+    totals.dueByStudentId[student.id] = due;
+    totals.pendingByStudentId[student.id] = due;
+    totals.overdueByStudentId[student.id] = 0;
+    totals.pendingDue += due;
+    totals.outstanding += due;
+    if (due > 0) totals.outstandingCount += 1;
+    else totals.paidCount += 1;
+  }
+  return totals;
+}
+
+function indexYearPaymentsByStudentName(payments: Payment[]): Map<string, Payment[]> {
+  const byName = new Map<string, Payment[]>();
+  for (const payment of payments) {
+    if (payment.payerType === "external") continue;
+    const key = normalizeName(payment.name);
+    const list = byName.get(key);
+    if (list) list.push(payment);
+    else byName.set(key, [payment]);
+  }
+  return byName;
+}
+
+function feeBreaksByStudentId(
+  breaks: StudentFeeBreak[] | undefined,
+  academicYear: string,
+): Map<string, StudentFeeBreak[]> {
+  const byStudent = new Map<string, StudentFeeBreak[]>();
+  if (!breaks?.length) return byStudent;
+  for (const row of breaks) {
+    if (row.academicYear && academicYear && row.academicYear !== academicYear) continue;
+    const list = byStudent.get(row.studentId);
+    if (list) list.push(row);
+    else byStudent.set(row.studentId, [row]);
+  }
+  return byStudent;
+}
+
+type StudentFeeRosterInput = {
   students: Student[];
   payments: Payment[];
   classes: ClassConfig[];
@@ -1081,55 +1151,118 @@ export function sumStudentFeeRoster(input: {
   transportRoutes?: TransportRoute[];
   academicYear: string;
   feeBreaks?: StudentFeeBreak[];
-}): StudentFeeRosterTotals {
-  let totalFee = 0;
-  let totalPaid = 0;
-  let pendingDue = 0;
-  let overdueDue = 0;
-  let outstandingCount = 0;
-  let overdueCount = 0;
-  let paidCount = 0;
-  const dueByStudentId: Record<string, number> = {};
-  const pendingByStudentId: Record<string, number> = {};
-  const overdueByStudentId: Record<string, number> = {};
+};
 
-  for (const student of input.students) {
-    const statement = buildStudentFeeStatement({
-      student,
-      payments: input.payments,
-      classes: input.classes,
-      feeTerms: input.feeTerms,
-      transportRoutes: input.transportRoutes,
-      academicYear: input.academicYear,
-      feeBreaks: input.feeBreaks,
-    });
-    const pending = Math.max(0, statement.totalDue - statement.overdueDue);
-    const overdue = Math.max(0, statement.overdueDue);
-    totalFee += statement.totalFee;
-    totalPaid += statement.totalPaid;
-    pendingDue += pending;
-    overdueDue += overdue;
-    dueByStudentId[student.id] = statement.totalDue;
-    pendingByStudentId[student.id] = pending;
-    overdueByStudentId[student.id] = overdue;
-    if (statement.totalDue > 0) outstandingCount += 1;
-    else paidCount += 1;
-    if (overdue > 0) overdueCount += 1;
-  }
+type RosterAccumulator = StudentFeeRosterTotals & {
+  classByLabel: Map<string, ClassConfig | null>;
+  yearPayments: Payment[];
+  yearTerms: FeeTerm[];
+  paymentsByName: Map<string, Payment[]>;
+  breaksByStudent: Map<string, StudentFeeBreak[]>;
+};
 
+function createRosterAccumulator(input: StudentFeeRosterInput): RosterAccumulator {
+  const yearPayments = filterByAcademicYear(input.payments, input.academicYear);
   return {
-    totalFee,
-    totalPaid,
-    pendingDue,
-    overdueDue,
-    outstanding: pendingDue + overdueDue,
-    outstandingCount,
-    overdueCount,
-    paidCount,
-    dueByStudentId,
-    pendingByStudentId,
-    overdueByStudentId,
+    ...emptyStudentFeeRosterTotals(),
+    classByLabel: new Map<string, ClassConfig | null>(),
+    yearPayments,
+    yearTerms: filterByAcademicYear(input.feeTerms, input.academicYear),
+    paymentsByName: indexYearPaymentsByStudentName(yearPayments),
+    breaksByStudent: feeBreaksByStudentId(input.feeBreaks, input.academicYear),
   };
+}
+
+function addStudentToRoster(
+  input: StudentFeeRosterInput,
+  acc: RosterAccumulator,
+  student: Student,
+): void {
+  const classKey = student.cls.trim();
+  let classConfig = acc.classByLabel.get(classKey);
+  if (classConfig === undefined) {
+    classConfig = resolveClassConfigForStudent(input.classes, student.cls) ?? null;
+    acc.classByLabel.set(classKey, classConfig);
+  }
+  const statement = buildStudentFeeStatement({
+    student,
+    payments: input.payments,
+    classes: input.classes,
+    feeTerms: input.feeTerms,
+    transportRoutes: input.transportRoutes,
+    academicYear: input.academicYear,
+    feeBreaks: acc.breaksByStudent.get(student.id) ?? [],
+    yearPayments: acc.yearPayments,
+    yearTerms: acc.yearTerms,
+    studentPayments: acc.paymentsByName.get(normalizeName(student.name)) ?? [],
+    classConfig,
+  });
+  const pending = Math.max(0, statement.totalDue - statement.overdueDue);
+  const overdue = Math.max(0, statement.overdueDue);
+  acc.totalFee += statement.totalFee;
+  acc.totalPaid += statement.totalPaid;
+  acc.pendingDue += pending;
+  acc.overdueDue += overdue;
+  acc.dueByStudentId[student.id] = statement.totalDue;
+  acc.pendingByStudentId[student.id] = pending;
+  acc.overdueByStudentId[student.id] = overdue;
+  if (statement.totalDue > 0) acc.outstandingCount += 1;
+  else acc.paidCount += 1;
+  if (overdue > 0) acc.overdueCount += 1;
+}
+
+function finalizeRosterTotals(acc: RosterAccumulator): StudentFeeRosterTotals {
+  return {
+    totalFee: acc.totalFee,
+    totalPaid: acc.totalPaid,
+    pendingDue: acc.pendingDue,
+    overdueDue: acc.overdueDue,
+    outstanding: acc.pendingDue + acc.overdueDue,
+    outstandingCount: acc.outstandingCount,
+    overdueCount: acc.overdueCount,
+    paidCount: acc.paidCount,
+    dueByStudentId: acc.dueByStudentId,
+    pendingByStudentId: acc.pendingByStudentId,
+    overdueByStudentId: acc.overdueByStudentId,
+  };
+}
+
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => resolve());
+      return;
+    }
+    setTimeout(resolve, 0);
+  });
+}
+
+/** Same totals as each student Payments tab, summed across a roster. */
+export function sumStudentFeeRoster(input: StudentFeeRosterInput): StudentFeeRosterTotals {
+  const acc = createRosterAccumulator(input);
+  for (const student of input.students) {
+    addStudentToRoster(input, acc, student);
+  }
+  return finalizeRosterTotals(acc);
+}
+
+/** Same roster totals, yielding between chunks so a large school cannot freeze the tab. */
+export async function sumStudentFeeRosterAsync(
+  input: StudentFeeRosterInput,
+  options?: { chunkSize?: number; signal?: AbortSignal },
+): Promise<StudentFeeRosterTotals> {
+  const chunkSize = Math.max(1, options?.chunkSize ?? 24);
+  const acc = createRosterAccumulator(input);
+  for (let i = 0; i < input.students.length; i += 1) {
+    if (options?.signal?.aborted) {
+      throw new DOMException("Roster fee totals aborted", "AbortError");
+    }
+    addStudentToRoster(input, acc, input.students[i]!);
+    if ((i + 1) % chunkSize === 0 && i + 1 < input.students.length) {
+      await yieldToBrowser();
+    }
+  }
+  return finalizeRosterTotals(acc);
 }
 
 /** Overlay live fee-statement dues onto a roster for directory / report status. */

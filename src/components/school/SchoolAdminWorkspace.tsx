@@ -308,8 +308,10 @@ import {
   isPeriodOnBreak,
   buildStudentFeeStatement,
   resolveStudentFeeDirectoryStatus,
-  sumStudentFeeRoster,
+  rosterTotalsFromStoredDues,
+  sumStudentFeeRosterAsync,
   withLiveStudentFeeDues,
+  type StudentFeeRosterTotals,
 } from "@/lib/student-fees";
 import {
   concessionOtherFeePrefillAmount,
@@ -4518,28 +4520,56 @@ export function StudentsLedger() {
     }
   }, [classDivisionIndex, gradeFilter, divisionFilter]);
 
-  /** Same totals / dues as each student Payments tab — not the stored student.due cache. */
-  const feeTotals = useMemo(
-    () =>
-      sumStudentFeeRoster({
-        students: liveStudents,
-        payments: activePayments,
-        classes,
-        feeTerms: activeFeeTerms,
-        transportRoutes,
-        academicYear,
-        feeBreaks: studentFeeBreaks,
-      }),
-    [
-      liveStudents,
-      activePayments,
-      classes,
-      activeFeeTerms,
-      transportRoutes,
-      academicYear,
-      studentFeeBreaks,
-    ],
+  const directoryReady =
+    hydrated && branchContentReady && !booksOpening && !activeStudentViewId;
+  const storedFeeTotals = useMemo(
+    () => rosterTotalsFromStoredDues(liveStudents),
+    [liveStudents],
   );
+  const [liveFeeTotals, setLiveFeeTotals] = useState<StudentFeeRosterTotals | null>(null);
+
+  // Paint the directory first. Live statements for every student used to block
+  // this render and freeze the tab on schools with a few hundred students.
+  useEffect(() => {
+    if (!directoryReady) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void sumStudentFeeRosterAsync(
+        {
+          students: liveStudents,
+          payments: activePayments,
+          classes,
+          feeTerms: activeFeeTerms,
+          transportRoutes,
+          academicYear,
+          feeBreaks: studentFeeBreaks,
+        },
+        { signal: controller.signal },
+      )
+        .then((next) => {
+          if (!controller.signal.aborted) setLiveFeeTotals(next);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+        });
+    }, 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [
+    directoryReady,
+    liveStudents,
+    activePayments,
+    classes,
+    activeFeeTerms,
+    transportRoutes,
+    academicYear,
+    studentFeeBreaks,
+  ]);
+
+  /** Same totals / dues as each student Payments tab — not the stored student.due cache. */
+  const feeTotals = liveFeeTotals ?? storedFeeTotals;
 
   const directoryStudents = useMemo(
     () => withLiveStudentFeeDues(liveStudents, feeTotals.dueByStudentId),
@@ -4548,8 +4578,8 @@ export function StudentsLedger() {
 
   // Heal stale student.due (often left at 0 on admit) from the live fee statement.
   useEffect(() => {
-    if (!hydrated || !branchContentReady) return;
-    const dueById = feeTotals.dueByStudentId;
+    if (!directoryReady || !liveFeeTotals) return;
+    const dueById = liveFeeTotals.dueByStudentId;
     const needsHeal = liveStudents.some((s) => {
       const live = dueById[s.id];
       if (typeof live !== "number" || !Number.isFinite(live)) return false;
@@ -4564,7 +4594,7 @@ export function StudentsLedger() {
         return Math.round(s.due) === due ? s : { ...s, due };
       }),
     );
-  }, [hydrated, branchContentReady, liveStudents, feeTotals.dueByStudentId, setStudents]);
+  }, [directoryReady, liveFeeTotals, liveStudents, setStudents]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

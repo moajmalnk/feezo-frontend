@@ -82,6 +82,24 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+let appZoneFormatter: Intl.DateTimeFormat | null = null;
+
+function appZonePartsFormatter(): Intl.DateTimeFormat {
+  if (!appZoneFormatter) {
+    appZoneFormatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: APP_TIMEZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+  }
+  return appZoneFormatter;
+}
+
 function partsInAppZone(date: Date): {
   year: number;
   month: number;
@@ -90,18 +108,8 @@ function partsInAppZone(date: Date): {
   minutes: number;
   seconds: number;
 } {
-  const fmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: APP_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
   const map: Record<string, string> = {};
-  for (const part of fmt.formatToParts(date)) {
+  for (const part of appZonePartsFormatter().formatToParts(date)) {
     if (part.type !== "literal") map[part.type] = part.value;
   }
   return {
