@@ -257,6 +257,9 @@ export async function rerunBlogSeoChecks(blogId: number) {
     {
       method: "POST",
       body: { action: "rerun", blogId },
+      // A publish check probes the live page, sitemap, and Search Console.
+      // The default 12s API timeout aborts that request and leaves the row Pending.
+      timeoutMs: 120_000,
     },
   );
 }
