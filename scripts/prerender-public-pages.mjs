@@ -234,7 +234,7 @@ function headTags({
   const ld = jsonLd?.length
     ? `<script type="application/ld+json">${JSON.stringify(entityGraph(jsonLd)).replace(/</g, "\\u003c")}</script>`
     : "";
-  // Keep SEO meta near the top of <head> so view-source matches crawler-first pages (Albedo-style).
+  // Keep SEO meta near the top of <head> so view-source matches crawler-first pages (CODO-style).
   return `<title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     ${robots}
