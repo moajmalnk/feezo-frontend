@@ -344,6 +344,16 @@ function applyNoindex(html: string): string {
   );
 }
 
+/** /login is a utility page: crawlable noindex, and no inherited homepage canonical. */
+function applyLoginNoindex(html: string): string {
+  const withoutCanonical = html.replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, "");
+  return replaceOrInsert(
+    withoutCanonical,
+    /<meta\s+name=["']robots["'][^>]*>/i,
+    `<meta name="robots" content="noindex, follow" />`,
+  );
+}
+
 async function rewriteHtml(
   upstream: Response,
   transform: (html: string) => string,
@@ -504,6 +514,8 @@ async function buildSitemapTxt(): Promise<string> {
  */
 export const config = {
   matcher: [
+    "/login",
+    "/login/:path*",
     "/blog/:path*",
     "/author",
     "/author/:path*",
@@ -600,6 +612,12 @@ export default async function middleware(request: Request): Promise<Response> {
   }
 
   const normalized = normalizePathname(pathname);
+
+  if (normalized === "/login") {
+    return rewriteHtml(await fetch(request), applyLoginNoindex, {
+      cacheControl: "public, max-age=0, must-revalidate",
+    });
+  }
 
   // Permanent redirects for renamed blog slugs (preserve Google equity).
   if (normalized.startsWith("/blog/")) {

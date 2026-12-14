@@ -940,6 +940,13 @@ export function applyNoindex(): void {
   setMeta('meta[name="robots"]', "content", "noindex, nofollow");
 }
 
+/** Utility pages that Google may crawl, then keep out of the index. */
+export function applyNoindexFollow(): void {
+  if (typeof document === "undefined") return;
+  setMeta('meta[name="robots"]', "content", "noindex, follow");
+  document.querySelector('link[rel="canonical"]')?.remove();
+}
+
 function setMeta(selector: string, attr: string, value: string): void {
   let el = document.querySelector(selector);
   if (!el) {

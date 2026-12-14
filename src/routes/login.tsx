@@ -21,7 +21,7 @@ import { ApiError } from "@/lib/api/client";
 import { homePathForSession, API_UNREACHABLE_MESSAGE, useAuth } from "@/lib/auth";
 import { consumeGoogleRedirectCredential, isGoogleSignInConfigured } from "@/lib/google-gis";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
-import { applyNoindex } from "@/lib/seo/public-pages";
+import { applyNoindexFollow } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
 const SCHOOL_DEACTIVATED_MESSAGE =
@@ -74,7 +74,7 @@ function LoginPage() {
   const isEmailPath = idMode === "email";
 
   useEffect(() => {
-    applyNoindex();
+    applyNoindexFollow();
   }, []);
 
   useEffect(() => {
