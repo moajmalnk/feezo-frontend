@@ -16,6 +16,8 @@ export const BLOG_SLUG_REDIRECTS: Record<string, string> = {
     "multi-branch-fee-collection-academies",
   "online-fee-receipts-vs-handwritten-receipts":
     "online-fee-receipts-vs-handwritten",
+  "fee-management-software-small-schools":
+    "fee-management-software-for-small-schools",
 };
 
 export function resolveBlogSlugRedirect(slug: string): string | null {

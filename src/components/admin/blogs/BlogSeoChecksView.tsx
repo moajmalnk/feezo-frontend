@@ -443,7 +443,7 @@ export function BlogSeoChecksView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={13} className="px-4 py-12 text-center text-black/45">
+                <td colSpan={15} className="px-4 py-12 text-center text-black/45">
                   No published posts yet. Publish a blog to enqueue SEO checks.
                 </td>
               </tr>

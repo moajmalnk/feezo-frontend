@@ -122,24 +122,26 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     label: "GSC index",
     where: "Server .env → GSC_SERVICE_ACCOUNT_JSON + GSC_PROPERTY · Google Search Console",
     how: {
-      pass: "URL Inspection reports the page as indexed (or on track for the scheduled day check).",
-      warn: "Wait for the day 1/3/7 monitor, or request indexing in GSC after fixing crawl/canonical issues.",
-      fail: "Re-run SEO Checks first so the result uses the latest URL Inspection. If Google still reports the URL as not indexed, confirm the page is 200, self-canonical, and index, follow, then request indexing once.",
+      pass: "URL Inspection reports the page as indexed.",
+      warn: "Google has discovered or crawled the URL but has not indexed it yet. Confirm 200 + self canonical, then request indexing once in Search Console.",
+      fail: "Still not indexed after day 7. Fix crawl blockers, strengthen internal links, request indexing once, then Re-run.",
+      pending: "No Search Console result stored yet. Click Re-run so Feezo inspects this URL.",
     },
     expert:
-      "Indexing is a lagging indicator. Fix technical blockers first; GSC credentials only report truth — they don’t invent rankings.",
+      "A dash means no inspection was stored. Re-run writes GSC index. Early “not indexed” is a warning, not a site outage.",
   },
   gsc_canonical: {
     label: "GSC canonical",
     where: "Editor → SEO → Canonical · Search Console URL Inspection (Google-selected canonical)",
     editorAnchor: "blog-seo",
     how: {
-      pass: "Google-selected canonical matches our self-canonical.",
-      warn: "Google chose a different canonical — strengthen uniqueness (title/H1/body) and keep a single self-canonical.",
-      fail: "Resolve duplicate/near-duplicate content and ensure internal links + sitemap point at this URL only.",
+      pass: "Google-selected canonical matches the live public URL, or Google has not selected one yet because the URL is still awaiting index.",
+      warn: "Rare intermediate state — Re-run after the next crawl. Prefer checking gsc_index for day-0 not-indexed coverage.",
+      fail: "Clear a mistyped Canonical URL so the page emits the live /blog/{slug} URL, then Re-run.",
+      pending: "No Search Console canonical result stored yet. Click Re-run.",
     },
     expert:
-      "When Google picks another canonical, ranking equity is consolidating elsewhere. Uniqueness + consistent linking usually wins it back.",
+      "Day-0 “no Google canonical yet” is normal while gsc_index is still not indexed. A wrong CMS canonical that 404s is the usual real fail.",
   },
 };
 

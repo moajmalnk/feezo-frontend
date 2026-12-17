@@ -219,6 +219,8 @@ export const SEO_CHECK_KEYS = [
   "sitemap",
   "sitemap_health",
   "indexnow",
+  "gsc_index",
+  "gsc_canonical",
 ] as const;
 
 export const SEO_CHECK_LABELS: Record<string, string> = {
