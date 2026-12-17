@@ -33,7 +33,7 @@
     },
     "contactPoint": {
       "@type": "ContactPoint",
-      "telephone": "+91-94473-39048",
+      "telephone": "+919447339048",
       "email": "info@feezo.app",
       "contactType": "customer service",
       "areaServed": [
@@ -46,7 +46,8 @@
         "KW"
       ],
       "availableLanguage": [
-        "English"
+        "English",
+        "Malayalam"
       ]
     },
     "parentOrganization": {

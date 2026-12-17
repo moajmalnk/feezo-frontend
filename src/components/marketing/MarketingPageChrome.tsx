@@ -8,8 +8,14 @@ import { StoreBadgeRow } from "@/components/marketing/StoreBadge";
 import { TrialSignupLink } from "@/components/marketing/TrialSignupLink";
 import { easeOutExpo } from "@/components/marketing/motion";
 import { SectionReveal, StaggerItem, StaggerReveal } from "@/components/marketing/SectionReveal";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { pushMarketingEvent, type MarketingCtaLocation } from "@/lib/seo/analytics";
-import { applyDocumentSeo, type PublicPageSeo } from "@/lib/seo/public-pages";
+import {
+  applyDocumentSeo,
+  WHATSAPP_PREFILL,
+  whatsappChatUrl,
+  type PublicPageSeo,
+} from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
 export function MarketingPageChrome({
@@ -317,10 +323,13 @@ export function MarketingStepCard({
 
 export function MarketingPageCtas({
   showDownload = false,
+  showWhatsApp = true,
   location,
   className,
 }: {
   showDownload?: boolean;
+  /** High-intent WhatsApp chat CTA (fires contact / whatsapp_click). */
+  showWhatsApp?: boolean;
   location: MarketingCtaLocation;
   className?: string;
 }) {
@@ -346,6 +355,18 @@ export function MarketingPageCtas({
       >
         Book a demo
       </Link>
+      {showWhatsApp ? (
+        <a
+          href={whatsappChatUrl(WHATSAPP_PREFILL)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => pushMarketingEvent("whatsapp_click", { cta_location: location })}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#25D366]/35 bg-[#25D366]/10 px-5 text-[14px] font-semibold text-[#128C7E] transition hover:border-[#25D366]/55 hover:bg-[#25D366]/16 sm:w-auto"
+        >
+          <WhatsAppIcon className="h-4 w-4" aria-hidden />
+          Chat on WhatsApp
+        </a>
+      ) : null}
       {showDownload ? <StoreBadgeRow reduce={reduce} ctaLocation={location} /> : null}
     </div>
   );

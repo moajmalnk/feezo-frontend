@@ -105,9 +105,9 @@
       },
       "cluster": {
         "h2": "Guides for Kerala & Indian School Offices",
-        "intro": "Read our practical playbooks on choosing fee software in India, setting up in one day and managing multi-branch academies.",
+        "intro": "Read our practical playbooks on choosing fee software in India, replacing Excel in Kerala offices, setting up in one day and managing multi-branch academies.",
         "category": "Getting Started",
-        "keywords": ["india", "setup", "tuition", "transport", "price", "receipt", "fee collection", "parent"]
+        "keywords": ["kerala", "excel", "india", "setup", "tuition", "transport", "price", "receipt", "fee collection", "parent", "malappuram"]
       },
       "faq": {
         "h2": "Frequently asked questions from Kerala schools",
@@ -148,9 +148,11 @@
       },
       "relatedLinks": [
         { "href": "/school-fee-management-software-kerala", "label": "Kerala INR location and Malappuram support" },
+        { "href": "/blog/excel-school-fee-management-software-in-kerala", "label": "Excel fee software in Kerala (guide)" },
         { "href": "/features/school-fee-management", "label": "School Fee Collection" },
         { "href": "/features/school-accounting", "label": "School Accounting & Audit" },
-        { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" }
+        { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" },
+        { "href": "/contact", "label": "Contact Malappuram team" }
       ]
     },
     "cbse-schools": {

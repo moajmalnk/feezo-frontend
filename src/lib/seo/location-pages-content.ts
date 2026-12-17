@@ -409,6 +409,10 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     },
     blogLinks: [
       {
+        slug: "excel-school-fee-management-software-in-kerala",
+        title: "Excel school fee management software in Kerala",
+      },
+      {
         slug: "school-fee-management-software-india",
         title: "How to choose school fee management software in India",
       },
@@ -422,13 +426,13 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
       },
     ],
     relatedLinks: [
+      { to: "/solutions/kerala-schools", label: "Kerala CBSE, ICSE and State school solutions" },
       { to: "/product", label: "Product" },
       { to: "/features", label: "Features" },
       { to: "/pricing", label: "Pricing" },
       { to: "/setup", label: "Setup" },
       { to: "/who-is-feezo-for", label: "Who Feezo is for" },
       { to: "/where-we-serve", label: "Where we serve" },
-      { to: "/solutions/kerala-schools", label: "Kerala CBSE, ICSE and State school solutions" },
       { to: "/contact", label: "Contact" },
     ],
   },

@@ -718,7 +718,19 @@ export default async function middleware(request: Request): Promise<Response> {
   const indexNowMatch = pathname.match(INDEXNOW_KEY_RE);
   if (indexNowMatch) {
     const key = (typeof process !== "undefined" ? process.env.INDEXNOW_KEY : "")?.trim();
-    if (key && indexNowMatch[1] === key) return textResponse(key, "public, max-age=86400");
+    if (key && indexNowMatch[1] === key) {
+      return textResponse(key, "public, max-age=86400");
+    }
+    // Ownership probe for a non-matching or missing key — do not serve a wrong body.
+    if (!key) {
+      console.warn(
+        "[feezo IndexNow] INDEXNOW_KEY is not set on Vercel; cannot serve /{KEY}.txt. Set the same key as the API host.",
+      );
+    } else if (indexNowMatch[1] !== key) {
+      console.warn(
+        "[feezo IndexNow] .txt path does not match INDEXNOW_KEY (request rejected with passthrough/404).",
+      );
+    }
     return passthrough();
   }
 

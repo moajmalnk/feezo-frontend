@@ -13,6 +13,8 @@ export const ENTITY_IDS = {
   software: `${SITE_ORIGIN_FOR_GRAPH}/#software`,
   logo: `${SITE_ORIGIN_FOR_GRAPH}/#logo`,
   blog: `${SITE_ORIGIN_FOR_GRAPH}/blog#blog`,
+  /** Malappuram LocalBusiness — NAP must stay identical to organization.address / telephone. */
+  localBusiness: `${SITE_ORIGIN_FOR_GRAPH}/#localbusiness`,
 } as const;
 
 export type LdNode = Record<string, unknown>;
@@ -42,15 +44,17 @@ export function localBusinessNode(opts?: { url?: string; name?: string }): LdNod
   const org = entities.organization;
   return {
     "@type": "LocalBusiness",
-    "@id": `${SITE_ORIGIN_FOR_GRAPH}/#localbusiness`,
+    "@id": ENTITY_IDS.localBusiness,
     name: opts?.name ?? org.name,
     url: opts?.url ?? org.url,
     image: { "@id": ENTITY_IDS.logo },
     email: org.email,
+    // Same E.164 value as Organization.telephone — keep in sync for GBP NAP.
     telephone: org.telephone,
     address: org.address,
     parentOrganization: { "@id": ENTITY_IDS.organization },
     areaServed: org.areaServed,
+    // Owner TODO: append verified sameAs (GBP maps URL, LinkedIn, etc.) only after confirmation.
   };
 }
 

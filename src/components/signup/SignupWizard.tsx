@@ -24,6 +24,7 @@ import {
   signupSelectTriggerClass,
 } from "@/components/signup/SignupShell";
 import { markPostSignupSupportPending } from "@/lib/post-signup-support";
+import { pushMarketingEvent } from "@/lib/seo/analytics";
 import {
   Select,
   SelectContent,
@@ -228,6 +229,12 @@ export function SignupWizard({ stepSlug }: { stepSlug: string }) {
       // Arm Support welcome only for this brand-new tenant (not later logins).
       markPostSignupSupportPending(data.session.tenantId ?? data.tenant?.publicId);
       clearSignupDraft();
+      // GA4 recommended sign_up — once per successful trial account creation.
+      pushMarketingEvent("sign_up", {
+        cta_location: "form",
+        method: "school_signup",
+        tier: data.tenant?.tier ?? form.tier,
+      });
       setSuccess({
         tenantName: data.tenant?.name ?? form.schoolName,
         tier: data.tenant?.tier ?? form.tier,

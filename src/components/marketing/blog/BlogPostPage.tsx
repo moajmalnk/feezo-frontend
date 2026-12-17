@@ -36,7 +36,8 @@ import {
   pushMarketingEvent,
   type MarketingEventName,
 } from "@/lib/seo/analytics";
-import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { applyDocumentSeo, applyNoindex, WHATSAPP_PREFILL, whatsappChatUrl } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
 /** Pillar / conversion links that flow equity from blog posts back into the silo. */
@@ -846,14 +847,33 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
             <p className="mt-2 text-[15px] leading-relaxed text-white/80">
               Collect fees, send reminders, and see cash clearly — without spreadsheet chaos.
             </p>
-            <Link
-              to="/signup/$step"
-              params={{ step: "school" }}
-              className="mt-4 inline-flex h-10 items-center rounded-lg bg-[var(--mkt-green)] px-4 text-[13px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
-              onClick={() => pushMarketingEvent("trial_start", { cta_location: "blog" })}
-            >
-              Start free trial →
-            </Link>
+            <div className="mt-4 flex flex-col gap-2">
+              <Link
+                to="/signup/$step"
+                params={{ step: "school" }}
+                className="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--mkt-green)] px-4 text-[13px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                onClick={() => pushMarketingEvent("trial_start", { cta_location: "blog" })}
+              >
+                Start free trial →
+              </Link>
+              <Link
+                to="/contact"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/25 bg-white/5 px-4 text-[13px] font-semibold text-white transition hover:bg-white/10"
+                onClick={() => pushMarketingEvent("demo_request", { cta_location: "blog" })}
+              >
+                Book a demo
+              </Link>
+              <a
+                href={whatsappChatUrl(WHATSAPP_PREFILL)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 text-[13px] font-semibold text-white transition hover:brightness-105"
+                onClick={() => pushMarketingEvent("whatsapp_click", { cta_location: "blog" })}
+              >
+                <WhatsAppIcon className="h-4 w-4" aria-hidden />
+                WhatsApp
+              </a>
+            </div>
           </div>
         </aside>
       </div>

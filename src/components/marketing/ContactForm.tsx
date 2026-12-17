@@ -145,10 +145,13 @@ export function ContactForm({ compact = false }: { compact?: boolean }) {
       });
       // Show success immediately — confirmation mail is sent in the background.
       setDone({ reference: res.reference });
-      pushMarketingEvent(
-        form.topic === "demo" ? "demo_request" : "lead_form_submit",
-        { cta_location: "form", topic: form.topic },
-      );
+      // Only form success maps to GA4 generate_lead (demo clicks use select_content).
+      pushMarketingEvent("lead_form_submit", {
+        cta_location: "form",
+        topic: form.topic,
+        lead_type: form.topic === "demo" ? "demo" : form.topic,
+        method: "form",
+      });
     } catch (err) {
       setServerError(
         err instanceof ApiError && err.status < 500
@@ -182,6 +185,7 @@ export function ContactForm({ compact = false }: { compact?: boolean }) {
             href={whatsappUrl(`Hi Feezo team, following up on ${done.reference || "my enquiry"}.`)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => pushMarketingEvent("whatsapp_click", { cta_location: "form" })}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--mkt-line)] px-4 text-[13px] font-semibold text-[var(--mkt-ink)] hover:border-[var(--mkt-green)]/40"
           >
             <WhatsAppIcon className="h-4 w-4" /> Need it sooner?
