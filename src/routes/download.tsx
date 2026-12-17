@@ -41,7 +41,7 @@ function DownloadRoute() {
           <StoreBadge
             variant="apple"
             reduce={false}
-            className="w-full flex-none justify-center"
+            className="w-full justify-center"
             onClick={() =>
               pushMarketingEvent("app_download_click", {
                 cta_location: "download",
@@ -52,7 +52,7 @@ function DownloadRoute() {
           <StoreBadge
             variant="play"
             reduce={false}
-            className="w-full flex-none justify-center"
+            className="w-full justify-center"
             onClick={() =>
               pushMarketingEvent("app_download_click", {
                 cta_location: "download",

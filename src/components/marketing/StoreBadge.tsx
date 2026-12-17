@@ -23,14 +23,14 @@ export function StoreBadge({
       aria-label={isPlay ? "Get Feezo on Google Play" : "Download Feezo on the App Store"}
       onClick={onClick}
       className={cn(
-        "inline-flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/15 bg-black px-2.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)] transition sm:h-[44px] sm:min-w-[148px] sm:flex-none sm:gap-2.5 sm:px-3",
+        "inline-flex h-11 shrink-0 items-center gap-2.5 rounded-lg border border-white/15 bg-black px-3 text-white shadow-[0_6px_18px_rgba(0,0,0,0.22)] transition",
         "hover:bg-[#111111]",
         !reduce && "hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98]",
         className,
       )}
     >
       {isPlay ? (
-        <svg className="h-[22px] w-[22px] shrink-0 sm:h-6 sm:w-6" viewBox="0 0 24 24" aria-hidden>
+        <svg className="h-6 w-6 shrink-0" viewBox="0 0 24 24" aria-hidden>
           {/* Exact Google brand colors from Play Store logo */}
           <path
             fill="#4285F4"
@@ -44,15 +44,15 @@ export function StoreBadge({
           <path fill="#EA4335" d="M17.2 14.65 3.05 22.15 14.1 12l3.1 2.65Z" />
         </svg>
       ) : (
-        <svg className="h-[22px] w-[22px] shrink-0 fill-white sm:h-6 sm:w-6" viewBox="0 0 24 24" aria-hidden>
+        <svg className="h-6 w-6 shrink-0 fill-white" viewBox="0 0 24 24" aria-hidden>
           <path d="M16.4 12c0-2.8 2.3-4.1 2.4-4.2-1.3-1.9-3.3-2.2-4.1-2.2-1.7-.2-3.4 1-4.3 1-.9 0-2.2-1-3.6-1-1.9 0-3.6 1.1-4.6 2.8-2.1 3.5-.5 8.8 1.4 11.6 1 1.4 2.1 2.9 3.6 2.9 1.4 0 2-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.5 0 2.5-1.4 3.4-2.8.9-1.2 1.2-2.3 1.3-2.4-.1-.1-2.9-1.1-2.9-4.7zM14 3.7c.8-.9 1.3-2.2 1.1-3.5-1.1.1-2.5.7-3.3 1.6-.7.8-1.3 2.1-1.1 3.4 1.3.1 2.5-.6 3.3-1.5z" />
         </svg>
       )}
-      <div className="flex min-w-0 flex-col leading-none">
-        <span className="truncate text-[9px] font-medium tracking-wide text-white/90 sm:text-[10px]">
+      <div className="flex flex-col leading-none">
+        <span className="whitespace-nowrap text-[10px] font-medium tracking-wide text-white/90">
           {isPlay ? "GET IT ON" : "Download on the"}
         </span>
-        <span className="mt-0.5 truncate text-[14px] font-semibold tracking-tight text-white sm:text-[15px]">
+        <span className="mt-0.5 whitespace-nowrap text-[15px] font-semibold tracking-tight text-white">
           {isPlay ? "Google Play" : "App Store"}
         </span>
       </div>
@@ -71,16 +71,10 @@ export function StoreBadgeRow({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex w-full max-w-[17.5rem] items-stretch gap-2 sm:max-w-none sm:w-auto",
-        className,
-      )}
-    >
+    <div className={cn("flex flex-wrap items-stretch justify-center gap-2", className)}>
       <StoreBadge
         variant="apple"
         reduce={reduce}
-        className="min-w-0 flex-1 sm:flex-none"
         onClick={() =>
           pushMarketingEvent("app_download_click", {
             cta_location: ctaLocation,
@@ -91,7 +85,6 @@ export function StoreBadgeRow({
       <StoreBadge
         variant="play"
         reduce={reduce}
-        className="min-w-0 flex-1 sm:flex-none"
         onClick={() =>
           pushMarketingEvent("app_download_click", {
             cta_location: ctaLocation,

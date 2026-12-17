@@ -249,11 +249,11 @@ export function MarketingFooter() {
             <p className="mt-3 max-w-none text-[13.5px] leading-6 text-[var(--mkt-muted)] lg:max-w-[18.5rem]">
               The same Feezo workspace, ready on your phone.
             </p>
-            <div className="mt-5 flex w-full flex-row items-stretch gap-2 lg:max-w-[18.5rem]">
+            <div className="mt-5 flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap lg:max-w-[20rem]">
               <StoreBadge
                 variant="play"
                 reduce={reduce}
-                className="h-11 w-full min-w-0 flex-1 sm:min-w-0 sm:flex-1"
+                className="w-full justify-center sm:w-auto sm:justify-start"
                 onClick={() =>
                   pushMarketingEvent("app_download_click", {
                     cta_location: "footer",
@@ -264,7 +264,7 @@ export function MarketingFooter() {
               <StoreBadge
                 variant="apple"
                 reduce={reduce}
-                className="h-11 w-full min-w-0 flex-1 sm:min-w-0 sm:flex-1"
+                className="w-full justify-center sm:w-auto sm:justify-start"
                 onClick={() =>
                   pushMarketingEvent("app_download_click", {
                     cta_location: "footer",
@@ -273,7 +273,7 @@ export function MarketingFooter() {
                 }
               />
             </div>
-            <p className="mt-3 max-w-none text-[12px] leading-5 text-[var(--mkt-muted)] lg:max-w-[18.5rem]">
+            <p className="mt-3 max-w-none text-[12px] leading-5 text-[var(--mkt-muted)] lg:max-w-[20rem]">
               Prefer the browser?{" "}
               <a
                 href={BRAND.downloadPath}
