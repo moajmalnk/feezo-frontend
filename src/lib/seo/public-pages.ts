@@ -20,7 +20,7 @@ import {
   WHO_ITS_FOR_PAGE,
   WHY_FEEZO_PAGE,
 } from "@/lib/seo/marketing-pages-content";
-import { canonicalUrl } from "@/lib/seo/canonical";
+import { blogPath, canonicalUrl } from "@/lib/seo/canonical";
 import { ENTITY_IDS, buildEntityGraph, localBusinessNode } from "@/lib/seo/entityGraph";
 import { COMPARE_HUB_SEO, COMPARE_PAGE_SEO } from "@/lib/seo/compare-pages";
 import { COLLECTION_RATE_TOOL_SEO } from "@/lib/seo/fee-collection-rate-calculator";
@@ -917,7 +917,7 @@ export function whereWeServePrerenderBodyHtml(): string {
     .join("\n  ")}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    ${p.blogLinks.map((blog) => `<li><a href="/blog/${blog.slug}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
+    ${p.blogLinks.map((blog) => `<li><a href="${blogPath(blog.slug)}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
   </ul>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.finalCta.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.finalCta.body)}</p>
@@ -974,7 +974,7 @@ export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): str
     .join("\n  ")}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    ${page.blogLinks.map((blog) => `<li><a href="/blog/${blog.slug}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
+    ${page.blogLinks.map((blog) => `<li><a href="${blogPath(blog.slug)}">${escapeHtml(blog.title)}</a></li>`).join("\n    ")}
   </ul>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.finalCta.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.finalCta.body)}</p>

@@ -5,7 +5,7 @@ import {
   normalizeBlogTitleWhitespace,
 } from "./blogSerpTitle";
 import { withoutRedirectedBlogSlugs } from "./blogSlugRedirects";
-import { canonicalUrl, normalizeCanonicalUrl } from "./canonical";
+import { blogCanonicalUrl, canonicalUrl, normalizeBlogSlug, normalizeCanonicalUrl } from "./canonical";
 import {
   ENTITY_IDS,
   articleId,
@@ -323,7 +323,7 @@ export function buildBlogPostMeta(blog: BlogAdminDetail, slug: string): BlogRout
   const title = formatBlogSerpTitle(titleBase || "Feezo Blog", BLOG_SERP_TITLE_MAX);
   const description = buildBlogDescription(blog);
   const custom = blog.canonicalUrl?.trim();
-  const canonical = custom ? normalizeCanonicalUrl(custom) : canonicalUrl(`/blog/${slug}`);
+  const canonical = custom ? normalizeCanonicalUrl(custom) : blogCanonicalUrl(slug);
   const ogImage =
     resolveBlogMediaUrl(blog.ogImageUrl) ||
     resolveBlogMediaUrl(blog.thumbnail) ||
@@ -428,7 +428,7 @@ ${
 ${tocHtml(prepared)}
 ${blockHtml}
 ${faqHtml}
-<footer><p><a href="${BLOG_SITE_ORIGIN}/signup/school">Start a free 14-day Feezo trial</a> · <a href="${BLOG_SITE_ORIGIN}/contact">Book a demo</a> · <a href="${BLOG_SITE_ORIGIN}/blog/${escapeHtml(slug)}.md">Markdown version</a></p></footer>
+<footer><p><a href="${BLOG_SITE_ORIGIN}/signup/school">Start a free 14-day Feezo trial</a> · <a href="${BLOG_SITE_ORIGIN}/contact">Book a demo</a> · <a href="${escapeHtml(blogCanonicalUrl(slug))}.md">Markdown version</a></p></footer>
 </article>
 </main>`;
 }
@@ -673,7 +673,8 @@ export async function fetchBlogLlmsEntries(
 }
 
 function blogUrl(slug: string): string {
-  return `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(slug)}`;
+  const clean = normalizeBlogSlug(slug);
+  return clean ? `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(clean)}` : `${BLOG_SITE_ORIGIN}/blog`;
 }
 
 /** Crawlable list of posts for the prerendered /blog page. */

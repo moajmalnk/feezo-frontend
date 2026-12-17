@@ -88,6 +88,51 @@ export type SeoUrlInspection = {
   pending?: boolean;
 };
 
+export type SeoCrawlHealth = {
+  available: boolean;
+  sourceNote: string;
+  gscConfigured: boolean;
+  siteOrigin: string;
+  inventory: {
+    total: number;
+    indexed: number;
+    notIndexed: number;
+    pending: number;
+  };
+  crawlRecency: {
+    last7Days: number;
+    last28Days: number;
+    olderThan90Days: number;
+    never: number;
+    newestCrawlAt: string | null;
+    oldestCrawlAt: string | null;
+    avgCrawledUrlsPerDay14: number | null;
+  };
+  crawlSeries: Array<{ day: string; crawledUrls: number }>;
+  seoChecks: {
+    available: boolean;
+    httpFail: number;
+    httpWarn: number;
+    sitemapFail: number;
+    indexNowFail: number;
+    gscIndexFail: number;
+    gscIndexWarn: number;
+  };
+  hostResponse: {
+    avgTtfbMs: number | null;
+    maxTtfbMs: number | null;
+    samplePages: number;
+    grade: "good" | "needs_improvement" | "poor" | string | null;
+    note: string;
+  };
+  anomalies: Array<{
+    path: string;
+    severity: "red" | "amber" | "info" | string;
+    reason: string;
+  }>;
+  emptyReason: string | null;
+};
+
 export type SeoGa4Kpis = {
   sessions: number;
   users: number;
@@ -304,6 +349,29 @@ export type SeoGrowthReport = {
   };
   gainedPages: SeoPageMover[];
   droppedPages: SeoPageMover[];
+  dailySeries?: Array<{
+    day: string;
+    clicks: number;
+    impressions: number;
+    ctr: number;
+    position: number | null;
+  }>;
+  crawlHealth?: SeoCrawlHealth;
+  leads?: {
+    total: number;
+    totalPrev: number;
+    bySource: Array<{
+      source: string;
+      label: string;
+      count: number;
+      countPrev: number;
+    }>;
+    byCountry: Array<{
+      country: string;
+      count: number;
+      countPrev: number;
+    }>;
+  };
   queryMovers: {
     grown: SeoQueryMover[];
     dropped: SeoQueryMover[];

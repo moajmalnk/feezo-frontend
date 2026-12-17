@@ -69,6 +69,16 @@ export const GROWTH_TAB_GUIDANCE = {
     how: "Pending means inspection has not finished. Sync all, wait for the 10-minute cron, then open Not indexed. For each red URL confirm 200 + self canonical, then Request Indexing in Search Console.",
     tip: "Indexed pages stay indexed while other URLs are still queued. Hover Indexed or Pending badges for the next action on that URL.",
   },
+  crawl: {
+    where: "Growth → Crawl budget · SEO Checks · GSC → Settings → Crawl stats",
+    how: "Read crawl recency, host TTFB, and anomalies. Fix red HTTP/sitemap checks first, then confirm spikes in Search Console Crawl stats (no public API).",
+    tip: "App shells (/login, /signup, /tenant) should stay near-zero. A TTFB spike usually means Googlebot slows the crawl rate.",
+  },
+  traffic: {
+    where: "Growth → Traffic & GA4 · Sync all",
+    how: "Compare page/query movers and the 28-day clicks chart. Use GA4 organic key events to spot conversion gaps on high-session landings.",
+    tip: "GSC lags ~3 days. Empty charts after Sync usually mean the property still has no Search Analytics rows for the lag window.",
+  },
 } as const;
 
 export const MEASUREMENT_FIX = {

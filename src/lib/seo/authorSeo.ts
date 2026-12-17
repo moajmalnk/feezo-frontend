@@ -1,6 +1,6 @@
 /** Edge-safe author profile SEO (middleware HTML + AuthorPage head). */
 import type { BlogAuthorPublicProfile } from "../api/blogs";
-import { canonicalUrl } from "./canonical";
+import { blogCanonicalUrl, blogPath, canonicalUrl } from "./canonical";
 import { ENTITY_IDS, articleId, authorPageUrl, entityGraphScript, personId, personNode, type LdNode } from "./entityGraph";
 
 const API_ORIGIN = "https://api.feezo.app";
@@ -69,9 +69,9 @@ export function buildAuthorGraphNodes(profile: BlogAuthorPublicProfile): LdNode[
       .slice(0, 20)
       .map((post) => ({
         "@type": "BlogPosting",
-        "@id": articleId(`${SITE}/blog/${post.slug}`),
+        "@id": articleId(blogCanonicalUrl(post.slug)),
         headline: post.title.slice(0, 110),
-        url: `${SITE}/blog/${post.slug}`,
+        url: blogCanonicalUrl(post.slug),
         author: { "@id": personId(author.slug) },
       })),
   ];
@@ -105,7 +105,7 @@ export function buildAuthorPageHtml(profile: BlogAuthorPublicProfile): string {
   const list = posts
     .map(
       (post) =>
-        `<li><a href="${SITE}/blog/${esc(post.slug)}">${esc(post.title)}</a>${post.role === "reviewer" ? " (reviewed)" : ""}</li>`,
+        `<li><a href="${esc(blogPath(post.slug))}">${esc(post.title)}</a>${post.role === "reviewer" ? " (reviewed)" : ""}</li>`,
     )
     .join("");
   return `<main class="feezo-ssr-article">

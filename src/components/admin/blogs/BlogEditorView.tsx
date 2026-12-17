@@ -38,6 +38,8 @@ import {
   formatBlogSerpTitle,
   normalizeBlogTitleWhitespace,
 } from "@/lib/seo/blogSerpTitle";
+import { blogCanonicalUrl, blogPath } from "@/lib/seo/canonical";
+import { feezoXIntentShareUrl } from "@/lib/seo/blogXIntent";
 import { RichTextEditor } from "@/components/admin/blogs/RichTextEditor";
 import {
   useBlogDraftHistory,
@@ -1134,7 +1136,25 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
         const created = await createAdminBlog(payload);
         toast.success(
           willPublish ? "Blog published — SEO automation queued" : "Blog draft created",
-        );
+          {
+            action: willPublish
+              ? {
+                  label: "Share on X (free)",
+                  onClick: () => {
+                    window.open(
+                      feezoXIntentShareUrl(
+                        title,
+                        blogCanonicalUrl(slug),
+                        excerpt || metaDescription,
+                      ),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  },
+                }
+              : undefined,
+          },
+          );
         setPublished(willPublish);
         markClean({ published: willPublish });
         allowLeaveRef.current = true;
@@ -1145,6 +1165,7 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
         });
       } else if (routeBlogId) {
         await updateAdminBlog(routeBlogId, payload);
+        const firstPublish = willPublish && !published;
         toast.success(
           willPublish
             ? published
@@ -1153,6 +1174,24 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
             : published
               ? "Moved to draft — post is no longer live"
               : "Draft saved",
+          firstPublish
+            ? {
+                action: {
+                  label: "Share on X (free)",
+                  onClick: () => {
+                    window.open(
+                      feezoXIntentShareUrl(
+                        title,
+                        blogCanonicalUrl(slug),
+                        excerpt || metaDescription,
+                      ),
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                  },
+                },
+              }
+            : undefined,
         );
         setPublished(willPublish);
         markClean({ published: willPublish });
@@ -1270,7 +1309,7 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
   const completeFaqCount = faqs.filter((f) => f.question.trim() && f.answer.trim()).length;
   const indexInfo = editorIndexLabel(published, seoRow);
   const livePostUrl = slug.trim()
-    ? `${BLOG_SITE_ORIGIN}/blog/${slug.trim()}${published ? "" : "?preview=1"}`
+    ? `${blogCanonicalUrl(slug)}${published ? "" : "?preview=1"}`
     : "";
 
   if (loading) {
@@ -1302,7 +1341,7 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
           {slug.trim() ? (
             <>
               <Button type="button" variant="outline" className="rounded-full" asChild>
-                <a href={`/blog/${slug.trim()}?preview=1`} target="_blank" rel="noreferrer">
+                <a href={`${blogPath(slug)}?preview=1`} target="_blank" rel="noreferrer">
                   Preview
                 </a>
               </Button>
@@ -1313,7 +1352,7 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
                   className="rounded-full text-emerald-800"
                   asChild
                 >
-                  <a href={`/blog/${slug.trim()}`} target="_blank" rel="noreferrer">
+                  <a href={blogPath(slug)} target="_blank" rel="noreferrer">
                     Live
                   </a>
                 </Button>
@@ -1328,6 +1367,24 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
                   Live
                 </Button>
               )}
+              {published ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full"
+                  title="Free: opens X compose with title + link (no API credits)"
+                  onClick={() => {
+                    const shareUrl = feezoXIntentShareUrl(
+                      title,
+                      blogCanonicalUrl(slug),
+                      excerpt || metaDescription,
+                    );
+                    window.open(shareUrl, "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  Share on X (free)
+                </Button>
+              ) : null}
             </>
           ) : null}
           {!isNew && (

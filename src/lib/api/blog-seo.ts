@@ -123,6 +123,21 @@ export type BlogSeoSettings = {
       updatedAt: string;
     } | null;
   };
+  xAutoShare?: boolean;
+  x?: {
+    configured: boolean;
+    enabled: boolean;
+    envDisabled: boolean;
+    state: string;
+    lastShare: {
+      blogId: number;
+      slug: string;
+      status: string;
+      error: string | null;
+      tweetId: string | null;
+      updatedAt: string;
+    } | null;
+  };
   domainHost?: string;
   domainAuthority?: number | null;
   domainAuthorityTarget?: number | null;

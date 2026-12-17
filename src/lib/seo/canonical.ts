@@ -4,6 +4,7 @@ export const CANONICAL_ORIGIN = "https://www.feezo.app";
 /**
  * "/blog/x/?utm=1#a" → "/blog/x"; keeps "/" for the homepage.
  * Always strips query/hash so tracking params (utm_*, fbclid, gclid, etc.) never enter canonicals.
+ * Collapses accidental `//` segments (e.g. `/blog//slug` from a leading-slash slug).
  */
 export function normalizeCanonicalPath(pathname: string): string {
   const path = (pathname || "/").replace(/[?#].*$/, "").replace(/\/{2,}/g, "/");
@@ -15,6 +16,32 @@ export function normalizeCanonicalPath(pathname: string): string {
 export function canonicalUrl(pathname: string): string {
   const path = normalizeCanonicalPath(pathname);
   return path === "/" ? `${CANONICAL_ORIGIN}/` : `${CANONICAL_ORIGIN}${path}`;
+}
+
+/**
+ * Strip leading/trailing slashes and collapse internals so `/blog/${slug}` never becomes `/blog//…`.
+ * Returns "" for empty/invalid input.
+ */
+export function normalizeBlogSlug(slug: string | null | undefined): string {
+  if (!slug) return "";
+  return String(slug)
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "")
+    .replace(/\/{2,}/g, "/")
+    .replace(/^blog\//i, "");
+}
+
+/** Path only: `/blog/my-slug` (no trailing slash). */
+export function blogPath(slug: string | null | undefined): string {
+  const clean = normalizeBlogSlug(slug);
+  return clean ? `/blog/${clean}` : "/blog";
+}
+
+/** Absolute canonical: `https://www.feezo.app/blog/my-slug`. */
+export function blogCanonicalUrl(slug: string | null | undefined): string {
+  const clean = normalizeBlogSlug(slug);
+  return clean ? canonicalUrl(`/blog/${clean}`) : canonicalUrl("/blog");
 }
 
 /**

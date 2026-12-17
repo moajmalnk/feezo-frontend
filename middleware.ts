@@ -38,6 +38,7 @@ import {
   lookupBlogAuthorProfile,
 } from "./src/lib/seo/authorSeo.js";
 import { BUILD_DATE } from "./src/lib/seo/buildMeta.generated.js";
+import { blogCanonicalUrl, blogPath, normalizeBlogSlug } from "./src/lib/seo/canonical.js";
 import { entityGraphScript } from "./src/lib/seo/entityGraph.js";
 
 const PRERENDERED = new Set([
@@ -477,8 +478,10 @@ async function collectSitemapEntries(): Promise<
   }));
   for (const blog of blogs) {
     const lastmod = (blogModifiedAt(blog) || STATIC_LASTMOD).slice(0, 10);
+    const clean = normalizeBlogSlug(blog.slug);
+    if (!clean) continue;
     entries.push({
-      loc: `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(blog.slug).replace(/%2F/g, "/")}`,
+      loc: blogCanonicalUrl(clean),
       lastmod,
       changefreq: "weekly",
       priority: "0.7",
@@ -621,7 +624,7 @@ async function siteSearchResponse(url: URL): Promise<Response> {
     ...SEARCH_PAGES,
     ...blogs.map((blog) => ({
       title: blog.title,
-      path: `/blog/${blog.slug}`,
+      path: blogPath(blog.slug),
       type: "Article" as const,
       summary: blog.metaDescription?.trim() || blog.excerpt?.trim() || "Feezo blog guide on school fee management.",
     })),
@@ -874,7 +877,7 @@ export default async function middleware(request: Request): Promise<Response> {
       if (wantsMarkdown(request)) return markdownResponse(buildBlogMarkdown(blog, slug), meta.canonical);
       const headScripts = [
         coverPreloadTag(blogCoverUrl(blog)),
-        `<link rel="alternate" type="text/markdown" href="${BLOG_SITE_ORIGIN}/blog/${escapeHtml(slug)}.md" />`,
+        `<link rel="alternate" type="text/markdown" href="${escapeHtml(blogCanonicalUrl(slug))}.md" />`,
         buildBlogBotJsonLdScripts(blog, slug),
         BLOG_SSR_STYLE,
       ].join("\n");

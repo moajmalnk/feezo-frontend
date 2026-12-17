@@ -2,7 +2,21 @@ import "@/file-routes";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCcw, Sparkles, Target, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Loader2,
+  Mail,
+  Plus,
+  RefreshCcw,
+  Sparkles,
+  Target,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,12 +41,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api/client";
 import {
   fetchSeoCompetitors,
@@ -94,6 +103,7 @@ function pct(n: number | null | undefined) {
 
 export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<SeoGrowthReport | null>(null);
   const [keywords, setKeywords] = useState<SeoKeyword[]>([]);
@@ -122,6 +132,7 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
 
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [r, k, c, s] = await Promise.all([
         fetchSeoGrowthReport(),
@@ -134,7 +145,9 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
       setCompetitors(c.competitors);
       setSites(s.sites);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Failed to load SEO Growth");
+      const message = err instanceof ApiError ? err.message : "Failed to load SEO Growth";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -292,10 +305,14 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { id: "total", label: "Total report yet", hint: "All-time cumulative" },
+                      { id: "total", label: "All-time total", hint: "All-time cumulative" },
                       { id: "weekly", label: "Weekly report", hint: "7-day WoW" },
                       { id: "daily", label: "Daily report", hint: "Latest daily snapshot" },
-                      { id: "evening", label: "Evening Impact · 8 PM", hint: "Jubairiya & Ajmal + Jan 1" },
+                      {
+                        id: "evening",
+                        label: "Evening Impact · 8 PM",
+                        hint: "Jubairiya & Ajmal + Jan 1",
+                      },
                       { id: "custom", label: "Custom report", hint: "Pick date range" },
                     ] as const
                   ).map((opt) => (
@@ -324,8 +341,16 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                         placeholder="Start date"
                         max={digestEnd || undefined}
                         quickPicks={[
-                          { label: "-7d", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 7) },
-                          { label: "-30d", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 30) },
+                          {
+                            label: "-7d",
+                            getDate: (t) =>
+                              new Date(t.getFullYear(), t.getMonth(), t.getDate() - 7),
+                          },
+                          {
+                            label: "-30d",
+                            getDate: (t) =>
+                              new Date(t.getFullYear(), t.getMonth(), t.getDate() - 30),
+                          },
                           { label: "Today", getDate: (t) => t },
                         ]}
                       />
@@ -340,7 +365,11 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                         align="end"
                         quickPicks={[
                           { label: "Today", getDate: (t) => t },
-                          { label: "Yesterday", getDate: (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1) },
+                          {
+                            label: "Yesterday",
+                            getDate: (t) =>
+                              new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1),
+                          },
                         ]}
                       />
                     </div>
@@ -356,7 +385,8 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
                       className="min-h-[96px] text-sm"
                     />
                     <p className="text-[11px] text-black/50">
-                      Saved with this send. Daily and Monday auto reports reuse the last saved notes.
+                      Saved with this send. Daily and Monday auto reports reuse the last saved
+                      notes.
                     </p>
                   </div>
                 ) : null}
@@ -517,11 +547,64 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             >
               {t.id === "pagespeed" && report?.pagespeed?.averagePerformance != null
                 ? `${t.label} (${report.pagespeed.averagePerformance})`
-                : t.label}
+                : t.id === "crawl" &&
+                    report?.crawlHealth?.crawlRecency.avgCrawledUrlsPerDay14 != null
+                  ? `${t.label} (${report.crawlHealth.crawlRecency.avgCrawledUrlsPerDay14}/d)`
+                  : t.label}
             </Link>
           );
         })}
       </div>
+
+      {!loading && loadError && !report ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50/80 px-4 py-5 text-sm text-red-950">
+          <p className="font-semibold">Could not load the SEO Growth report</p>
+          <p className="mt-1 text-[13px] text-red-900/80">{loadError}</p>
+          <p className="mt-2 text-[12px] text-red-900/65">
+            GSC/GA4 data can lag or time out. Retry, or open Measurement chips above after fixing
+            API credentials.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 rounded-full"
+            disabled={busy}
+            onClick={() => void loadAll()}
+          >
+            <RefreshCcw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
+      {!loading &&
+      !loadError &&
+      !report &&
+      tab !== "keywords" &&
+      tab !== "suggestions" &&
+      tab !== "competitors" &&
+      tab !== "sites" ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-5 text-sm text-amber-950">
+          <p className="font-semibold">No growth report yet</p>
+          <p className="mt-1 text-[13px] text-amber-900/75">
+            Run Sync all to pull Search Console, GA4, and URL Inspection. Charts stay empty until
+            the first successful sync (GSC lags ~3 days).
+          </p>
+          <Button
+            type="button"
+            className="mt-3 rounded-full"
+            disabled={busy}
+            onClick={() => void onSync()}
+          >
+            {busy ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCcw className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            Sync all
+          </Button>
+        </div>
+      ) : null}
 
       {tab === "overview" && report ? (
         <div className="space-y-4">
@@ -682,22 +765,90 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             </ol>
           </div>
 
+          <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-black">
+                  Leads & conversions (this week)
+                </h2>
+                <p className="mt-1 text-[12px] text-black/50">
+                  Contact / demo / blog form leads from CRM · GA4 key events from organic search
+                  below in Traffic.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" asChild>
+                <Link to={"/super-admin/leads" as never}>Open leads</Link>
+              </Button>
+            </div>
+            {report.leads ? (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-[#EFEFEF] px-3 py-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                    Total leads
+                  </p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-black">
+                    {report.leads.total}
+                    <span className="ml-2 text-[12px] font-medium text-black/45">
+                      LW {report.leads.totalPrev}
+                    </span>
+                  </p>
+                </div>
+                {report.leads.bySource.slice(0, 3).map((row) => (
+                  <div key={row.source} className="rounded-xl border border-[#EFEFEF] px-3 py-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                      {row.label}
+                    </p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums text-black">
+                      {row.count}
+                      <span className="ml-2 text-[12px] font-medium text-black/45">
+                        LW {row.countPrev}
+                      </span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-black/45">
+                Lead totals unavailable — CRM table may be empty.
+              </p>
+            )}
+            {report.ga4?.configured ? (
+              <p className="mt-3 text-[12px] text-black/50">
+                GA4 organic key events TW {report.ga4.thisWeek.keyEvents} · LW{" "}
+                {report.ga4.lastWeek.keyEvents}
+                {!report.ga4.hasData ? " · no organic rows yet (Sync GA4)" : ""}
+              </p>
+            ) : (
+              <p className="mt-3 text-[12px] text-amber-800">
+                GA4 not configured — set GA4_PROPERTY_ID to show organic conversion events.
+              </p>
+            )}
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-              <h2 className="text-sm font-semibold text-black">Monday striking-distance keywords</h2>
+              <h2 className="text-sm font-semibold text-black">
+                Monday striking-distance keywords
+              </h2>
               <p className="mt-1 text-[12px] text-black/50">
-                Non-brand queries in positions 5–20 with 50+ impressions and CTR under 2%. Optimise these 2–3 posts first.
+                Non-brand queries in positions 5–20 with 50+ impressions and CTR under 2%. Optimise
+                these 2–3 posts first.
               </p>
               <ul className="mt-3 space-y-2">
                 {(report.strikingDistance ?? []).length === 0 ? (
-                  <li className="text-sm text-black/45">No striking-distance queries in the latest 28-day snapshot.</li>
+                  <li className="text-sm text-black/45">
+                    No striking-distance queries in the latest 28-day snapshot.
+                  </li>
                 ) : (
                   (report.strikingDistance ?? []).map((q) => (
-                    <li key={q.query} className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]">
+                    <li
+                      key={q.query}
+                      className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]"
+                    >
                       <p className="font-semibold text-black">{q.query}</p>
                       <p className="text-[12px] text-black/50">
-                        {q.page || "Unmapped page"} · pos {q.position.toFixed(1)} · {q.impressions} impr · CTR{" "}
-                        {(q.ctr * 100).toFixed(2)}%
+                        {q.page || "Unmapped page"} · pos {q.position.toFixed(1)} · {q.impressions}{" "}
+                        impr · CTR {(q.ctr * 100).toFixed(2)}%
                       </p>
                     </li>
                   ))
@@ -707,14 +858,18 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
             <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
               <h2 className="text-sm font-semibold text-black">Content decay</h2>
               <p className="mt-1 text-[12px] text-black/50">
-                Published posts whose 28-day clicks fell 25%+ versus the prior 28 days, or whose content is older than 180 days.
+                Published posts whose 28-day clicks fell 25%+ versus the prior 28 days, or whose
+                content is older than 180 days.
               </p>
               <ul className="mt-3 space-y-2">
                 {(report.contentDecay ?? []).length === 0 ? (
                   <li className="text-sm text-black/45">No decaying posts flagged.</li>
                 ) : (
                   (report.contentDecay ?? []).map((post) => (
-                    <li key={post.slug} className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]">
+                    <li
+                      key={post.slug}
+                      className="rounded-xl border border-[#EFEFEF] px-3 py-2 text-[13px]"
+                    >
                       <p className="font-semibold text-black">{post.title}</p>
                       <p className="text-[12px] text-black/50">
                         {post.clicksPrev28} → {post.clicks28} clicks · {post.reason}
@@ -730,9 +885,41 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
 
       {tab === "traffic" && report ? (
         <div className="space-y-4">
+          <GrowthFixTip {...GROWTH_TAB_GUIDANCE.traffic} />
+          <DailySeriesCard series={report.dailySeries ?? []} />
           <div className="grid gap-4 lg:grid-cols-2">
             <MoversCard title="Pages gaining clicks" rows={report.gainedPages} positive />
             <MoversCard title="Pages losing clicks" rows={report.droppedPages} positive={false} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <QueryMoversCard
+              title="Queries gaining clicks"
+              rows={report.queryMovers?.grown ?? []}
+              positive
+            />
+            <QueryMoversCard
+              title="Queries losing clicks"
+              rows={report.queryMovers?.dropped ?? []}
+              positive={false}
+            />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SimpleQueryList
+              title="Quick wins (page 1, low CTR)"
+              empty="No quick-win queries in this window."
+              rows={(report.quickWins ?? []).slice(0, 8).map((q) => ({
+                primary: q.query,
+                secondary: `${q.page || "—"} · pos ${q.position.toFixed(1)} · CTR ${(q.ctr * 100).toFixed(2)}% · ${q.impressions} impr`,
+              }))}
+            />
+            <SimpleQueryList
+              title="Top queries (this week)"
+              empty="No query rows yet — Sync GSC after the 3-day lag window has data."
+              rows={(report.topQueries ?? []).slice(0, 8).map((q) => ({
+                primary: q.query,
+                secondary: `${q.clicks} clicks · ${q.impressions} impr · pos ${q.position.toFixed(1)}`,
+              }))}
+            />
           </div>
           <SegmentsCard report={report} />
           <Ga4OrganicCard report={report} />
@@ -743,6 +930,13 @@ export function BlogSeoGrowthView({ tab }: { tab: GrowthTab }) {
         <div className="space-y-4">
           <GrowthFixTip {...GROWTH_TAB_GUIDANCE.indexing} />
           <IndexingCard report={report} />
+        </div>
+      ) : null}
+
+      {tab === "crawl" && report ? (
+        <div className="space-y-4">
+          <GrowthFixTip {...GROWTH_TAB_GUIDANCE.crawl} />
+          <CrawlBudgetCard report={report} />
         </div>
       ) : null}
 
@@ -1641,6 +1835,331 @@ function MoversCard({
   );
 }
 
+function DailySeriesCard({
+  series,
+}: {
+  series: Array<{ day: string; clicks: number; impressions: number }>;
+}) {
+  if (series.length === 0) {
+    return (
+      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+        <h2 className="text-sm font-semibold text-black">GSC clicks · last ~28 days</h2>
+        <p className="mt-2 text-sm text-black/45">
+          No daily Search Analytics rows yet. Sync GSC after the 3-day processing lag has data.
+        </p>
+      </div>
+    );
+  }
+  const maxClicks = Math.max(1, ...series.map((p) => p.clicks));
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">
+        GSC clicks · last {series.length} synced days
+      </h2>
+      <p className="mt-1 text-[12px] text-black/50">
+        From stored Search Analytics. Empty trailing days usually mean GSC lag, not a traffic crash.
+      </p>
+      <div className="mt-4 flex h-28 items-end gap-1">
+        {series.map((pt) => (
+          <div key={pt.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+            <div
+              className="w-full max-w-[14px] rounded-t bg-[#0F766E]/80"
+              style={{ height: `${Math.max(4, Math.round((pt.clicks / maxClicks) * 100))}%` }}
+              title={`${pt.day}: ${pt.clicks} clicks · ${pt.impressions} impr`}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-[10px] text-black/40">
+        <span>{series[0]?.day}</span>
+        <span>{series[series.length - 1]?.day}</span>
+      </div>
+    </div>
+  );
+}
+
+function QueryMoversCard({
+  title,
+  rows,
+  positive,
+}: {
+  title: string;
+  rows: Array<{
+    query: string;
+    clicksTw: number;
+    clicksLw: number;
+    clicksDeltaPct?: number | null;
+    page?: string;
+    reasonLabel?: string;
+  }>;
+  positive: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">{title}</h2>
+      <ul className="mt-2 space-y-2">
+        {rows.length === 0 ? (
+          <li className="text-[12px] text-black/40">No query movers in this window.</li>
+        ) : (
+          rows.slice(0, 8).map((r) => (
+            <li key={r.query} className="text-[12px]">
+              <p className="font-medium text-black/80">{r.query}</p>
+              <p className="text-black/45">
+                {r.clicksLw} → {r.clicksTw}{" "}
+                <span className={positive ? "text-emerald-700" : "text-red-700"}>
+                  ({pct(r.clicksDeltaPct ?? null)})
+                </span>
+                {r.page ? ` · ${r.page.replace(/^https?:\/\//, "")}` : ""}
+                {r.reasonLabel ? (
+                  <span className="ml-1 text-red-700">· {r.reasonLabel}</span>
+                ) : null}
+              </p>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function SimpleQueryList({
+  title,
+  empty,
+  rows,
+}: {
+  title: string;
+  empty: string;
+  rows: Array<{ primary: string; secondary: string }>;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+      <h2 className="text-sm font-semibold text-black">{title}</h2>
+      <ul className="mt-2 space-y-2">
+        {rows.length === 0 ? (
+          <li className="text-[12px] text-black/40">{empty}</li>
+        ) : (
+          rows.map((r) => (
+            <li key={r.primary} className="text-[12px]">
+              <p className="font-medium text-black/80">{r.primary}</p>
+              <p className="text-black/45">{r.secondary}</p>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function CrawlBudgetCard({ report }: { report: SeoGrowthReport }) {
+  const crawl = report.crawlHealth;
+  if (!crawl) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-5 text-sm text-amber-950">
+        <p className="font-semibold">Crawl budget data unavailable</p>
+        <p className="mt-1 text-[13px] text-amber-900/75">
+          The report did not include crawl health. Sync all, then reopen this tab.
+        </p>
+      </div>
+    );
+  }
+
+  if (!crawl.available) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-5 text-sm text-amber-950">
+        <p className="font-semibold">No crawl signals yet</p>
+        <p className="mt-1 text-[13px] text-amber-900/75">
+          {crawl.emptyReason ||
+            "Run Sync all so URL Inspection and SEO Checks can populate crawl proxies."}
+        </p>
+        <p className="mt-2 text-[12px] text-amber-900/60">{crawl.sourceNote}</p>
+      </div>
+    );
+  }
+
+  const rec = crawl.crawlRecency;
+  const checks = crawl.seoChecks;
+  const host = crawl.hostResponse;
+  const series = crawl.crawlSeries ?? [];
+  const maxCrawl = Math.max(1, ...series.map((p) => p.crawledUrls));
+  const hostTone =
+    host.grade === "good"
+      ? "border-emerald-200 bg-emerald-50/60"
+      : host.grade === "poor"
+        ? "border-red-200 bg-red-50/70"
+        : host.grade === "needs_improvement"
+          ? "border-amber-200 bg-amber-50/70"
+          : "border-[#E5E5E5] bg-white";
+
+  return (
+    <div className="space-y-4">
+      <p className="text-[12px] leading-relaxed text-black/50">{crawl.sourceNote}</p>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: "Crawled (7d)",
+            value: rec.last7Days,
+            sub: `28d ${rec.last28Days} · never ${rec.never}`,
+          },
+          {
+            label: "Avg URLs / day (14d)",
+            value: rec.avgCrawledUrlsPerDay14 ?? "—",
+            sub: rec.newestCrawlAt
+              ? `Newest crawl ${rec.newestCrawlAt.slice(0, 10)}`
+              : "No lastCrawlTime yet",
+          },
+          {
+            label: "Index mix",
+            value: `${crawl.inventory.indexed}/${crawl.inventory.total}`,
+            sub: `Not indexed ${crawl.inventory.notIndexed} · pending ${crawl.inventory.pending}`,
+          },
+          {
+            label: "Host TTFB (lab)",
+            value: host.avgTtfbMs != null ? `${host.avgTtfbMs} ms` : "—",
+            sub:
+              host.samplePages > 0
+                ? `max ${host.maxTtfbMs ?? "—"} ms · ${host.samplePages} pages · ${host.grade ?? "n/a"}`
+                : "Sync PageSpeed for TTFB",
+          },
+        ].map((card) => (
+          <div
+            key={card.label}
+            className="rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+              {card.label}
+            </p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-black">{card.value}</p>
+            <p className="mt-1 text-[11px] text-black/50">{card.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+          <h2 className="text-sm font-semibold text-black">Observed crawl volume</h2>
+          <p className="mt-1 text-[12px] text-black/50">
+            Inventory URLs with a Google last-crawl timestamp, grouped by day (proxy for crawl
+            rate).
+          </p>
+          {series.length === 0 ? (
+            <p className="mt-3 text-sm text-black/45">
+              No last-crawl timestamps yet — finish URL Inspection (Sync all / cron).
+            </p>
+          ) : (
+            <>
+              <div className="mt-4 flex h-24 items-end gap-1">
+                {series.map((pt) => (
+                  <div
+                    key={pt.day}
+                    className="flex min-w-0 flex-1 flex-col items-center justify-end"
+                    title={`${pt.day}: ${pt.crawledUrls} URLs`}
+                  >
+                    <div
+                      className="w-full max-w-[12px] rounded-t bg-black/70"
+                      style={{
+                        height: `${Math.max(4, Math.round((pt.crawledUrls / maxCrawl) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex justify-between text-[10px] text-black/40">
+                <span>{series[0]?.day}</span>
+                <span>{series[series.length - 1]?.day}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className={cn("rounded-2xl border p-4", hostTone)}>
+          <h2 className="text-sm font-semibold text-black">Host response (PSI TTFB)</h2>
+          <p className="mt-1 text-[12px] text-black/55">{host.note}</p>
+          <p className="mt-3 text-2xl font-semibold tabular-nums">
+            {host.avgTtfbMs != null ? `${host.avgTtfbMs} ms` : "—"}
+          </p>
+          <p className="mt-1 text-[12px] text-black/50">
+            {host.samplePages > 0
+              ? `Grade ${host.grade ?? "n/a"} · max ${host.maxTtfbMs ?? "—"} ms across ${host.samplePages} templates`
+              : "No PageSpeed snapshots — set PAGESPEED_API_KEY and Sync all."}
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+        <h2 className="text-sm font-semibold text-black">SEO Checks affecting crawl</h2>
+        {!checks.available ? (
+          <p className="mt-2 text-sm text-black/45">
+            No SEO Check results yet — open SEO Checks after publishes, or wait for the cron runner.
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { label: "HTTP fail", value: checks.httpFail, danger: checks.httpFail > 0 },
+              { label: "HTTP warn", value: checks.httpWarn, danger: false },
+              { label: "Sitemap fail", value: checks.sitemapFail, danger: checks.sitemapFail > 0 },
+              {
+                label: "IndexNow fail",
+                value: checks.indexNowFail,
+                danger: checks.indexNowFail > 0,
+              },
+              {
+                label: "GSC index fail",
+                value: checks.gscIndexFail,
+                danger: checks.gscIndexFail > 0,
+              },
+              { label: "GSC index warn", value: checks.gscIndexWarn, danger: false },
+            ].map((row) => (
+              <div
+                key={row.label}
+                className={cn(
+                  "rounded-xl border px-3 py-2",
+                  row.danger ? "border-red-200 bg-red-50/70" : "border-[#EFEFEF]",
+                )}
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                  {row.label}
+                </p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{row.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <Button type="button" variant="outline" size="sm" className="mt-3 rounded-full" asChild>
+          <Link to={"/super-admin/blogs/seo" as never}>Open SEO Checks</Link>
+        </Button>
+      </div>
+
+      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+        <h2 className="text-sm font-semibold text-black">Anomalies</h2>
+        {crawl.anomalies.length === 0 ? (
+          <p className="mt-2 text-sm text-black/45">
+            No crawl anomalies flagged. Still spot-check GSC → Settings → Crawl stats for
+            /login|/signup|/tenant spikes.
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {crawl.anomalies.map((a) => (
+              <li
+                key={`${a.path}-${a.reason}`}
+                className={cn(
+                  "rounded-xl border px-3 py-2 text-[13px]",
+                  a.severity === "red" && "border-red-200 bg-red-50/70 text-red-950",
+                  a.severity === "amber" && "border-amber-200 bg-amber-50/70 text-amber-950",
+                  a.severity === "info" && "border-[#EFEFEF] text-black/80",
+                )}
+              >
+                <p className="font-semibold">{a.path}</p>
+                <p className="mt-0.5 text-[12px] opacity-80">{a.reason}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function linesToList(v: string) {
   return v
     .split(/[\r\n,]+/)
@@ -1688,7 +2207,9 @@ function SegmentsCard({ report }: { report: SeoGrowthReport }) {
   ] as const;
   return (
     <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-      <h2 className="text-sm font-semibold text-black">Device, country & India vs GCC (GSC clicks, LW → TW)</h2>
+      <h2 className="text-sm font-semibold text-black">
+        Device, country & India vs GCC (GSC clicks, LW → TW)
+      </h2>
       <SourceProblem source={report.sources?.gsc ?? null} label="Search Console" />
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {groups.map((g) => (
@@ -1840,11 +2361,14 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
   const popupRow = rows.find((row) => row.url === popupUrl) ?? null;
   const popupQueueIndex = notIndexedRows.findIndex((row) => row.url === popupUrl);
   const siteOrigin = report.site.siteOrigin || "https://www.feezo.app";
-  const gscProperty = report.measurement.gscProperty || report.site.gscProperty || "sc-domain:feezo.app";
+  const gscProperty =
+    report.measurement.gscProperty || report.site.gscProperty || "sc-domain:feezo.app";
   const popupProperUrl = popupRow
     ? properInspectionUrl(popupRow.url, popupRow.path, siteOrigin)
     : "";
-  const popupInspectUrl = popupProperUrl ? searchConsoleInspectUrl(gscProperty, popupProperUrl) : "";
+  const popupInspectUrl = popupProperUrl
+    ? searchConsoleInspectUrl(gscProperty, popupProperUrl)
+    : "";
 
   async function copyRowUrl(url: string) {
     const row = rows.find((item) => item.url === url);
@@ -1997,428 +2521,491 @@ function IndexingCard({ report }: { report: SeoGrowthReport }) {
 
   return (
     <TooltipProvider delayDuration={150}>
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((card) => (
-          <IndexingHint
-            key={card.id}
-            title={card.tipTitle}
-            body={card.tipBody}
-            next={card.tipNext}
-          >
-            <button
-              type="button"
-              onClick={() => setFilter(card.id)}
-              className={cn(
-                "rounded-2xl border px-4 py-3 text-left shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
-                card.tone === "danger" && "border-red-200 bg-red-50/70",
-                card.tone === "warning" && "border-amber-200 bg-amber-50/70",
-                card.tone === "ok" && "border-emerald-200 bg-emerald-50/50",
-                card.tone === "neutral" && "border-[#E5E5E5] bg-white",
-                filter === card.id && "ring-2 ring-[#0F766E]/30",
-              )}
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{card.value}</p>
-              <p
-                className={cn(
-                  "mt-1 text-[11px] leading-snug",
-                  card.tone === "danger" && "text-red-700",
-                  card.tone === "warning" && "text-amber-800",
-                  card.tone === "ok" && "text-emerald-800",
-                  card.tone === "neutral" && "text-black/45",
-                )}
-              >
-                {card.warning}
-              </p>
-            </button>
-          </IndexingHint>
-        ))}
-      </div>
-
-      {notIndexedCount > 0 ? (
-        <IndexingHint
-          title="Not indexed URLs"
-          body="These pages already have a finished Google inspection, and Google did not index them."
-          next="Open each URL, confirm 200 + self canonical, then Request Indexing in Search Console."
-        >
-          <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">Danger</p>
-            <p className="mt-1 text-sm text-red-900">
-              {notIndexedCount} page{notIndexedCount === 1 ? "" : "s"} not indexed. Open each URL, confirm it returns 200 with a self canonical, then request indexing in Search Console.
-            </p>
-          </div>
-        </IndexingHint>
-      ) : null}
-      {pendingCount > 0 ? (
-        <IndexingHint
-          title="Pending inspection queue"
-          body={
-            filter === "indexed"
-              ? `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} still waiting for inspection while you are viewing Indexed pages.`
-              : `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} waiting for Google URL Inspection.`
-          }
-          next="Click Sync all, then wait for the 10-minute cron. Request indexing only after a URL becomes Not indexed."
-        >
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Warning</p>
-            <p className="mt-1 text-sm text-amber-950">
-              {pendingCount} page{pendingCount === 1 ? "" : "s"} still pending. Do not treat pending as not indexed. Sync inspects a few URLs at a time because Google URL Inspection is slow.
-            </p>
-          </div>
-        </IndexingHint>
-      ) : null}
-
-      <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-black">
-            All public pages · indexed or not
-          </h2>
-          <p className="mt-1 text-[12px] text-black/45">
-            {rows.length} page{rows.length === 1 ? "" : "s"} · {indexedCount} indexed · {notIndexedCount} not indexed · {pendingCount} pending
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {notIndexedCount > 0 ? (
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((card) => (
             <IndexingHint
-              title="Open the inspection queue"
-              body="This is the only control that opens the URL popup. Row Copy URL buttons copy one address and leave the list in place."
-              next="Open the queue, inspect the current URL in Search Console, then move to the next not-indexed page."
+              key={card.id}
+              title={card.tipTitle}
+              body={card.tipBody}
+              next={card.tipNext}
             >
               <button
                 type="button"
-                onClick={() => {
-                  const first = notIndexedRows[0];
-                  if (first) void openUrlPopup(first.url);
-                }}
-                className="inline-flex items-center gap-1 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/5 px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-[#0F766E]/10"
+                onClick={() => setFilter(card.id)}
+                className={cn(
+                  "rounded-2xl border px-4 py-3 text-left shadow-[0_12px_40px_-28px_rgba(0,0,0,0.35)]",
+                  card.tone === "danger" && "border-red-200 bg-red-50/70",
+                  card.tone === "warning" && "border-amber-200 bg-amber-50/70",
+                  card.tone === "ok" && "border-emerald-200 bg-emerald-50/50",
+                  card.tone === "neutral" && "border-[#E5E5E5] bg-white",
+                  filter === card.id && "ring-2 ring-[#0F766E]/30",
+                )}
               >
-                <Copy className="h-3 w-3" />
-                Inspection queue
-                <span className="rounded-full bg-[#0F766E] px-1.5 py-px text-[10px] text-white">{notIndexedCount}</span>
-              </button>
-            </IndexingHint>
-          ) : null}
-          {(
-            [
-              ["all", "All"],
-              ["indexed", "Indexed"],
-              ["not", "Not indexed"],
-              ["pending", "Pending"],
-            ] as const
-          ).map(([id, label]) => {
-            const tip = filterTips[id];
-            return (
-              <IndexingHint key={id} title={tip.title} body={tip.body} next={tip.next}>
-                <button
-                  type="button"
-                  onClick={() => setFilter(id)}
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{card.value}</p>
+                <p
                   className={cn(
-                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
-                    filter === id
-                      ? "border-[#0F766E] bg-[#0F766E] text-white"
-                      : "border-[#E5E5E5] bg-white text-black/60 hover:border-black/20",
+                    "mt-1 text-[11px] leading-snug",
+                    card.tone === "danger" && "text-red-700",
+                    card.tone === "warning" && "text-amber-800",
+                    card.tone === "ok" && "text-emerald-800",
+                    card.tone === "neutral" && "text-black/45",
                   )}
                 >
-                  {label}
-                </button>
-              </IndexingHint>
-            );
-          })}
+                  {card.warning}
+                </p>
+              </button>
+            </IndexingHint>
+          ))}
         </div>
-      </div>
-      {rows.length === 0 ? (
-        <p className="mt-2 text-[12px] text-black/40">
-          No public pages found yet. Sync inspects every indexable URL over successive runs.
-        </p>
-      ) : visible.length === 0 ? (
-        <p className="mt-2 text-[12px] text-black/40">No pages in this filter.</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
-          {visible.map((r) => {
-            const canonical =
-              r.googleCanonical === ""
-                ? "—"
-                : r.googleCanonical === r.url
-                  ? "self"
-                  : r.googleCanonical;
-            const pending = Boolean(r.pending);
-            const tip = indexingRowTip(r);
-            const subtitle = pending
-              ? "Inspection queued · Sync or the 10-minute cron will fill this status"
-              : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}${r.checkedAt ? ` · checked ${r.checkedAt.slice(0, 16).replace("T", " ")}` : ""}`;
-            return (
-              <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
-                <div className="min-w-0 flex-1">
-                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
-                    <p className="truncate font-medium text-black/80">
-                      {r.path}
-                      {r.reason === "dropped" && !r.isPriority ? (
-                        <span className="ml-1 text-black/45">(dropped)</span>
-                      ) : null}
-                      {r.path.startsWith("/blog/") ? (
-                        <span className="ml-1 text-black/45">(blog)</span>
-                      ) : null}
-                    </p>
-                  </IndexingHint>
-                  <p className="truncate text-[11px] text-black/40">
-                    {properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app")}
-                  </p>
-                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
-                    <p className="text-[11px] text-black/45">{subtitle}</p>
-                  </IndexingHint>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <IndexingHint
-                    title="Copy this URL"
-                    body={`Copies ${properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app")} for Search Console.`}
-                    next="Paste that full https URL into Inspect any URL. Open Inspection queue when you want the guided popup."
-                  >
-                    <button
-                      type="button"
-                      aria-label={`Copy ${r.url}`}
-                      onClick={() => {
-                        void copyRowUrl(r.url);
-                      }}
-                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 text-[11px] font-semibold text-black/60 hover:border-[#0F766E]/40 hover:text-[#0F766E]"
-                    >
-                      {copiedUrl === properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app") ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                      {copiedUrl === properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app") ? "Copied" : "Copy URL"}
-                    </button>
-                  </IndexingHint>
-                  <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
-                    <span
-                      tabIndex={0}
-                      className={cn(
-                        "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                        r.error
-                          ? "border-amber-200 bg-amber-50 text-amber-950"
-                          : pending
-                            ? "border-amber-200 bg-amber-50 text-amber-900"
-                            : r.indexed
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                              : "border-red-200 bg-red-50 text-red-900",
-                      )}
-                    >
-                      {r.error ? "error" : pending ? "pending" : r.indexed ? "indexed" : "not indexed"}
-                    </span>
-                  </IndexingHint>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-    </div>
-    {popupUrl && popupRow && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            className="fixed inset-0 z-[240] grid place-items-center bg-slate-950/55 p-3 sm:p-5"
-            role="presentation"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setPopupUrl(null);
-            }}
+
+        {notIndexedCount > 0 ? (
+          <IndexingHint
+            title="Not indexed URLs"
+            body="These pages already have a finished Google inspection, and Google did not index them."
+            next="Open each URL, confirm 200 + self canonical, then Request Indexing in Search Console."
           >
-            <TooltipProvider delayDuration={250}>
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="inspection-url-popup-title"
-                className="flex h-[min(860px,calc(100vh-1.5rem))] w-[min(1040px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_28px_80px_-28px_rgba(15,23,42,0.55)]"
-              >
-                <div className="h-1 bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#0F766E]" />
-                <div className="flex items-start justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
-                      Search Console URL
-                    </p>
-                    <h2 id="inspection-url-popup-title" className="mt-1 break-all text-[15px] font-semibold tracking-tight text-black">
-                      {popupProperUrl}
-                    </h2>
-                  </div>
+            <div className="rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-red-700">
+                Danger
+              </p>
+              <p className="mt-1 text-sm text-red-900">
+                {notIndexedCount} page{notIndexedCount === 1 ? "" : "s"} not indexed. Open each URL,
+                confirm it returns 200 with a self canonical, then request indexing in Search
+                Console.
+              </p>
+            </div>
+          </IndexingHint>
+        ) : null}
+        {pendingCount > 0 ? (
+          <IndexingHint
+            title="Pending inspection queue"
+            body={
+              filter === "indexed"
+                ? `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} still waiting for inspection while you are viewing Indexed pages.`
+                : `${pendingCount} URL${pendingCount === 1 ? " is" : "s are"} waiting for Google URL Inspection.`
+            }
+            next="Click Sync all, then wait for the 10-minute cron. Request indexing only after a URL becomes Not indexed."
+          >
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
+                Warning
+              </p>
+              <p className="mt-1 text-sm text-amber-950">
+                {pendingCount} page{pendingCount === 1 ? "" : "s"} still pending. Do not treat
+                pending as not indexed. Sync inspects a few URLs at a time because Google URL
+                Inspection is slow.
+              </p>
+            </div>
+          </IndexingHint>
+        ) : null}
+
+        <div className="rounded-2xl border border-[#E5E5E5] bg-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-black">
+                All public pages · indexed or not
+              </h2>
+              <p className="mt-1 text-[12px] text-black/45">
+                {rows.length} page{rows.length === 1 ? "" : "s"} · {indexedCount} indexed ·{" "}
+                {notIndexedCount} not indexed · {pendingCount} pending
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {notIndexedCount > 0 ? (
+                <IndexingHint
+                  title="Open the inspection queue"
+                  body="This is the only control that opens the URL popup. Row Copy URL buttons copy one address and leave the list in place."
+                  next="Open the queue, inspect the current URL in Search Console, then move to the next not-indexed page."
+                >
                   <button
                     type="button"
-                    aria-label="Close URL popup"
-                    onClick={() => setPopupUrl(null)}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E5E5E5] text-black/50 hover:border-black/20 hover:text-black"
+                    onClick={() => {
+                      const first = notIndexedRows[0];
+                      if (first) void openUrlPopup(first.url);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/5 px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-[#0F766E]/10"
                   >
-                    <X className="h-4 w-4" />
+                    <Copy className="h-3 w-3" />
+                    Inspection queue
+                    <span className="rounded-full bg-[#0F766E] px-1.5 py-px text-[10px] text-white">
+                      {notIndexedCount}
+                    </span>
                   </button>
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-4">
-                  <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA] px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0F766E]">
-                        {popupQueueIndex >= 0
-                          ? `Not indexed · ${popupQueueIndex + 1} of ${notIndexedRows.length}`
-                          : popupRow.indexed
-                            ? "Indexed URL"
-                            : "Inspection URL"}
-                      </p>
-                      <span
-                        className={cn(
-                          "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                          popupRow.indexed
-                            ? "border-emerald-200 bg-white text-emerald-800"
-                            : "border-red-200 bg-white text-red-800",
-                        )}
-                      >
-                        {popupRow.coverageState || (popupRow.indexed ? "Indexed" : "Not indexed")}
-                      </span>
-                    </div>
-                    <a
-                      href={popupProperUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 block select-all break-all rounded-xl border border-[#0F766E]/15 bg-white px-3 py-2.5 font-mono text-[13px] font-medium leading-relaxed text-black hover:text-[#0F766E]"
+                </IndexingHint>
+              ) : null}
+              {(
+                [
+                  ["all", "All"],
+                  ["indexed", "Indexed"],
+                  ["not", "Not indexed"],
+                  ["pending", "Pending"],
+                ] as const
+              ).map(([id, label]) => {
+                const tip = filterTips[id];
+                return (
+                  <IndexingHint key={id} title={tip.title} body={tip.body} next={tip.next}>
+                    <button
+                      type="button"
+                      onClick={() => setFilter(id)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                        filter === id
+                          ? "border-[#0F766E] bg-[#0F766E] text-white"
+                          : "border-[#E5E5E5] bg-white text-black/60 hover:border-black/20",
+                      )}
                     >
-                      {popupProperUrl}
-                    </a>
-                    {copyError ? (
-                      <p className="mt-2 text-[12px] font-medium text-red-700">{copyError}</p>
-                    ) : copiedUrl === popupProperUrl ? (
-                      <p className="mt-2 text-[12px] font-medium text-[#0F766E]">
-                        Copied. Paste this URL into Search Console.
-                      </p>
-                    ) : null}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <IndexingHint
-                        side="bottom"
-                        title="Copy this URL"
-                        body="Copies only the address shown in this popup."
-                        next="Paste it into Search Console Inspect any URL."
-                      >
-                        <Button
-                          type="button"
-                          className="h-8 rounded-full bg-[#0F766E] px-3 text-[12px] hover:bg-[#0d655e]"
-                          onClick={() => void openUrlPopup(popupRow.url)}
-                        >
-                          {copiedUrl === popupProperUrl ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
-                          {copiedUrl === popupProperUrl ? "Copied" : "Copy URL"}
-                        </Button>
-                      </IndexingHint>
-                      <IndexingHint
-                        side="bottom"
-                        title="Open this URL in Search Console"
-                        body="Opens URL Inspection for this exact live URL on the feezo.app property."
-                        next="If the inspect box is empty, paste the copied URL and press Enter. Then Request indexing if the page is not on Google."
-                      >
-                        <Button asChild type="button" variant="outline" className="h-8 rounded-full px-3 text-[12px]">
-                          <a href={popupInspectUrl} target="_blank" rel="noreferrer">
-                            <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                            Inspect this URL
-                          </a>
-                        </Button>
-                      </IndexingHint>
-                      <IndexingHint
-                        side="bottom"
-                        title="Open the live page"
-                        body="Opens the proper https URL so you can confirm the page returns 200."
-                        next="After the live page loads, return to Search Console and request indexing if needed."
-                      >
-                        <Button asChild type="button" variant="outline" className="h-8 rounded-full px-3 text-[12px]">
-                          <a href={popupProperUrl} target="_blank" rel="noreferrer">
-                            <ExternalLink className="mr-1 h-3.5 w-3.5" />
-                            Open live URL
-                          </a>
-                        </Button>
-                      </IndexingHint>
-                      {popupQueueIndex >= 0 ? (
-                        <div className="ml-auto flex items-center gap-1.5">
-                          <IndexingHint
-                            side="bottom"
-                            title="Previous URL"
-                            body="Opens the previous not-indexed URL in this popup and copies it."
-                            next="Paste the new URL after clearing the inspect box."
-                          >
-                            <button
-                              type="button"
-                              aria-label="Previous URL"
-                              disabled={popupQueueIndex <= 0}
-                              onClick={() => {
-                                const previous = notIndexedRows[popupQueueIndex - 1];
-                                if (previous) void openUrlPopup(previous.url);
-                              }}
-                              className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                          </IndexingHint>
-                          <IndexingHint
-                            side="bottom"
-                            title="Next URL"
-                            body="Opens the next not-indexed URL in this popup and copies it."
-                            next="Clear the inspect box before pasting."
-                          >
-                            <button
-                              type="button"
-                              aria-label="Next URL"
-                              disabled={popupQueueIndex >= notIndexedRows.length - 1}
-                              onClick={() => {
-                                const next = notIndexedRows[popupQueueIndex + 1];
-                                if (next) void openUrlPopup(next.url);
-                              }}
-                              className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
-                          </IndexingHint>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                  {notIndexedRows.length > 0 ? (
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E5E5E5]">
-                      <div className="flex items-center justify-between border-b border-[#F1F1F1] bg-[#FAFAFA] px-3 py-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">Not indexed queue</p>
-                        <p className="text-[11px] text-black/45">
-                          {copiedQueue.filter((url) => notIndexedRows.some((row) => row.url === url)).length} of {notIndexedRows.length} copied
+                      {label}
+                    </button>
+                  </IndexingHint>
+                );
+              })}
+            </div>
+          </div>
+          {rows.length === 0 ? (
+            <p className="mt-2 text-[12px] text-black/40">
+              No public pages found yet. Sync inspects every indexable URL over successive runs.
+            </p>
+          ) : visible.length === 0 ? (
+            <p className="mt-2 text-[12px] text-black/40">No pages in this filter.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[#F1F1F1] text-[12px]">
+              {visible.map((r) => {
+                const canonical =
+                  r.googleCanonical === ""
+                    ? "—"
+                    : r.googleCanonical === r.url
+                      ? "self"
+                      : r.googleCanonical;
+                const pending = Boolean(r.pending);
+                const tip = indexingRowTip(r);
+                const subtitle = pending
+                  ? "Inspection queued · Sync or the 10-minute cron will fill this status"
+                  : `${r.coverageState || "—"} · last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "—"} · Google canonical ${canonical}${r.checkedAt ? ` · checked ${r.checkedAt.slice(0, 16).replace("T", " ")}` : ""}`;
+                return (
+                  <li key={r.url} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                        <p className="truncate font-medium text-black/80">
+                          {r.path}
+                          {r.reason === "dropped" && !r.isPriority ? (
+                            <span className="ml-1 text-black/45">(dropped)</span>
+                          ) : null}
+                          {r.path.startsWith("/blog/") ? (
+                            <span className="ml-1 text-black/45">(blog)</span>
+                          ) : null}
                         </p>
+                      </IndexingHint>
+                      <p className="truncate text-[11px] text-black/40">
+                        {properInspectionUrl(
+                          r.url,
+                          r.path,
+                          report.site.siteOrigin || "https://www.feezo.app",
+                        )}
+                      </p>
+                      <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                        <p className="text-[11px] text-black/45">{subtitle}</p>
+                      </IndexingHint>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <IndexingHint
+                        title="Copy this URL"
+                        body={`Copies ${properInspectionUrl(r.url, r.path, report.site.siteOrigin || "https://www.feezo.app")} for Search Console.`}
+                        next="Paste that full https URL into Inspect any URL. Open Inspection queue when you want the guided popup."
+                      >
+                        <button
+                          type="button"
+                          aria-label={`Copy ${r.url}`}
+                          onClick={() => {
+                            void copyRowUrl(r.url);
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 text-[11px] font-semibold text-black/60 hover:border-[#0F766E]/40 hover:text-[#0F766E]"
+                        >
+                          {copiedUrl ===
+                          properInspectionUrl(
+                            r.url,
+                            r.path,
+                            report.site.siteOrigin || "https://www.feezo.app",
+                          ) ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          {copiedUrl ===
+                          properInspectionUrl(
+                            r.url,
+                            r.path,
+                            report.site.siteOrigin || "https://www.feezo.app",
+                          )
+                            ? "Copied"
+                            : "Copy URL"}
+                        </button>
+                      </IndexingHint>
+                      <IndexingHint title={tip.title} body={tip.body} next={tip.next}>
+                        <span
+                          tabIndex={0}
+                          className={cn(
+                            "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                            r.error
+                              ? "border-amber-200 bg-amber-50 text-amber-950"
+                              : pending
+                                ? "border-amber-200 bg-amber-50 text-amber-900"
+                                : r.indexed
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                                  : "border-red-200 bg-red-50 text-red-900",
+                          )}
+                        >
+                          {r.error
+                            ? "error"
+                            : pending
+                              ? "pending"
+                              : r.indexed
+                                ? "indexed"
+                                : "not indexed"}
+                        </span>
+                      </IndexingHint>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+      {popupUrl && popupRow && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[240] grid place-items-center bg-slate-950/55 p-3 sm:p-5"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setPopupUrl(null);
+              }}
+            >
+              <TooltipProvider delayDuration={250}>
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="inspection-url-popup-title"
+                  className="flex h-[min(860px,calc(100vh-1.5rem))] w-[min(1040px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white shadow-[0_28px_80px_-28px_rgba(15,23,42,0.55)]"
+                >
+                  <div className="h-1 bg-gradient-to-r from-[#0F766E] via-[#14B8A6] to-[#0F766E]" />
+                  <div className="flex items-start justify-between gap-3 border-b border-[#E5E5E5] px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
+                        Search Console URL
+                      </p>
+                      <h2
+                        id="inspection-url-popup-title"
+                        className="mt-1 break-all text-[15px] font-semibold tracking-tight text-black"
+                      >
+                        {popupProperUrl}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close URL popup"
+                      onClick={() => setPopupUrl(null)}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#E5E5E5] text-black/50 hover:border-black/20 hover:text-black"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-4">
+                    <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA] px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#0F766E]">
+                          {popupQueueIndex >= 0
+                            ? `Not indexed · ${popupQueueIndex + 1} of ${notIndexedRows.length}`
+                            : popupRow.indexed
+                              ? "Indexed URL"
+                              : "Inspection URL"}
+                        </p>
+                        <span
+                          className={cn(
+                            "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                            popupRow.indexed
+                              ? "border-emerald-200 bg-white text-emerald-800"
+                              : "border-red-200 bg-white text-red-800",
+                          )}
+                        >
+                          {popupRow.coverageState || (popupRow.indexed ? "Indexed" : "Not indexed")}
+                        </span>
                       </div>
-                      <ul className="min-h-0 flex-1 divide-y divide-[#F1F1F1] overflow-auto">
-                        {notIndexedRows.map((row, index) => {
-                          const active = row.url === popupRow.url;
-                          const copied = copiedQueue.includes(row.url);
-                          return (
-                            <li key={row.url}>
+                      <a
+                        href={popupProperUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 block select-all break-all rounded-xl border border-[#0F766E]/15 bg-white px-3 py-2.5 font-mono text-[13px] font-medium leading-relaxed text-black hover:text-[#0F766E]"
+                      >
+                        {popupProperUrl}
+                      </a>
+                      {copyError ? (
+                        <p className="mt-2 text-[12px] font-medium text-red-700">{copyError}</p>
+                      ) : copiedUrl === popupProperUrl ? (
+                        <p className="mt-2 text-[12px] font-medium text-[#0F766E]">
+                          Copied. Paste this URL into Search Console.
+                        </p>
+                      ) : null}
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <IndexingHint
+                          side="bottom"
+                          title="Copy this URL"
+                          body="Copies only the address shown in this popup."
+                          next="Paste it into Search Console Inspect any URL."
+                        >
+                          <Button
+                            type="button"
+                            className="h-8 rounded-full bg-[#0F766E] px-3 text-[12px] hover:bg-[#0d655e]"
+                            onClick={() => void openUrlPopup(popupRow.url)}
+                          >
+                            {copiedUrl === popupProperUrl ? (
+                              <Check className="mr-1 h-3.5 w-3.5" />
+                            ) : (
+                              <Copy className="mr-1 h-3.5 w-3.5" />
+                            )}
+                            {copiedUrl === popupProperUrl ? "Copied" : "Copy URL"}
+                          </Button>
+                        </IndexingHint>
+                        <IndexingHint
+                          side="bottom"
+                          title="Open this URL in Search Console"
+                          body="Opens URL Inspection for this exact live URL on the feezo.app property."
+                          next="If the inspect box is empty, paste the copied URL and press Enter. Then Request indexing if the page is not on Google."
+                        >
+                          <Button
+                            asChild
+                            type="button"
+                            variant="outline"
+                            className="h-8 rounded-full px-3 text-[12px]"
+                          >
+                            <a href={popupInspectUrl} target="_blank" rel="noreferrer">
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                              Inspect this URL
+                            </a>
+                          </Button>
+                        </IndexingHint>
+                        <IndexingHint
+                          side="bottom"
+                          title="Open the live page"
+                          body="Opens the proper https URL so you can confirm the page returns 200."
+                          next="After the live page loads, return to Search Console and request indexing if needed."
+                        >
+                          <Button
+                            asChild
+                            type="button"
+                            variant="outline"
+                            className="h-8 rounded-full px-3 text-[12px]"
+                          >
+                            <a href={popupProperUrl} target="_blank" rel="noreferrer">
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                              Open live URL
+                            </a>
+                          </Button>
+                        </IndexingHint>
+                        {popupQueueIndex >= 0 ? (
+                          <div className="ml-auto flex items-center gap-1.5">
+                            <IndexingHint
+                              side="bottom"
+                              title="Previous URL"
+                              body="Opens the previous not-indexed URL in this popup and copies it."
+                              next="Paste the new URL after clearing the inspect box."
+                            >
                               <button
                                 type="button"
-                                onClick={() => void openUrlPopup(row.url)}
-                                className={cn(
-                                  "flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left",
-                                  active && "bg-[#F0FDFA]",
-                                )}
+                                aria-label="Previous URL"
+                                disabled={popupQueueIndex <= 0}
+                                onClick={() => {
+                                  const previous = notIndexedRows[popupQueueIndex - 1];
+                                  if (previous) void openUrlPopup(previous.url);
+                                }}
+                                className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
                               >
-                                <span className="min-w-0">
-                                  <span className="block break-all font-mono text-[12px] font-semibold text-black/80">
-                                    <span className="mr-1.5 tabular-nums text-black/35">{index + 1}.</span>
-                                    {properInspectionUrl(row.url, row.path, siteOrigin)}
-                                  </span>
-                                  <span className="mt-0.5 block text-[11px] leading-relaxed text-black/45">
-                                    {row.path}
-                                  </span>
-                                </span>
-                                <span className="shrink-0 text-[11px] font-semibold text-[#0F766E]">
-                                  {copied ? "Copied" : active ? "Current" : "Open"}
-                                </span>
+                                <ChevronLeft className="h-4 w-4" />
                               </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                            </IndexingHint>
+                            <IndexingHint
+                              side="bottom"
+                              title="Next URL"
+                              body="Opens the next not-indexed URL in this popup and copies it."
+                              next="Clear the inspect box before pasting."
+                            >
+                              <button
+                                type="button"
+                                aria-label="Next URL"
+                                disabled={popupQueueIndex >= notIndexedRows.length - 1}
+                                onClick={() => {
+                                  const next = notIndexedRows[popupQueueIndex + 1];
+                                  if (next) void openUrlPopup(next.url);
+                                }}
+                                className="grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] bg-white text-black/60 disabled:opacity-40"
+                              >
+                                <ChevronRight className="h-4 w-4" />
+                              </button>
+                            </IndexingHint>
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
-                  ) : null}
+                    {notIndexedRows.length > 0 ? (
+                      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#E5E5E5]">
+                        <div className="flex items-center justify-between border-b border-[#F1F1F1] bg-[#FAFAFA] px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-black/45">
+                            Not indexed queue
+                          </p>
+                          <p className="text-[11px] text-black/45">
+                            {
+                              copiedQueue.filter((url) =>
+                                notIndexedRows.some((row) => row.url === url),
+                              ).length
+                            }{" "}
+                            of {notIndexedRows.length} copied
+                          </p>
+                        </div>
+                        <ul className="min-h-0 flex-1 divide-y divide-[#F1F1F1] overflow-auto">
+                          {notIndexedRows.map((row, index) => {
+                            const active = row.url === popupRow.url;
+                            const copied = copiedQueue.includes(row.url);
+                            return (
+                              <li key={row.url}>
+                                <button
+                                  type="button"
+                                  onClick={() => void openUrlPopup(row.url)}
+                                  className={cn(
+                                    "flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left",
+                                    active && "bg-[#F0FDFA]",
+                                  )}
+                                >
+                                  <span className="min-w-0">
+                                    <span className="block break-all font-mono text-[12px] font-semibold text-black/80">
+                                      <span className="mr-1.5 tabular-nums text-black/35">
+                                        {index + 1}.
+                                      </span>
+                                      {properInspectionUrl(row.url, row.path, siteOrigin)}
+                                    </span>
+                                    <span className="mt-0.5 block text-[11px] leading-relaxed text-black/45">
+                                      {row.path}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 text-[11px] font-semibold text-[#0F766E]">
+                                    {copied ? "Copied" : active ? "Current" : "Open"}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            </TooltipProvider>
-          </div>,
-          document.body,
-        )
-      : null}
+              </TooltipProvider>
+            </div>,
+            document.body,
+          )
+        : null}
     </TooltipProvider>
   );
 }

@@ -68,6 +68,7 @@ import {
   type BlogSeoDashboardRow,
 } from "@/lib/api/blog-seo";
 import { ApiError } from "@/lib/api/client";
+import { blogCanonicalUrl, blogPath } from "@/lib/seo/canonical";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -83,7 +84,7 @@ function formatDate(value: string) {
 }
 
 function blogPublicUrl(slug: string, published: boolean) {
-  const path = `${BLOG_SITE_ORIGIN}/blog/${slug}`;
+  const path = blogCanonicalUrl(slug);
   return published ? path : `${path}?preview=1`;
 }
 
@@ -919,7 +920,7 @@ export function BlogsView() {
                           className="h-8 rounded-full px-2.5 text-[11px] font-semibold"
                         >
                           <a
-                            href={`/blog/${blog.slug}?preview=1`}
+                            href={`${blogPath(blog.slug)}?preview=1`}
                             target="_blank"
                             rel="noreferrer"
                             aria-label="Preview blog"
@@ -937,7 +938,7 @@ export function BlogsView() {
                             className="h-8 rounded-full px-2.5 text-[11px] font-semibold text-emerald-800"
                           >
                             <a
-                              href={`/blog/${blog.slug}`}
+                              href={blogPath(blog.slug)}
                               target="_blank"
                               rel="noreferrer"
                               aria-label="Open live blog"

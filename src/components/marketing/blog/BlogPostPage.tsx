@@ -37,6 +37,7 @@ import {
   type MarketingEventName,
 } from "@/lib/seo/analytics";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { blogCanonicalUrl, blogPath } from "@/lib/seo/canonical";
 import { applyDocumentSeo, applyNoindex, WHATSAPP_PREFILL, whatsappChatUrl } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
@@ -229,12 +230,7 @@ function blogPublicShareUrl(slug: string, canonical?: string | null): string {
       /* fall through */
     }
   }
-  if (typeof window !== "undefined") {
-    const u = new URL(`/blog/${encodeURIComponent(slug)}`, window.location.origin);
-    u.searchParams.delete("preview");
-    return u.toString();
-  }
-  return `https://www.feezo.app/blog/${encodeURIComponent(slug)}`;
+  return blogCanonicalUrl(slug);
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -304,7 +300,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
         setIsDraftPreview(draftPreview || (preview && !detail.published));
         const meta = buildBlogPostMeta(detail, slug);
         applyDocumentSeo({
-          path: `/blog/${slug}`,
+          path: blogPath(slug),
           canonical: meta.canonical,
           title: draftPreview ? `[Draft] ${meta.title}` : meta.title,
           description: meta.description,
@@ -823,7 +819,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
                 {linkCopied ? "Copied!" : "Copy link"}
               </button>
               <a
-                href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(`https://www.feezo.app/blog/${slug}`)}&text=${encodeURIComponent(blog.title)}`}
+                href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(blogCanonicalUrl(slug))}&text=${encodeURIComponent(blog.title)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center rounded-xl bg-[var(--mkt-ink)] px-3 py-2.5 text-[13px] font-semibold text-white"
@@ -831,7 +827,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
                 Share on X
               </a>
               <a
-                href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`https://www.feezo.app/blog/${slug}`)}`}
+                href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(blogCanonicalUrl(slug))}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center rounded-xl bg-[#0A66C2] px-3 py-2.5 text-[13px] font-semibold text-white"

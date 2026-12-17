@@ -2,6 +2,7 @@ export type GrowthTab =
   | "overview"
   | "traffic"
   | "indexing"
+  | "crawl"
   | "authority"
   | "pagespeed"
   | "keywords"
@@ -13,6 +14,7 @@ export const GROWTH_TABS: { id: GrowthTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "traffic", label: "Traffic & GA4" },
   { id: "indexing", label: "Indexing" },
+  { id: "crawl", label: "Crawl budget" },
   { id: "authority", label: "Authority & Backlinks" },
   { id: "pagespeed", label: "PageSpeed" },
   { id: "keywords", label: "Keywords" },

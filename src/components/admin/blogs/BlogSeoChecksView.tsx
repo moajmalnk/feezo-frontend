@@ -135,6 +135,7 @@ export function BlogSeoChecksView() {
     approvedWhatsapp: "",
     alertEmails: "",
     linkedinAutoShare: false,
+    xAutoShare: false,
     domainHost: "feezo.app",
     domainAuthority: "7",
     domainAuthorityTarget: "20",
@@ -178,6 +179,7 @@ export function BlogSeoChecksView() {
       approvedWhatsapp: settings.approvedWhatsapp.join("\n"),
       alertEmails: settings.alertEmails.join("\n"),
       linkedinAutoShare: Boolean(settings.linkedinAutoShare),
+      xAutoShare: Boolean(settings.xAutoShare),
       domainHost: settings.domainHost || "feezo.app",
       domainAuthority:
         settings.domainAuthority === null || settings.domainAuthority === undefined
@@ -314,6 +316,7 @@ export function BlogSeoChecksView() {
         approvedWhatsapp: linesToList(form.approvedWhatsapp),
         alertEmails: linesToList(form.alertEmails),
         linkedinAutoShare: form.linkedinAutoShare,
+        xAutoShare: form.xAutoShare,
         domainHost: form.domainHost.trim() || "feezo.app",
         domainAuthority: form.domainAuthority.trim() === "" ? null : Number(form.domainAuthority),
         domainAuthorityTarget:
@@ -380,6 +383,8 @@ export function BlogSeoChecksView() {
               {settings.gscConfigured ? "configured" : "missing GSC credentials"}
               {" · "}
               LinkedIn: {settings.linkedin?.state ?? "unconfigured"}
+              {" · "}
+              X: {settings.x?.state ?? "unconfigured"}
             </p>
           ) : null}
         </div>
@@ -849,6 +854,27 @@ export function BlogSeoChecksView() {
                     settings.linkedin.lastShare.error
                       ? ` — ${settings.linkedin.lastShare.error}`
                       : ""
+                  }`
+                : "none"}
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.xAutoShare}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, xAutoShare: e.target.checked }))
+                }
+              />
+              Auto-share new posts to X via paid API (leave off for free)
+            </label>
+            <p className="text-[11px] leading-relaxed text-black/45">
+              Free: after publish, use <strong>Share on X (free)</strong> in the blog editor
+              (opens x.com/intent — no API credits). Paid API auto-share needs X_API_KEY +
+              secret + access token pair and X_AUTO_SHARE≠0; keep this unchecked unless you
+              buy credits. An X error never blocks publish. Last attempt:{" "}
+              {settings?.x?.lastShare
+                ? `${settings.x.lastShare.status}${
+                    settings.x.lastShare.error ? ` — ${settings.x.lastShare.error}` : ""
                   }`
                 : "none"}
             </p>
