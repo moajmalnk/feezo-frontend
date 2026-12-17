@@ -13,7 +13,8 @@ export type MarketingCtaLocation =
   | "setup"
   | "pricing"
   | "home_section"
-  | "locations";
+  | "locations"
+  | "blog";
 
 export type MarketingEventName =
   | "trial_start"

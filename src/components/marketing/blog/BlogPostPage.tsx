@@ -32,8 +32,31 @@ import {
   type BlogBylinePerson,
 } from "@/lib/seo/blogBotHtml";
 import { resolveBlogSlugRedirect } from "@/lib/seo/blogSlugRedirects";
+import {
+  pushMarketingEvent,
+  type MarketingEventName,
+} from "@/lib/seo/analytics";
 import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
+
+/** Map blog link CTAs to GA4 marketing events. */
+function blogLinkCtaEvent(url: string): MarketingEventName | null {
+  const href = url.trim().toLowerCase();
+  if (href.includes("wa.me") || href.includes("whatsapp.com") || href.includes("api.whatsapp.com")) {
+    return "whatsapp_click";
+  }
+  try {
+    const path = href.startsWith("http")
+      ? new URL(href).pathname
+      : href.split("?")[0] || href;
+    if (path === "/contact" || path.startsWith("/contact/")) return "demo_request";
+    if (path === "/signup" || path.startsWith("/signup/")) return "trial_start";
+  } catch {
+    if (href.includes("/contact")) return "demo_request";
+    if (href.includes("/signup")) return "trial_start";
+  }
+  return null;
+}
 
 /** Edge middleware embeds the published post so the first render skips the skeleton. */
 function readBlogBootstrap(slug: string, preview: boolean): BlogAdminDetail | null {
@@ -336,6 +359,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
         };
       });
       const res = await submitBlogLead(blog.id, values);
+      pushMarketingEvent("lead_form_submit", { cta_location: "blog", form: "lead_popup" });
       setPopupDone(res.successMessage || "Thank you!");
     } catch (err) {
       setPopupDone(err instanceof Error ? err.message : "Could not submit");
@@ -358,6 +382,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
         };
       });
       const res = await submitBlogCta(blog.id, ctaOpen.id, values);
+      pushMarketingEvent("lead_form_submit", { cta_location: "blog", form: "block_cta" });
       setCtaDone(res.successMessage || "Thank you!");
     } catch (err) {
       setCtaDone(err instanceof Error ? err.message : "Could not submit");
@@ -597,6 +622,12 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
                             key={ci}
                             href={cta.url}
                             className="inline-flex rounded-full bg-[var(--mkt-green)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+                            onClick={() => {
+                              const event = blogLinkCtaEvent(cta.url || "");
+                              if (event) {
+                                pushMarketingEvent(event, { cta_location: "blog" });
+                              }
+                            }}
                           >
                             {cta.buttonText}
                           </a>
@@ -742,6 +773,7 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
               to="/signup/$step"
               params={{ step: "school" }}
               className="mt-4 inline-flex h-10 items-center rounded-lg bg-[var(--mkt-green)] px-4 text-[13px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+              onClick={() => pushMarketingEvent("trial_start", { cta_location: "blog" })}
             >
               Start free trial →
             </Link>
