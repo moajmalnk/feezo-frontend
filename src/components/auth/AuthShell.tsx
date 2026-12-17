@@ -140,11 +140,12 @@ function HeroBlock({ compact }: { compact?: boolean }) {
           )}
         >
           <img
-            src="/auth/login-hero.png?v=10"
+            src="/auth/login-hero.webp?v=11"
             alt="Students collaborating on a laptop with school books and campus"
             className="pointer-events-none h-full w-full select-none object-contain object-[68%_55%]"
             width={1232}
             height={720}
+            loading="lazy"
             decoding="async"
             fetchPriority="low"
           />
@@ -160,13 +161,14 @@ function HeroBlock({ compact }: { compact?: boolean }) {
         className="pointer-events-none absolute -inset-[6%] -z-0 rounded-[46%] bg-[radial-gradient(ellipse_at_55%_60%,_#D8F3EA_0%,_#E8F8F2_38%,_transparent_70%)] blur-[2px]"
       />
       <img
-        src="/auth/login-hero.png?v=10"
+        src="/auth/login-hero.webp?v=11"
         alt="Students collaborating on a laptop with school books and campus"
         className="pointer-events-none relative z-[1] h-auto w-full max-w-none origin-bottom-left select-none object-contain object-left-bottom max-h-[300px] lg:max-h-[360px] lg:scale-[1.1] xl:max-h-[410px]"
         width={1232}
         height={720}
+        loading="lazy"
         decoding="async"
-        fetchPriority="high"
+        fetchPriority="low"
       />
     </div>
   );

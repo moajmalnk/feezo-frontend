@@ -281,6 +281,23 @@ export async function rerunBlogSeoChecks(blogId: number) {
   );
 }
 
+/** Ping IndexNow for marketing or blog URLs (paths or absolute https://www.feezo.app/…). */
+export async function pingIndexNowUrls(urls: string[]) {
+  return apiRequest<{
+    ok: boolean;
+    indexnow: {
+      checkKey?: string;
+      status: string;
+      message: string;
+      details?: unknown;
+    };
+  }>("/api/super-admin/blog-seo.php", {
+    method: "POST",
+    body: { action: "pingIndexNow", urls },
+    timeoutMs: 60_000,
+  });
+}
+
 export async function updateBlogSeoSettings(settings: Partial<BlogSeoSettings>) {
   return apiRequest<{ settings: BlogSeoSettings }>("/api/super-admin/blog-seo.php", {
     method: "POST",

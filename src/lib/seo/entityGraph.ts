@@ -34,6 +34,26 @@ export function siteEntityNodes(): LdNode[] {
   return [entities.organization, entities.website, entities.software].map((node) => ({ ...node }));
 }
 
+/**
+ * LocalBusiness node for contact / Kerala pages — NAP copied from Organization only.
+ * Owner TODO: confirm GBP matches entity-graph.json address/telephone before adding more offices.
+ */
+export function localBusinessNode(opts?: { url?: string; name?: string }): LdNode {
+  const org = entities.organization;
+  return {
+    "@type": "LocalBusiness",
+    "@id": `${SITE_ORIGIN_FOR_GRAPH}/#localbusiness`,
+    name: opts?.name ?? org.name,
+    url: opts?.url ?? org.url,
+    image: { "@id": ENTITY_IDS.logo },
+    email: org.email,
+    telephone: org.telephone,
+    address: org.address,
+    parentOrganization: { "@id": ENTITY_IDS.organization },
+    areaServed: org.areaServed,
+  };
+}
+
 export type PersonInput = {
   slug?: string;
   name: string;

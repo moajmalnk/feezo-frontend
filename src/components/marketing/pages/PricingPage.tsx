@@ -58,9 +58,12 @@ export function PricingPage() {
 
         <MarketingRelatedLinks
           links={[
-            { to: "/setup", label: "Setup" },
             { to: "/features", label: "Features" },
+            { to: "/features/school-fee-management", label: "Fee management" },
+            { to: "/download", label: "Download app" },
+            { to: "/blog", label: "Blog" },
             { to: "/contact", label: "Contact" },
+            { to: "/setup", label: "Setup" },
           ]}
         />
       </MarketingPageSection>

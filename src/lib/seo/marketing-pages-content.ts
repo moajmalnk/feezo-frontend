@@ -179,12 +179,19 @@ export const WHY_FEEZO_PAGE = {
   h1: "Why Schools Choose Feezo for Fee Collection and Accounts",
   intro:
     "Collecting fees should not take over your school office. Feezo gives schools one fee management system for fee collection, online receipts, parent follow-ups and school accounts, so staff spend less time on paperwork and management always knows where the money stands.",
+  /** 40–60 word answer capsule for AI Overviews / speakable intro. */
+  answerCapsule:
+    "Schools choose Feezo to replace paper receipts, Excel registers and one-by-one parent calls with one fee collection system. Online receipts, staff-triggered WhatsApp follow-ups, dues tracking and school accounts sit together so the office knows who paid and management always sees cash position.",
   monthlyProblem: {
-    h2: "The Monthly Fee Problem",
+    h2: "Why Do School Offices Struggle With Monthly Fee Collection?",
+    capsule:
+      "Late payments, handwritten receipts and scattered Excel or WhatsApp records make it hard to say who paid. Staff chase parents one by one, and month-end accounts are matched by hand — often with an accountant just to keep the books straight.",
     body: "Every month, school offices repeat the same work. Parents pay late or forget the due date. Receipts are written by hand and sometimes lost. Payment records sit in registers, spreadsheets and phone messages, so nobody can say quickly which student has paid and which has not. Following up means calling parents one by one, and month-end accounts have to be matched by hand. Many schools also pay an accountant just to keep these records straight.",
   },
   howFeezoFixes: {
-    h2: "How Feezo Fixes It",
+    h2: "How Does Feezo Fix Fee Collection and School Accounts?",
+    capsule:
+      "Feezo issues online receipts instantly, lets staff send WhatsApp follow-ups with pay links, shows pending dues at a glance, and puts income, expenses and cash position on one dashboard — without a second Excel file.",
     items: [
       "Online fee receipts are issued instantly and saved against each student.",
       "Reminder messages go to parents for pending fees.",
@@ -193,14 +200,39 @@ export const WHY_FEEZO_PAGE = {
     ],
   },
   whoFor: {
-    h2: "Who Feezo Is For",
+    h2: "Who Is Feezo For?",
+    capsule:
+      "Feezo fits school owners and principals who need clear numbers, office staff who want less manual work, and academies in Kerala, India and the Gulf that collect fees every month and need reliable records.",
     body: "School owners and principals who want clear numbers. Office staff who want less manual work. Academies and institutes in Kerala, India and the Gulf that collect fees every month and need reliable records.",
     linkLabel: "See every academy type Feezo supports",
     href: "/who-is-feezo-for",
   },
   operatedFrom: {
-    h2: "Operated from Kerala, India",
+    h2: "Where Is Feezo Operated From?",
+    capsule:
+      "Feezo is operated by MAC ADZ in Malappuram, Kerala. The team helps schools and academies start fee collection software that matches how Indian school offices actually work.",
     body: "Feezo is operated by MAC ADZ in Malappuram, Kerala. Our team helps schools and academies get started with fee collection software that fits how Indian school offices actually work.",
+  },
+  faq: {
+    h2: "Why Feezo — FAQ",
+    items: [
+      {
+        q: "Why do schools choose Feezo instead of Excel or paper receipts?",
+        a: "Schools choose Feezo to replace paper receipts, Excel registers and one-by-one parent calls with one fee collection system. Online receipts, staff-triggered WhatsApp follow-ups, dues tracking and school accounts sit together so the office knows who paid and management always sees cash position.",
+      },
+      {
+        q: "How is Why Feezo different from the product overview?",
+        a: "Why Feezo explains the monthly fee problem and why schools switch. The product page shows what Feezo does as a mini ERP for fees and accounts. Use Why Feezo for the narrative; use Product and Features for capability detail.",
+      },
+      {
+        q: "Does Feezo replace an accountant?",
+        a: "Feezo reduces day-to-day fee paperwork and gives management a live view of income, expenses and cash. Many schools still work with a CA for statutory filings — Feezo keeps the fee and ledger trail ready for them.",
+      },
+      {
+        q: "Is Feezo only for Kerala schools?",
+        a: "Feezo is operated from Malappuram, Kerala, and serves schools and academies across India and the Gulf. Local currency and support options are listed on each Where We Serve country page.",
+      },
+    ],
   },
 } as const;
 
@@ -398,6 +430,8 @@ export const PRODUCT_PAGE = {
   h1: "School ERP for Fees, Online Receipts and Accounts",
   intro:
     "Feezo is a mini ERP for schools focused on fee collection and school accounts. It brings online receipts, parent reminders, reports and day-to-day finance into one simple system, so your office does not depend on separate registers, spreadsheets and accounting software.",
+  answerCapsule:
+    "Feezo is a school ERP for fee collection and accounts: record payments, issue online receipts, send parent follow-ups, track dues, and see income, expenses and cash position in one workspace — without separate registers, spreadsheets and accounting tools.",
   whatYouCanDo: {
     h2: "What You Can Do With Feezo",
     items: [
@@ -449,6 +483,8 @@ export const FEATURES_PAGE = {
   description:
     "Explore Feezo school fee software features: online fee receipts, staff-triggered WhatsApp follow-ups, dues tracking, income and expense reports and school accounts — all in one workspace.",
   h1: "School Fee Software Features: Receipts, Reminders & Accounts",
+  answerCapsule:
+    "Feezo school fee software covers online receipts, staff-triggered WhatsApp follow-ups with pay links, dues tracking, and income–expense reports with school accounts — so the office and management work from one clear feature set.",
   features: [
     {
       h2: "Online Fee Receipts",

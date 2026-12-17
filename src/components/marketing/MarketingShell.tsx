@@ -109,9 +109,10 @@ export function MarketingShell({
       <header
         className="marketing-header fixed inset-x-0 top-0 z-[90] pt-[env(safe-area-inset-top,0px)] transition-[background,box-shadow] duration-300"
         style={{
-          background: scrolled ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.78)",
-          backdropFilter: "blur(16px) saturate(160%)",
-          WebkitBackdropFilter: "blur(16px) saturate(160%)",
+          background: scrolled ? "rgba(255,255,255,0.97)" : "rgba(255,255,255,0.92)",
+          /* Soft blur on desktop only — continuous backdrop-filter paints hurt mid-range mobile scroll/INP. */
+          backdropFilter: "var(--mkt-header-blur)",
+          WebkitBackdropFilter: "var(--mkt-header-blur)",
           boxShadow: scrolled
             ? "0 8px 30px rgba(26, 28, 44, 0.08)"
             : "0 4px 20px rgba(26, 28, 44, 0.04)",

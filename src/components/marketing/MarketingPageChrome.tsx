@@ -397,15 +397,7 @@ export function MarketingRelatedLinks({
   links,
 }: {
   links: {
-    to:
-      | "/product"
-      | "/features"
-      | "/pricing"
-      | "/setup"
-      | "/why-feezo"
-      | "/who-is-feezo-for"
-      | "/download"
-      | "/contact";
+    to: string;
     label: string;
   }[];
 }) {
@@ -429,11 +421,15 @@ export function MarketingFeatureRow({
   icon: Icon,
   title,
   body,
+  headingLevel = "h2",
 }: {
   icon: LucideIcon;
   title: string;
   body: string;
+  /** Prefer h3 when a section H2 already wraps the feature list. */
+  headingLevel?: "h2" | "h3";
 }) {
+  const Heading = headingLevel;
   return (
     <SectionReveal>
       <article className="grid gap-4 rounded-[24px] border border-[var(--mkt-line)] bg-white/90 p-5 shadow-[0_14px_40px_-32px_rgba(26,28,44,0.45)] sm:grid-cols-[auto_1fr] sm:gap-6 sm:p-7">
@@ -441,9 +437,9 @@ export function MarketingFeatureRow({
           <Icon className="h-5 w-5" strokeWidth={2.1} aria-hidden />
         </span>
         <div>
-          <h2 className="text-[clamp(1.15rem,2.4vw,1.4rem)] font-bold tracking-tight text-[var(--mkt-ink)]">
+          <Heading className="text-[clamp(1.15rem,2.4vw,1.4rem)] font-bold tracking-tight text-[var(--mkt-ink)]">
             {title}
-          </h2>
+          </Heading>
           <p className="mt-2 text-[15px] leading-relaxed text-[var(--mkt-muted)]">{body}</p>
         </div>
       </article>

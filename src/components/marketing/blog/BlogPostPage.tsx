@@ -39,6 +39,43 @@ import {
 import { applyDocumentSeo, applyNoindex } from "@/lib/seo/public-pages";
 import { cn } from "@/lib/utils";
 
+/** Pillar / conversion links that flow equity from blog posts back into the silo. */
+function blogExploreLinks(blog: BlogAdminDetail): { to: string; label: string }[] {
+  const hay = `${blog.slug} ${blog.focusKeyword ?? ""} ${blog.title} ${blog.category?.name ?? ""}`.toLowerCase();
+  const links: { to: string; label: string }[] = [];
+  const push = (to: string, label: string) => {
+    if (!links.some((l) => l.to === to)) links.push({ to, label });
+  };
+
+  if (/kerala|malappuram|malayalam/.test(hay)) {
+    push("/solutions/kerala-schools", "Kerala schools solution");
+    push("/school-fee-management-software-kerala", "Kerala fee software");
+  }
+  if (/account|ledger|trial balance|profit|expense|tally/.test(hay)) {
+    push("/features/school-accounting", "School accounting");
+  }
+  if (/transport|bus/.test(hay)) {
+    push("/features/school-fee-management", "Fee management");
+  }
+  if (/tuition|coaching|batch|academy|neet|jee/.test(hay)) {
+    push("/solutions/tuition-and-coaching-centres", "Tuition & coaching");
+  }
+  if (/excel|vs-|compare|replace/.test(hay)) {
+    push("/compare/feezo-vs-excel", "Feezo vs Excel");
+  }
+  if (/whatsapp|reminder|follow-up|follow up/.test(hay)) {
+    push("/tools/fee-reminder-generator", "Fee reminder generator");
+  }
+  if (/uae|dubai|abu dhabi|gcc|gulf|saudi|qatar|kuwait|oman|bahrain/.test(hay)) {
+    push("/where-we-serve", "Where we serve");
+  }
+
+  push("/features/school-fee-management", "School fee management");
+  push("/pricing", "Pricing");
+  push("/signup/school", "Start free trial");
+  return links.slice(0, 5);
+}
+
 /** Map blog link CTAs to GA4 marketing events. */
 function blogLinkCtaEvent(url: string): MarketingEventName | null {
   const href = url.trim().toLowerCase();
@@ -277,6 +314,20 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
           noindex: draftPreview || preview || meta.robots.toLowerCase().includes("noindex"),
           jsonLd: [],
         });
+        // applyDocumentSeo defaults og:type to website — restore article + Open Graph times.
+        const setProp = (property: string, content: string) => {
+          let el = document.head.querySelector(`meta[property="${property}"]`) as HTMLMetaElement | null;
+          if (!el) {
+            el = document.createElement("meta");
+            el.setAttribute("property", property);
+            document.head.appendChild(el);
+          }
+          el.setAttribute("content", content);
+        };
+        setProp("og:type", "article");
+        if (meta.articlePublishedTime) setProp("article:published_time", meta.articlePublishedTime);
+        if (meta.articleModifiedTime) setProp("article:modified_time", meta.articleModifiedTime);
+        if (meta.articleAuthor) setProp("article:author", meta.articleAuthor);
         // Inject JSON-LD for clients (skip structured data on draft previews)
         const existing = document.getElementById("feezo-blog-jsonld");
         if (existing) existing.remove();
@@ -684,34 +735,60 @@ export function BlogPostPage({ slug, preview = false }: { slug: string; preview?
             ) : null}
           </article>
 
-          {related.length > 0 ? (
+          {related.length > 0 || blog ? (
             <section
               aria-label="Related articles"
               className="mt-6 rounded-[1.5rem] border border-[var(--mkt-line)] bg-white px-5 py-7 shadow-[0_14px_40px_-34px_rgba(26,28,44,0.35)] sm:px-7"
             >
-              <h2 className="flex items-start gap-3 text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
-                <span
-                  className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
-                  aria-hidden
-                />
-                Related articles
-              </h2>
-              <ul className="mt-5 space-y-2.5">
-                {related.map((r) => (
-                  <li key={r.id}>
-                    <Link
-                      to="/blog/$slug"
-                      params={{ slug: r.slug }}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[15px] font-medium text-[var(--mkt-green-deep)] transition hover:border-[var(--mkt-line)] hover:bg-[var(--mkt-soft)]"
-                    >
-                      <span className="group-hover:underline">{r.title}</span>
-                      <span aria-hidden className="text-black/25">
-                        →
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {related.length > 0 ? (
+                <>
+                  <h2 className="flex items-start gap-3 text-xl font-bold tracking-tight text-[var(--mkt-ink)]">
+                    <span
+                      className="mt-1.5 inline-block h-2.5 w-7 shrink-0 rounded-full bg-[var(--mkt-green)]"
+                      aria-hidden
+                    />
+                    Related articles
+                  </h2>
+                  <ul className="mt-5 space-y-2.5">
+                    {related.map((r) => (
+                      <li key={r.id}>
+                        <Link
+                          to="/blog/$slug"
+                          params={{ slug: r.slug }}
+                          className="group flex items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[15px] font-medium text-[var(--mkt-green-deep)] transition hover:border-[var(--mkt-line)] hover:bg-[var(--mkt-soft)]"
+                        >
+                          <span className="group-hover:underline">{r.title}</span>
+                          <span aria-hidden className="text-black/25">
+                            →
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {blog ? (
+                <nav
+                  aria-label="Explore more"
+                  className={cn(related.length > 0 ? "mt-7 border-t border-[var(--mkt-line)] pt-6" : "")}
+                >
+                  <h2 className="text-[15px] font-bold tracking-tight text-[var(--mkt-ink)]">
+                    Explore more
+                  </h2>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {blogExploreLinks(blog).map((link) => (
+                      <li key={link.to}>
+                        <Link
+                          to={link.to as never}
+                          className="inline-flex items-center rounded-full border border-[var(--mkt-line)] bg-[var(--mkt-soft)] px-3.5 py-2 text-[13px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40 hover:text-[var(--mkt-green-deep)]"
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ) : null}
             </section>
           ) : null}
         </div>

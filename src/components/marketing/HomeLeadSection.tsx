@@ -39,7 +39,7 @@ export function HomeLeadSection() {
               }}
             >
               <img
-                src="/auth/login-hero.png?v=10"
+                src="/auth/login-hero.webp?v=11"
                 alt="Students collaborating on a laptop with school books and campus"
                 width={1232}
                 height={720}

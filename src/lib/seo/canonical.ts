@@ -1,7 +1,10 @@
 /** Edge-safe canonical URL helpers shared by the app, middleware and prerender parity. */
 export const CANONICAL_ORIGIN = "https://www.feezo.app";
 
-/** "/blog/x/?utm=1#a" → "/blog/x"; keeps "/" for the homepage. */
+/**
+ * "/blog/x/?utm=1#a" → "/blog/x"; keeps "/" for the homepage.
+ * Always strips query/hash so tracking params (utm_*, fbclid, gclid, etc.) never enter canonicals.
+ */
 export function normalizeCanonicalPath(pathname: string): string {
   const path = (pathname || "/").replace(/[?#].*$/, "").replace(/\/{2,}/g, "/");
   if (path === "/" || path === "") return "/";

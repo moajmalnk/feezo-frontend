@@ -281,6 +281,24 @@ function breadcrumbLd(items) {
   };
 }
 
+/** NAP copied from entity-graph.json Organization only — never invent offices. */
+function localBusinessLd(opts = {}) {
+  const org = ENTITIES.organization;
+  return {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "@id": `${SITE}/#localbusiness`,
+    name: opts.name || org.name,
+    url: opts.url || org.url,
+    image: { "@id": `${SITE}/#logo` },
+    email: org.email,
+    telephone: org.telephone,
+    address: org.address,
+    parentOrganization: { "@id": ORG_ID },
+    areaServed: org.areaServed,
+  };
+}
+
 function contactPageLd() {
   return {
     "@context": "https://schema.org",
@@ -289,7 +307,7 @@ function contactPageLd() {
     url: `${SITE}/contact`,
     description:
       "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
-    mainEntity: { "@id": ORG_ID },
+    mainEntity: { "@id": `${SITE}/#localbusiness` },
   };
 }
 
@@ -524,21 +542,31 @@ function homeBody() {
 function whyFeezoBody() {
   return seoShell(`
   <h1 style="margin:0;font-size:2rem">Why Schools Choose Feezo for Fee Collection and Accounts</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Collecting fees should not take over your school office. Feezo gives schools one fee management system for fee collection, online receipts, parent follow-ups and school accounts, so staff spend less time on paperwork and management always knows where the money stands.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">The Monthly Fee Problem</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Every month, school offices repeat the same work. Parents pay late or forget the due date. Receipts are written by hand and sometimes lost. Payment records sit in registers, spreadsheets and phone messages, so nobody can say quickly which student has paid and which has not.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">How Feezo Fixes It</h2>
+  <p data-speakable="intro" style="margin:1rem 0 0;color:#3f3f46">Schools choose Feezo to replace paper receipts, Excel registers and one-by-one parent calls with one fee collection system. Online receipts, staff-triggered WhatsApp follow-ups, dues tracking and school accounts sit together so the office knows who paid and management always sees cash position.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Why Do School Offices Struggle With Monthly Fee Collection?</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Late payments, handwritten receipts and scattered Excel or WhatsApp records make it hard to say who paid. Staff chase parents one by one, and month-end accounts are matched by hand — often with an accountant just to keep the books straight.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">How Does Feezo Fix Fee Collection and School Accounts?</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo issues online receipts instantly, lets staff send WhatsApp follow-ups with pay links, shows pending dues at a glance, and puts income, expenses and cash position on one dashboard — without a second Excel file.</p>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    <li>Receipts are issued instantly and saved against each student.</li>
+    <li>Online fee receipts are issued instantly and saved against each student.</li>
     <li>Reminder messages go to parents for pending fees.</li>
     <li>Pending fees are visible at a glance.</li>
     <li>Income, expenses and cash position sit on one dashboard.</li>
   </ul>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Who Feezo Is For</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">School owners and principals who want clear numbers. Office staff who want less manual work. Academies and institutes that collect fees every month and need reliable records.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Who Is Feezo For?</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo fits school owners and principals who need clear numbers, office staff who want less manual work, and academies in Kerala, India and the Gulf that collect fees every month and need reliable records.</p>
   <p style="margin:0.5rem 0 0"><a href="/who-is-feezo-for">See every academy type Feezo supports</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Operated from Kerala</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is operated by MAC ADZ in Malappuram, Kerala. Our team is available to help your school get started.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Where Is Feezo Operated From?</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is operated by MAC ADZ in Malappuram, Kerala. The team helps schools and academies start fee collection software that matches how Indian school offices actually work.</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Why Feezo — FAQ</h2>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">Why do schools choose Feezo instead of Excel or paper receipts?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Schools choose Feezo to replace paper receipts, Excel registers and one-by-one parent calls with one fee collection system. Online receipts, staff-triggered WhatsApp follow-ups, dues tracking and school accounts sit together so the office knows who paid and management always sees cash position.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">How is Why Feezo different from the product overview?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Why Feezo explains the monthly fee problem and why schools switch. The product page shows what Feezo does as a mini ERP for fees and accounts. Use Why Feezo for the narrative; use Product and Features for capability detail.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">Does Feezo replace an accountant?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Feezo reduces day-to-day fee paperwork and gives management a live view of income, expenses and cash. Many schools still work with a CA for statutory filings — Feezo keeps the fee and ledger trail ready for them.</p>
+  <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo only for Kerala schools?</h3>
+  <p style="margin:0.35rem 0 0;color:#3f3f46">Feezo is operated from Malappuram, Kerala, and serves schools and academies across India and the Gulf. Local currency and support options are listed on each Where We Serve country page.</p>
   <p style="margin:1.25rem 0 0">
     <a href="/signup/school">Start free 14-day trial</a> ·
     <a href="/contact">Book a demo</a> ·
@@ -976,6 +1004,14 @@ function locationPageSeo(page) {
       },
       { "@id": SOFTWARE_ID },
       faqPageLd(page.faq),
+      ...(page.key === "kerala"
+        ? [
+            localBusinessLd({
+              url: canonical,
+              name: "Feezo — Malappuram, Kerala",
+            }),
+          ]
+        : []),
     ],
   };
 }
@@ -1435,10 +1471,7 @@ const pages = {
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
     htmlLang: "en-IN",
-    hreflang: [
-      { hreflang: "en-IN", href: `${SITE}/` },
-      { hreflang: "x-default", href: `${SITE}/` },
-    ],
+    hreflang: locationHreflangCluster(),
     jsonLd: [faqPageLd(HOME_FAQ)],
   },
   whyFeezo: pageSeo(
@@ -1446,6 +1479,26 @@ const pages = {
     "Why Schools Choose Feezo | Fee Collection Software & School Accounts",
     "See why schools in Kerala and India choose Feezo fee collection software to replace paper receipts, Excel registers and manual parent follow-ups with one system for fees and school accounts.",
     "Why Feezo",
+    [
+      faqPageLd([
+        {
+          q: "Why do schools choose Feezo instead of Excel or paper receipts?",
+          a: "Schools choose Feezo to replace paper receipts, Excel registers and one-by-one parent calls with one fee collection system. Online receipts, staff-triggered WhatsApp follow-ups, dues tracking and school accounts sit together so the office knows who paid and management always sees cash position.",
+        },
+        {
+          q: "How is Why Feezo different from the product overview?",
+          a: "Why Feezo explains the monthly fee problem and why schools switch. The product page shows what Feezo does as a mini ERP for fees and accounts. Use Why Feezo for the narrative; use Product and Features for capability detail.",
+        },
+        {
+          q: "Does Feezo replace an accountant?",
+          a: "Feezo reduces day-to-day fee paperwork and gives management a live view of income, expenses and cash. Many schools still work with a CA for statutory filings — Feezo keeps the fee and ledger trail ready for them.",
+        },
+        {
+          q: "Is Feezo only for Kerala schools?",
+          a: "Feezo is operated from Malappuram, Kerala, and serves schools and academies across India and the Gulf. Local currency and support options are listed on each Where We Serve country page.",
+        },
+      ]),
+    ],
   ),
   whoItsFor: pageSeo(
     "/who-is-feezo-for",
@@ -1499,7 +1552,7 @@ const pages = {
     "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
     "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
     "Contact",
-    [contactPageLd(), faqPageLd(CONTACT_FAQ)],
+    [contactPageLd(), localBusinessLd({ url: `${SITE}/contact` }), faqPageLd(CONTACT_FAQ)],
   ),
   support: pageSeo(
     "/support",

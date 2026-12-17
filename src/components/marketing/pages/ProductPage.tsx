@@ -44,11 +44,12 @@ export function ProductPage() {
 
   return (
     <MarketingPageChrome seo={PUBLIC_PAGE_SEO.product}>
-      <MarketingPageHero eyebrow="Product" title={p.h1} lead={p.intro} />
+      <MarketingPageHero eyebrow="Product" title={p.h1} lead={p.answerCapsule} speakableLead />
 
       <MarketingPageSection soft>
         <SectionReveal>
           <MarketingPageH2 className="text-center">{p.whatYouCanDo.h2}</MarketingPageH2>
+          <MarketingPageBody className="mx-auto mt-3 max-w-3xl text-center">{p.intro}</MarketingPageBody>
         </SectionReveal>
         <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {CAN_DO.map((item, index) => (

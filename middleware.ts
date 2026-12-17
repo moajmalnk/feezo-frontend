@@ -232,6 +232,9 @@ function injectMeta(
     ogDescription: string;
     ogImage: string;
     ogUrl: string;
+    articlePublishedTime?: string;
+    articleModifiedTime?: string;
+    articleAuthor?: string;
   },
 ): string {
   html = replaceOrInsert(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
@@ -275,6 +278,27 @@ function injectMeta(
     /<meta\s+property=["']og:type["'][^>]*>/i,
     `<meta property="og:type" content="article" />`,
   );
+  if (meta.articlePublishedTime) {
+    html = replaceOrInsert(
+      html,
+      /<meta\s+property=["']article:published_time["'][^>]*>/i,
+      `<meta property="article:published_time" content="${escapeHtml(meta.articlePublishedTime)}" />`,
+    );
+  }
+  if (meta.articleModifiedTime) {
+    html = replaceOrInsert(
+      html,
+      /<meta\s+property=["']article:modified_time["'][^>]*>/i,
+      `<meta property="article:modified_time" content="${escapeHtml(meta.articleModifiedTime)}" />`,
+    );
+  }
+  if (meta.articleAuthor) {
+    html = replaceOrInsert(
+      html,
+      /<meta\s+property=["']article:author["'][^>]*>/i,
+      `<meta property="article:author" content="${escapeHtml(meta.articleAuthor)}" />`,
+    );
+  }
   html = replaceOrInsert(
     html,
     /<meta\s+name=["']twitter:card["'][^>]*>/i,

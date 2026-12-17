@@ -1,5 +1,5 @@
 {
-  "$comment": "Sitewide schema.org entities with stable @id URIs. Read by src/lib/seo/entityGraph.ts (app + middleware) and scripts/prerender-public-pages.mjs. Offer prices are checked against src/lib/plan-catalog.ts by scripts/check-entity-graph.mjs on every build. sameAs: add only live, brand-owned profiles (LinkedIn company page, YouTube channel, Facebook page, G2 / Capterra / SoftwareSuggest listings) once they exist — never placeholders.",
+  "$comment": "Sitewide schema.org entities with stable @id URIs. Read by src/lib/seo/entityGraph.ts (app + middleware) and scripts/prerender-public-pages.mjs. Offer prices are checked against src/lib/plan-catalog.ts by scripts/check-entity-graph.mjs on every build. sameAs: add only live, brand-owned profiles (LinkedIn company page, YouTube channel, Facebook page, G2 / Capterra / SoftwareSuggest listings) once they exist — never placeholders. Owner TODO: confirm GBP NAP matches organization.address + telephone; then append verified sameAs URLs.",
   "organization": {
     "@type": "Organization",
     "@id": "https://www.feezo.app/#organization",

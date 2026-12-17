@@ -286,10 +286,26 @@
   position: fixed;
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
+  /* Opaque-enough fill on small screens; blur only from sm+ to cut paint cost. */
+  --mkt-header-blur: none;
+}
+
+@media (min-width: 640px) {
+  .marketing-header {
+    --mkt-header-blur: blur(16px) saturate(160%);
+  }
 }
 
 .marketing-root {
   scroll-behavior: smooth;
+  /* Fixed header clearance for in-page anchors (#main, FAQs, etc.). */
+  scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px) + 0.5rem);
+}
+
+@media (min-width: 640px) {
+  .marketing-root {
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px) + 0.5rem);
+  }
 }
 .marketing-root section {
   will-change: auto;

@@ -21,7 +21,7 @@ import {
   WHY_FEEZO_PAGE,
 } from "@/lib/seo/marketing-pages-content";
 import { canonicalUrl } from "@/lib/seo/canonical";
-import { ENTITY_IDS, buildEntityGraph } from "@/lib/seo/entityGraph";
+import { ENTITY_IDS, buildEntityGraph, localBusinessNode } from "@/lib/seo/entityGraph";
 import { COMPARE_HUB_SEO, COMPARE_PAGE_SEO } from "@/lib/seo/compare-pages";
 import { COLLECTION_RATE_TOOL_SEO } from "@/lib/seo/fee-collection-rate-calculator";
 import { FEE_REMINDER_TOOL_SEO } from "@/lib/seo/fee-reminder-tool";
@@ -190,7 +190,30 @@ function contactPageLd() {
     name: CONTACT_PAGE_SEO.h1,
     url: `${SITE_ORIGIN}/contact`,
     description: CONTACT_PAGE_SEO.description,
-    mainEntity: { "@id": ENTITY_IDS.organization },
+    mainEntity: { "@id": `${SITE_ORIGIN}/#localbusiness` },
+  };
+}
+
+function speakableWebPageLd(opts: {
+  path: string;
+  name: string;
+  headline: string;
+  description: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${SITE_ORIGIN}${opts.path}#webpage`,
+    url: `${SITE_ORIGIN}${opts.path}`,
+    name: opts.name,
+    headline: opts.headline,
+    description: opts.description,
+    isPartOf: { "@id": ENTITY_IDS.website },
+    about: { "@id": ENTITY_IDS.software },
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["h1", "[data-speakable='intro']"],
+    },
   };
 }
 
@@ -276,6 +299,14 @@ function locationPageSeo(page: LocationCountryPage): PublicPageSeo {
       locationWebPageLd(page),
       locationSoftwareLd(page),
       faqPageLd(page.faq.items),
+      ...(page.key === "kerala"
+        ? [
+            localBusinessNode({
+              url: `${SITE_ORIGIN}${page.path}`,
+              name: "Feezo — Malappuram, Kerala",
+            }),
+          ]
+        : []),
     ],
   };
 }
@@ -347,14 +378,20 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     ogUrl: `${SITE_ORIGIN}/`,
     ogImage: OG_IMAGE_URL,
     htmlLang: "en-IN",
-    hreflang: [
-      { hreflang: "en-IN", href: `${SITE_ORIGIN}/` },
-      { hreflang: "x-default", href: `${SITE_ORIGIN}/` },
-    ],
+    // Full regional cluster so Gulf location pages stay reciprocal with home.
+    hreflang: locationHreflangCluster(),
     // Organization / WebSite / SoftwareApplication come from the shared entity graph.
     jsonLd: [faqPageLd(HOME_PAGE.sections.faq.items)],
   },
-  whyFeezo: pageSeo("/why-feezo", WHY_FEEZO_PAGE.title, WHY_FEEZO_PAGE.description, "Why Feezo"),
+  whyFeezo: pageSeo("/why-feezo", WHY_FEEZO_PAGE.title, WHY_FEEZO_PAGE.description, "Why Feezo", [
+    speakableWebPageLd({
+      path: "/why-feezo",
+      name: WHY_FEEZO_PAGE.title,
+      headline: WHY_FEEZO_PAGE.h1,
+      description: WHY_FEEZO_PAGE.answerCapsule,
+    }),
+    faqPageLd(WHY_FEEZO_PAGE.faq.items),
+  ]),
   whoItsFor: pageSeo(
     "/who-is-feezo-for",
     WHO_ITS_FOR_PAGE.title,
@@ -363,9 +400,21 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     [faqPageLd(WHO_ITS_FOR_PAGE.faq.items)],
   ),
   product: pageSeo("/product", PRODUCT_PAGE.title, PRODUCT_PAGE.description, "Product", [
+    speakableWebPageLd({
+      path: "/product",
+      name: PRODUCT_PAGE.title,
+      headline: PRODUCT_PAGE.h1,
+      description: PRODUCT_PAGE.answerCapsule,
+    }),
     faqPageLd(PRODUCT_PAGE.faq.items),
   ]),
   features: pageSeo("/features", FEATURES_PAGE.title, FEATURES_PAGE.description, "Features", [
+    speakableWebPageLd({
+      path: "/features",
+      name: FEATURES_PAGE.title,
+      headline: FEATURES_PAGE.h1,
+      description: FEATURES_PAGE.answerCapsule,
+    }),
     faqPageLd(FEATURES_PAGE.faq.items),
   ]),
   setup: pageSeo("/setup", SETUP_PAGE.title, SETUP_PAGE.description, "Setup"),
@@ -376,6 +425,7 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   contact: {
     ...pageSeo("/contact", CONTACT_PAGE_SEO.title, CONTACT_PAGE_SEO.description, "Contact", [
       contactPageLd(),
+      localBusinessNode({ url: `${SITE_ORIGIN}/contact` }),
       faqPageLd(CONTACT_PAGE_SEO.faq.items),
     ]),
   },
@@ -464,7 +514,11 @@ function seoMain(inner: string): string {
     <a href="/setup">Setup</a>
     <a href="/pricing">Pricing</a>
     <a href="/blog">Blog</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/compare">Compare</a>
+    <a href="/features/school-fee-management">Fee management</a>
     <a href="/where-we-serve">Locations</a>
+    <a href="/download">Download</a>
     <a href="/contact">Contact</a>
     <a href="/signup/school" style="font-weight:600">Start free trial</a>
   </nav>
@@ -530,18 +584,29 @@ export function whyFeezoPrerenderBodyHtml(): string {
   const p = WHY_FEEZO_PAGE;
   return seoMain(`
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(p.h1)}</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(p.intro)}</p>
+  <p data-speakable="intro" style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(p.answerCapsule)}</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.monthlyProblem.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.monthlyProblem.capsule)}</p>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.monthlyProblem.body)}</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.howFeezoFixes.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.howFeezoFixes.capsule)}</p>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     ${p.howFeezoFixes.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n    ")}
   </ul>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.whoFor.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.whoFor.capsule)}</p>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.whoFor.body)}</p>
   <p style="margin:0.5rem 0 0"><a href="${p.whoFor.href}">${escapeHtml(p.whoFor.linkLabel)}</a></p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.operatedFrom.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.operatedFrom.capsule)}</p>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.operatedFrom.body)}</p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.faq.h2)}</h2>
+  ${p.faq.items
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
   <p style="margin:1.25rem 0 0">
     <a href="/signup/school">Start free 14-day trial</a> ·
     <a href="/contact">Book a demo</a> ·

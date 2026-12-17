@@ -25,20 +25,18 @@ export function FeaturesPage() {
 
   return (
     <MarketingPageChrome seo={PUBLIC_PAGE_SEO.features}>
-      <MarketingPageHero
-        eyebrow="Features"
-        title={p.h1}
-        lead="Everything your school office needs for fees, receipts, reminders and accounts — in one clear system."
-      />
+      <MarketingPageHero eyebrow="Features" title={p.h1} lead={p.answerCapsule} speakableLead />
 
       <MarketingPageSection soft>
-        <div className="mx-auto max-w-3xl space-y-4">
+        <MarketingPageH2 className="text-center">What Feezo includes</MarketingPageH2>
+        <div className="mx-auto mt-6 max-w-3xl space-y-4">
           {p.features.map((feature, index) => (
             <MarketingFeatureRow
               key={feature.h2}
               icon={FEATURE_ICONS[index] ?? Receipt}
               title={feature.h2}
               body={feature.body}
+              headingLevel="h3"
             />
           ))}
         </div>
@@ -68,9 +66,12 @@ export function FeaturesPage() {
         />
         <MarketingRelatedLinks
           links={[
+            { to: "/features/school-fee-management", label: "Fee management pillar" },
+            { to: "/features/school-accounting", label: "School accounting" },
             { to: "/product", label: "Product" },
-            { to: "/setup", label: "Setup" },
             { to: "/pricing", label: "Pricing" },
+            { to: "/blog", label: "Blog" },
+            { to: "/download", label: "Download app" },
           ]}
         />
       </MarketingPageSection>

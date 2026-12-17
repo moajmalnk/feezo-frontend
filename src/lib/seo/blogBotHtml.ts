@@ -312,6 +312,9 @@ export type BlogRouteMeta = {
   ogDescription: string;
   ogImage: string;
   ogUrl: string;
+  articlePublishedTime?: string;
+  articleModifiedTime?: string;
+  articleAuthor?: string;
 };
 
 export function buildBlogPostMeta(blog: BlogAdminDetail, slug: string): BlogRouteMeta {
@@ -325,6 +328,9 @@ export function buildBlogPostMeta(blog: BlogAdminDetail, slug: string): BlogRout
     resolveBlogMediaUrl(blog.ogImageUrl) ||
     resolveBlogMediaUrl(blog.thumbnail) ||
     `${BLOG_SITE_ORIGIN}/og/feezo-share.jpg`;
+  const publishedIso = toIsoDateTime(blogPublishedAt(blog));
+  const modifiedIso = toIsoDateTime(blogModifiedAt(blog));
+  const authorName = blog.author?.fullName?.trim() || undefined;
   return {
     title,
     description,
@@ -334,6 +340,9 @@ export function buildBlogPostMeta(blog: BlogAdminDetail, slug: string): BlogRout
     ogDescription: description,
     ogImage,
     ogUrl: canonical,
+    articlePublishedTime: publishedIso,
+    articleModifiedTime: modifiedIso,
+    articleAuthor: authorName,
   };
 }
 

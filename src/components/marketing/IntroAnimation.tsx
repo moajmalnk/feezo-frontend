@@ -9,7 +9,16 @@ const MiniPage = ({ imgSrc }: { imgSrc: string }) => (
   <div className="w-full h-full p-2 relative pointer-events-none">
     {/* Page Container */}
     <div className="w-full h-full relative overflow-hidden rounded-[1rem] shadow-lg">
-      <img src={imgSrc} className="w-full h-full object-cover" alt="" />
+      <img
+        src={imgSrc}
+        className="w-full h-full object-cover"
+        alt=""
+        width={360}
+        height={780}
+        loading="lazy"
+        decoding="async"
+        aria-hidden
+      />
     </div>
   </div>
 );

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
 const VIDEO_SRC = "/explode_video.mp4";
-const POSTER_START_MID = "/home/feezo-school-dashboard.webp";
-const POSTER_START_MOBILE = "/home/feezo-school-dashboard-720.webp";
+/** 640×360 — default / mobile 1x LCP candidate (smaller payload). */
+const POSTER_640 = "/home/feezo-school-dashboard.webp";
+/** 720×405 — larger viewport / higher DPR. */
+const POSTER_720 = "/home/feezo-school-dashboard-720.webp";
 
 /** Bump when the video file changes so stale copies are evicted. */
 const VIDEO_VERSION = "v3";
@@ -357,15 +359,16 @@ export function HeroShowcase({ alt, startDelayMs = 700 }: { alt: string; startDe
       />
       <div className="absolute inset-0" style={EDGE_FEATHER}>
         <img
-          src={POSTER_START_MID}
-          srcSet={`${POSTER_START_MID} 640w, ${POSTER_START_MOBILE} 720w`}
-          sizes="(max-width: 768px) 100vw, 720px"
+          src={POSTER_640}
+          srcSet={`${POSTER_640} 640w, ${POSTER_720} 720w`}
+          sizes="(max-width: 640px) 100vw, 640px"
           alt={alt}
           width={640}
           height={360}
           loading="eager"
           decoding="async"
-          fetchPriority="high"
+          /* Boot shell already preloads this asset with fetchpriority=high; avoid a second competing LCP request. */
+          fetchPriority="low"
           className="absolute inset-0 h-full w-full select-none object-contain"
           draggable={false}
         />

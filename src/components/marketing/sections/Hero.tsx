@@ -35,18 +35,23 @@ export function Hero({ noDelay = false }: { noDelay?: boolean }) {
           <div className="flex w-full flex-col items-center gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch sm:justify-end sm:gap-3">
             <TrialSignupLink
               ctaLocation="hero"
-              className="inline-flex h-11 w-full max-w-[17.5rem] items-center justify-center whitespace-nowrap rounded-lg bg-[var(--mkt-green)] px-5 text-[14px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)] sm:w-auto sm:max-w-none"
+              className="inline-flex h-12 w-full max-w-[17.5rem] items-center justify-center whitespace-nowrap rounded-lg bg-[var(--mkt-green)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)] sm:h-11 sm:w-auto sm:max-w-none sm:text-[14px]"
             >
               {HOME_PAGE.primaryCta}
             </TrialSignupLink>
             <Link
               to="/contact"
               onClick={() => pushMarketingEvent("demo_request", { cta_location: "hero" })}
-              className="inline-flex h-11 w-full max-w-[17.5rem] items-center justify-center whitespace-nowrap rounded-lg border border-[var(--mkt-line)] bg-white px-5 text-[14px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40 sm:w-auto sm:max-w-none"
+              className="inline-flex h-12 w-full max-w-[17.5rem] items-center justify-center whitespace-nowrap rounded-lg border border-[var(--mkt-line)] bg-white px-5 text-[15px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40 sm:h-11 sm:w-auto sm:max-w-none sm:text-[14px]"
             >
               {HOME_PAGE.secondaryCta}
             </Link>
-            <StoreBadgeRow reduce={false} ctaLocation="hero" />
+            {/* Store badges sit below primary CTAs on narrow viewports so they don't crowd the LCP hero. */}
+            <StoreBadgeRow
+              reduce={false}
+              ctaLocation="hero"
+              className="mt-1 w-full justify-center sm:mt-0 sm:w-auto"
+            />
           </div>
         </div>
       </div>

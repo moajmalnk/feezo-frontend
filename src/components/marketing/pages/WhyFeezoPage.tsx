@@ -20,6 +20,12 @@ import {
   SectionReveal,
   StaggerReveal,
 } from "@/components/marketing/MarketingPageChrome";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { MARKETING } from "@/lib/marketing-content";
 import { WHY_FEEZO_PAGE } from "@/lib/seo/marketing-pages-content";
 import { PUBLIC_PAGE_SEO } from "@/lib/seo/public-pages";
@@ -35,19 +41,24 @@ export function WhyFeezoPage() {
       <MarketingPageHero
         eyebrow="Why Feezo"
         title={p.h1}
-        lead={p.intro}
+        lead={p.answerCapsule}
+        speakableLead
       />
 
       <MarketingPageSection soft>
         <SectionReveal>
           <MarketingPageH2>{p.monthlyProblem.h2}</MarketingPageH2>
-          <MarketingPageBody>{p.monthlyProblem.body}</MarketingPageBody>
+          <MarketingPageBody>{p.monthlyProblem.capsule}</MarketingPageBody>
+          <MarketingPageBody className="mt-3">{p.monthlyProblem.body}</MarketingPageBody>
         </SectionReveal>
       </MarketingPageSection>
 
       <MarketingPageSection>
         <SectionReveal>
           <MarketingPageH2 className="text-center sm:text-left">{p.howFeezoFixes.h2}</MarketingPageH2>
+          <MarketingPageBody className="mt-3 max-w-3xl sm:mx-0 mx-auto text-center sm:text-left">
+            {p.howFeezoFixes.capsule}
+          </MarketingPageBody>
         </SectionReveal>
         <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
           {p.howFeezoFixes.items.map((item, index) => (
@@ -68,7 +79,8 @@ export function WhyFeezoPage() {
               <Users className="h-5 w-5" aria-hidden />
             </span>
             <MarketingPageH2 className="mt-4">{p.whoFor.h2}</MarketingPageH2>
-            <MarketingPageBody>{p.whoFor.body}</MarketingPageBody>
+            <MarketingPageBody>{p.whoFor.capsule}</MarketingPageBody>
+            <MarketingPageBody className="mt-3">{p.whoFor.body}</MarketingPageBody>
             <a
               href={p.whoFor.href}
               className="mt-4 inline-flex text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
@@ -81,7 +93,8 @@ export function WhyFeezoPage() {
               <MapPin className="h-5 w-5" aria-hidden />
             </span>
             <MarketingPageH2 className="mt-4">{p.operatedFrom.h2}</MarketingPageH2>
-            <MarketingPageBody>{p.operatedFrom.body}</MarketingPageBody>
+            <MarketingPageBody>{p.operatedFrom.capsule}</MarketingPageBody>
+            <MarketingPageBody className="mt-3">{p.operatedFrom.body}</MarketingPageBody>
             <p className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-[var(--mkt-green-deep)]">
               <Building2 className="h-4 w-4" aria-hidden />
               MAC ADZ · Malappuram, Kerala
@@ -125,6 +138,24 @@ export function WhyFeezoPage() {
       </MarketingPageSection>
 
       <MarketingPageSection soft>
+        <SectionReveal>
+          <MarketingPageH2 className="text-center">{p.faq.h2}</MarketingPageH2>
+        </SectionReveal>
+        <Accordion type="single" collapsible className="mx-auto mt-6 max-w-3xl">
+          {p.faq.items.map((item, index) => (
+            <AccordionItem key={item.q} value={`faq-${index}`} className="border-[var(--mkt-line)]">
+              <AccordionTrigger className="text-left text-[15px] font-semibold text-[var(--mkt-ink)] hover:no-underline">
+                {item.q}
+              </AccordionTrigger>
+              <AccordionContent className="text-[15px] leading-relaxed text-[var(--mkt-muted)]">
+                {item.a}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </MarketingPageSection>
+
+      <MarketingPageSection>
         <MarketingCtaBand
           title="Ready to replace the monthly fee scramble?"
           body="Start a free 14-day trial with your own school data, or book a demo with the team in Malappuram."
@@ -136,6 +167,8 @@ export function WhyFeezoPage() {
             { to: "/product", label: "Product" },
             { to: "/features", label: "Features" },
             { to: "/pricing", label: "Pricing" },
+            { to: "/solutions/kerala-schools", label: "Kerala schools" },
+            { to: "/blog", label: "Blog" },
           ]}
         />
       </MarketingPageSection>
