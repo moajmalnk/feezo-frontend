@@ -695,6 +695,7 @@ import {
   type Tone,
 } from "@/lib/utils";
 import { formatAmount, formatMoney, moneyColumnLabel, CURRENCY_TOKEN_SRC } from "@/lib/money";
+import { maybeRequestStoreReview } from "@/lib/store-review";
 
 type MadePayment = {
   id: string;
@@ -13399,6 +13400,7 @@ function ReceivePayment() {
               : ""
           }`,
         });
+        maybeRequestStoreReview();
         setExternalAmount("");
         setExternalPayer("");
         setNarration("");
@@ -13492,6 +13494,7 @@ function ReceivePayment() {
             ? `${selected.name}'s balance is now Cleared · ${periodLabel}`
             : `${selected.name} · ${periodLabel} · balance ${formatMoney(liveDue)}`,
       });
+      maybeRequestStoreReview();
       const resetPeriod = defaultFeePeriod(
         feeTerms,
         defaultCategory,

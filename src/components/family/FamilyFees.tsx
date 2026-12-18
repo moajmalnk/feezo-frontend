@@ -18,6 +18,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 import { checkoutReturnUrl, openCashfreeCheckout } from "@/lib/cashfree-checkout";
 import { useFamily } from "@/lib/family-session";
+import { maybeRequestStoreReview } from "@/lib/store-review";
 import { cn } from "@/lib/utils";
 
 function money(amount: number, currency: string) {
@@ -71,6 +72,7 @@ export function FamilyFees() {
       try {
         const receipt = await familyFeeVerify({ provider: "cashfree", orderId });
         toast.success(`Paid. Receipt ${receipt.receiptId}`);
+        maybeRequestStoreReview();
         if (student) load(student.id);
       } catch (err) {
         const pending = err instanceof ApiError && err.status === 409;
@@ -112,6 +114,7 @@ export function FamilyFees() {
 
   function finishPaid(receiptId: string) {
     toast.success(`Paid. Receipt ${receiptId}`);
+    maybeRequestStoreReview();
     if (student) load(student.id);
     setBusy(false);
   }

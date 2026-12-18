@@ -20,6 +20,7 @@ import {
 import { checkoutReturnUrl, openCashfreeCheckout } from "@/lib/cashfree-checkout";
 import { shareFeePayLinkWhatsApp } from "@/lib/fee-pay-link-share";
 import { formatMoney } from "@/lib/money";
+import { maybeRequestStoreReview } from "@/lib/store-review";
 import { cn } from "@/lib/utils";
 
 export type OnlineFeePaymentDialogProps = {
@@ -122,6 +123,7 @@ export function OnlineFeePaymentDialog({
       toast.success(`Receipt ${confirmed.receiptId}`, {
         description: `${formatMoney(confirmed.amount)} received online`,
       });
+      maybeRequestStoreReview();
       onPaid?.(confirmed.receiptId, confirmed.amount);
       onOpenChange(false);
       setLink(null);

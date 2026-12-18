@@ -122,13 +122,13 @@ export const SEO_PUBLISH_GUIDANCE: Record<string, SeoPublishGuide> = {
     label: "GSC index",
     where: "Server .env → GSC_SERVICE_ACCOUNT_JSON + GSC_PROPERTY · Google Search Console",
     how: {
-      pass: "URL Inspection reports the page as indexed.",
-      warn: "Google has discovered or crawled the URL but has not indexed it yet. Confirm 200 + self canonical, then request indexing once in Search Console.",
+      pass: "Indexed, or still inside the first 72 hours after publish (Day-0 crawl lag is treated as pass so alerts stay quiet).",
+      warn: "Still not indexed after the 72-hour grace (day 3–6). Confirm 200 + self canonical, then request indexing once in Search Console.",
       fail: "Still not indexed after day 7. Fix crawl blockers, strengthen internal links, request indexing once, then Re-run.",
       pending: "No Search Console result stored yet. Click Re-run so Feezo inspects this URL.",
     },
     expert:
-      "A dash means no inspection was stored. Re-run writes GSC index. Early “not indexed” is a warning, not a site outage.",
+      "A dash means no inspection was stored. Re-run writes GSC index. Day-0 “URL is unknown to Google” is normal for 48–72h and does not warn or alert.",
   },
   gsc_canonical: {
     label: "GSC canonical",

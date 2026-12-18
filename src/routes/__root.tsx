@@ -31,6 +31,12 @@ const DashboardPwaPrompts = lazy(() =>
   })),
 );
 
+const StoreReviewPrompt = lazy(() =>
+  import("@/components/shared/StoreReviewPrompt").then((m) => ({
+    default: m.StoreReviewPrompt,
+  })),
+);
+
 if (
   typeof window !== "undefined" &&
   !isPublicIndexablePath(window.location.pathname)
@@ -201,6 +207,16 @@ function DeferredDashboardPwaPrompts() {
   );
 }
 
+function DeferredStoreReviewPrompt() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (isPublicIndexablePath(pathname)) return null;
+  return (
+    <Suspense fallback={null}>
+      <StoreReviewPrompt />
+    </Suspense>
+  );
+}
+
 function RootAuth({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (usesPublicAuth(pathname)) {
@@ -225,6 +241,7 @@ function RootComponent() {
             <BootShellGuard />
             <Outlet />
             <DeferredDashboardPwaPrompts />
+            <DeferredStoreReviewPrompt />
             <DeferredToaster />
           </PwaProvider>
         </LocaleProvider>

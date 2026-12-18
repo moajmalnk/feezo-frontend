@@ -397,7 +397,7 @@ export const WHO_ITS_FOR_PAGE = {
       },
       {
         q: "Can parents pay fees online?",
-        a: "Yes. When Parent Pay is enabled, guardians can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter.",
+        a: "Yes. When Parent Pay is enabled, guardians in India can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter. Cashfree online pay is India-focused (INR).",
       },
       {
         q: "Does Feezo send fee reminders?",
@@ -684,7 +684,7 @@ export const DOWNLOAD_PAGE = {
     items: [
       "Check fee dues and payment status",
       "View and share fee receipts",
-      "Stay updated on pending follow-ups",
+      "Pay fees in the app (India): UPI via Google Pay, PhonePe, Paytm and other UPI apps",
       "Manage school fees and accounts on the go",
     ],
   },

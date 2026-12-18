@@ -1,0 +1,72 @@
+{
+  "tagline": "School accounts, simplified",
+  "order": [
+    {
+      "slot": 1,
+      "caption": "Collect School Fees in One App",
+      "sourceHint": "dashboard",
+      "existingAsset": null,
+      "status": "capture_needed"
+    },
+    {
+      "slot": 2,
+      "caption": "See Overdue Fees at a Glance",
+      "sourceHint": "student directory with overdue badges",
+      "existingAsset": "02-students",
+      "status": "reuse_or_refresh"
+    },
+    {
+      "slot": 3,
+      "caption": "Follow Up by Call or WhatsApp",
+      "sourceHint": "student follow-up actions",
+      "existingAsset": null,
+      "status": "capture_needed"
+    },
+    {
+      "slot": 4,
+      "caption": "Installment-wise Fee Schedules",
+      "sourceHint": "fee schedule / dues",
+      "existingAsset": "01-fees",
+      "status": "reuse_or_refresh"
+    },
+    {
+      "slot": 5,
+      "caption": "Digital Receipts with Your School Logo",
+      "sourceHint": "receipt preview",
+      "existingAsset": "03-payments",
+      "status": "reuse_or_refresh"
+    },
+    {
+      "slot": 6,
+      "caption": "Track Income, Expenses and Balances",
+      "sourceHint": "finance overview",
+      "existingAsset": "05-finances",
+      "status": "reuse_or_refresh"
+    },
+    {
+      "slot": 7,
+      "caption": "Parents: Check Dues and Pay Fees in the App",
+      "sourceHint": "family fees after parent login",
+      "existingAsset": null,
+      "status": "capture_needed"
+    },
+    {
+      "slot": 8,
+      "caption": "Staff Roles and Workspace Login",
+      "sourceHint": "staff / roles",
+      "existingAsset": null,
+      "status": "capture_needed"
+    }
+  ],
+  "dropFromLead": ["splash", "sign-in", "login"],
+  "featureGraphic": {
+    "size": "1024x500",
+    "inRepo": false,
+    "note": "Create and upload in Play Console"
+  },
+  "iPad": {
+    "required": true,
+    "inRepo": false,
+    "note": "App lists iPad — capture iPad screenshots for App Store Connect"
+  }
+}
