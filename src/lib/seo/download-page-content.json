@@ -1,0 +1,96 @@
+{
+  "title": "Download Feezo App | School Fee Manager for iPhone & Android",
+  "description": "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. Try free for 14 days.",
+  "h1": "Download the Feezo School Fee Management App",
+  "intro": "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. School offices and parents sign in with their Feezo account.",
+  "audience": {
+    "h2": "Who it’s for",
+    "items": [
+      {
+        "title": "School office team",
+        "body": "Office staff can check fee dues, record collections, view receipts and follow income and expenses from a phone."
+      },
+      {
+        "title": "Parents",
+        "body": "Parents can check fee dues, view receipts and see payment status for their children in the Feezo app."
+      }
+    ]
+  },
+  "screenshots": [
+    {
+      "src": "/showcase/upload-order/ios/02-overdue-fees.jpg",
+      "alt": "Feezo app showing overdue school fees",
+      "caption": "See overdue fees at a glance"
+    },
+    {
+      "src": "/showcase/upload-order/ios/04-installment-schedules.jpg",
+      "alt": "Feezo app showing installment-wise fee schedules",
+      "caption": "Installment-wise fee schedules"
+    },
+    {
+      "src": "/showcase/upload-order/ios/04b-pending-dues.png",
+      "alt": "Feezo app showing pending fee dues",
+      "caption": "Check pending dues"
+    },
+    {
+      "src": "/showcase/upload-order/ios/05-digital-receipts.jpg",
+      "alt": "Feezo app showing a digital fee receipt",
+      "caption": "Digital receipts"
+    },
+    {
+      "src": "/showcase/upload-order/ios/06-income-expenses.jpg",
+      "alt": "Feezo app showing income, expenses and balances",
+      "caption": "Track income, expenses and balances"
+    },
+    {
+      "src": "/showcase/upload-order/android/02-overdue-fees.jpg",
+      "alt": "Feezo Android app showing overdue school fees",
+      "caption": "Overdue fees on Android"
+    }
+  ],
+  "features": {
+    "h2": "Features in the Feezo app",
+    "items": [
+      { "title": "Fee dues", "body": "See pending and overdue fees for each student." },
+      { "title": "Digital receipts", "body": "View and share fee receipts from the phone." },
+      { "title": "Installments", "body": "Follow installment schedules and the amount still due." },
+      { "title": "Fee collection", "body": "Record payments collected by the school office." },
+      { "title": "Accounts", "body": "Track income, expenses and balances." },
+      { "title": "Parent access", "body": "Parents can check dues and payment status in the app." }
+    ]
+  },
+  "steps": {
+    "h2": "How it works",
+    "items": [
+      { "title": "Download the app", "body": "Install Feezo from the App Store or Google Play." },
+      { "title": "Sign in", "body": "Log in with the account details for your school or family." },
+      { "title": "Manage fees", "body": "Check dues, view receipts and manage school fees on your phone." }
+    ]
+  },
+  "faqs": [
+    {
+      "q": "Is the Feezo app available on iPhone and Android?",
+      "a": "Yes. Feezo is available on the App Store for iPhone and on Google Play for Android."
+    },
+    {
+      "q": "Who can use the Feezo app?",
+      "a": "The app is for school office teams and parents. Each person signs in with their own Feezo account."
+    },
+    {
+      "q": "Can I check fee dues in the app?",
+      "a": "Yes. The app shows fee dues and payment status, including overdue fees."
+    },
+    {
+      "q": "Can I view fee receipts on my phone?",
+      "a": "Yes. You can view and share digital fee receipts in the app."
+    },
+    {
+      "q": "Is there a free trial?",
+      "a": "Yes. Schools can start a free 14-day trial. No credit card is required."
+    }
+  ],
+  "closing": {
+    "h2": "Get Feezo on your phone",
+    "body": "Download the app, or start a free 14-day trial for your school."
+  }
+}

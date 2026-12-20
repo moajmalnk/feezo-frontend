@@ -18,7 +18,7 @@ export type ReminderVariables = {
 export const FEE_REMINDER_TOOL_META = {
   path: "/tools/fee-reminder-generator",
   crumb: "Fee Reminder Generator",
-  title: "Free School Fee Reminder Message Generator (WhatsApp, SMS & Email) | Feezo",
+  title: "Free School Fee Reminder Message Generator",
   description:
     "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.",
   h1: "School Fee Reminder Message Generator for Parents",

@@ -33,6 +33,10 @@ export type LocationCountryPage = {
   key: LocationCountryKey;
   path: string;
   currency: string;
+  /** Country-specific payment methods, supplied as page copy. */
+  paymentMethods?: string;
+  /** Country-specific school term dates, supplied as page copy. */
+  termDates?: string;
   /** ISO 3166-1 alpha-2 (IN for Kerala / India). */
   countryCode: string;
   /** Open Graph locale, e.g. en_IN / en_AE. */
@@ -106,7 +110,7 @@ export const LOCATION_COUNTRY_ORDER: readonly LocationCountryKey[] = [
 
 export const WHERE_WE_SERVE_PAGE = {
   path: "/where-we-serve",
-  title: "Where We Serve | School Fee Management Software | Feezo",
+  title: "School Fee Software in Kerala and the Gulf | Where We Serve",
   description:
     "See where Feezo serves: school fee management software for schools, tuition centres and academies in India and the Gulf. Start a free 14-day trial.",
   h1: "Where We Serve: Fee Management Software for India and the Gulf",
@@ -296,7 +300,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
     countryName: "Kerala",
     crumbName: "Kerala",
     primaryKeyword: "school fee management software kerala",
-    title: "Feezo in Kerala | INR Fee Software & Malappuram Support",
+    title: "School Fee Management Software in Kerala | Feezo",
     description:
       "Kerala location page for Feezo: collect school and academy fees in INR, issue receipts, track dues, and get Malayalam and English support from Malappuram. Free 14-day trial.",
     h1: "Feezo School Fee Software for Kerala Offices",
@@ -413,7 +417,7 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
         title: "Excel school fee management software in Kerala",
       },
       {
-        slug: "school-fee-management-software-india",
+        slug: "best-school-fee-management-software-in-india",
         title: "How to choose school fee management software in India",
       },
       {

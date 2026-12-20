@@ -13,11 +13,30 @@ const dist = path.join(root, "dist");
 const SITE = "https://www.feezo.app";
 
 // Shared with src/lib/seo/entityGraph.ts + public-pages.ts (same JSON = same @graph / copy).
-const ENTITIES = JSON.parse(await readFile(path.join(root, "src/lib/seo/entity-graph.json"), "utf8"));
-const TRUST_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/trust-pages-content.json"), "utf8"));
-const PILLAR_PAGES = JSON.parse(await readFile(path.join(root, "src/lib/seo/pillar-pages-content.json"), "utf8"));
-const SOLUTIONS = JSON.parse(await readFile(path.join(root, "src/lib/seo/solutions-content.json"), "utf8"));
-const COMPARE = JSON.parse(await readFile(path.join(root, "src/lib/seo/compare-pages-content.json"), "utf8"));
+const ENTITIES = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/entity-graph.json"), "utf8"),
+);
+const TRUST_PAGES = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/trust-pages-content.json"), "utf8"),
+);
+const PILLAR_PAGES = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/pillar-pages-content.json"), "utf8"),
+);
+const SOLUTIONS = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/solutions-content.json"), "utf8"),
+);
+const COMPARE = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/compare-pages-content.json"), "utf8"),
+);
+const DOWNLOAD = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/download-page-content.json"), "utf8"),
+);
+const PLAY_HERO =
+  "https://play.google.com/store/apps/details?id=com.bzole.feezo&referrer=utm_source%3Dfeezo.app%26utm_medium%3Dwebsite%26utm_campaign%3Ddownload_hero";
+const APPLE_HERO = "https://apps.apple.com/app/id6811416005?ct=download_hero&mt=8";
+const PLAY_FOOTER =
+  "https://play.google.com/store/apps/details?id=com.bzole.feezo&referrer=utm_source%3Dfeezo.app%26utm_medium%3Dwebsite%26utm_campaign%3Ddownload_footer";
+const APPLE_FOOTER = "https://apps.apple.com/app/id6811416005?ct=download_footer&mt=8";
 const ORG_ID = ENTITIES.organization["@id"];
 const WEBSITE_ID = ENTITIES.website["@id"];
 const SOFTWARE_ID = ENTITIES.software["@id"];
@@ -427,6 +446,7 @@ function seoShell(inner) {
     <a href="/setup">Setup</a>
     <a href="/pricing">Pricing</a>
     <a href="/blog">Blog</a>
+    <a href="/download">Download App</a>
     <a href="/where-we-serve">Locations</a>
     <a href="/contact">Contact</a>
     <a href="/signup/school" style="font-weight:600">Start free trial</a>
@@ -448,7 +468,12 @@ ${inner}
     <p style="margin:1rem 0 0.5rem;font-weight:700">Locations</p>
     <p style="margin:0"><a href="/where-we-serve">Where we serve</a> · <a href="/school-fee-management-software-kerala">Kerala</a> · <a href="/school-fee-management-software-uae">UAE</a> · <a href="/school-fee-management-software-saudi-arabia">Saudi Arabia</a> · <a href="/school-fee-management-software-qatar">Qatar</a> · <a href="/school-fee-management-software-kuwait">Kuwait</a> · <a href="/school-fee-management-software-oman">Oman</a> · <a href="/school-fee-management-software-bahrain">Bahrain</a></p>
     <p style="margin:1rem 0 0.5rem;font-weight:700">Company</p>
-    <p style="margin:0"><a href="/about">About</a> · <a href="/blog">Blog</a> · <a href="/support">Support</a> · <a href="/contact">Contact</a> · <a href="/download">Download</a></p>
+    <p style="margin:0"><a href="/about">About</a> · <a href="/blog">Blog</a> · <a href="/support">Support</a> · <a href="/contact">Contact</a></p>
+    <p style="margin:1rem 0 0.5rem;font-weight:700">Product</p>
+    <p style="margin:0"><a href="/product">Product</a> · <a href="/features">Features</a> · <a href="/pricing">Pricing</a> · <a href="/download">Download App</a></p>
+    <p style="margin:1rem 0 0.5rem;font-weight:700">Get the app</p>
+    ${storeBadgesHtml(PLAY_FOOTER, APPLE_FOOTER)}
+    <p style="margin:0"><a href="/login">Sign in on the web</a></p>
   </nav>
 </footer>
 </div>`;
@@ -501,7 +526,10 @@ function homeBody() {
     { href: "/solutions/cbse-schools", label: "Fee software for CBSE schools" },
     { href: "/solutions/tamil-nadu-schools", label: "Fee software for Tamil Nadu schools" },
     { href: "/solutions/karnataka-schools", label: "Fee software for Karnataka schools" },
-    { href: "/solutions/tuition-and-coaching-centres", label: "Fee software for tuition and coaching centres" },
+    {
+      href: "/solutions/tuition-and-coaching-centres",
+      label: "Fee software for tuition and coaching centres",
+    },
     { href: "/features/school-fee-management", label: "School fee management features" },
     { href: "/features/school-accounting", label: "School accounting features" },
   ])}
@@ -509,13 +537,34 @@ function homeBody() {
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is operated by MAC ADZ in Malappuram, Kerala. School offices in Kerala and across India use it for fee collection and school accounts. Institutes serving Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain use the same workspace, with country pages for local fee collection.</p>
   ${seoLinkList([
     { href: "/where-we-serve", label: "Where Feezo serves" },
-    { href: "/school-fee-management-software-kerala", label: "School fee management software in Kerala" },
-    { href: "/school-fee-management-software-uae", label: "School fee management software in the UAE" },
-    { href: "/school-fee-management-software-saudi-arabia", label: "School fee management software in Saudi Arabia" },
-    { href: "/school-fee-management-software-qatar", label: "School fee management software in Qatar" },
-    { href: "/school-fee-management-software-kuwait", label: "School fee management software in Kuwait" },
-    { href: "/school-fee-management-software-oman", label: "School fee management software in Oman" },
-    { href: "/school-fee-management-software-bahrain", label: "School fee management software in Bahrain" },
+    {
+      href: "/school-fee-management-software-kerala",
+      label: "School fee management software in Kerala",
+    },
+    {
+      href: "/school-fee-management-software-uae",
+      label: "School fee management software in the UAE",
+    },
+    {
+      href: "/school-fee-management-software-saudi-arabia",
+      label: "School fee management software in Saudi Arabia",
+    },
+    {
+      href: "/school-fee-management-software-qatar",
+      label: "School fee management software in Qatar",
+    },
+    {
+      href: "/school-fee-management-software-kuwait",
+      label: "School fee management software in Kuwait",
+    },
+    {
+      href: "/school-fee-management-software-oman",
+      label: "School fee management software in Oman",
+    },
+    {
+      href: "/school-fee-management-software-bahrain",
+      label: "School fee management software in Bahrain",
+    },
   ])}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Feezo Compared with Excel, Tally and Traditional School ERP</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Many school offices still run fee collection in spreadsheets, a general accounting package, or a large school ERP that the office does not use every day. Feezo is a mini ERP focused on fees and school accounts, so receipts, reminders, dues and cash position stay in one place.</p>
@@ -857,28 +906,52 @@ function supportBody() {
 `);
 }
 
+function storeBadgesHtml(playUrl, appleUrl) {
+  return `<p style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:center">
+    <a href="${esc(appleUrl)}" rel="noopener" target="_blank"><img src="/badges/app-store.svg" alt="Download on the App Store" width="135" height="45" /></a>
+    <a href="${esc(playUrl)}" rel="noopener" target="_blank"><img src="/badges/google-play.png" alt="Get it on Google Play" width="155" height="60" /></a>
+  </p>`;
+}
+
 function downloadBody() {
-  return `
-<main id="seo-content" style="max-width:28rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#0B1B33;text-align:center;line-height:1.5">
-  <h1 style="margin:0;font-size:1.75rem">Download the Feezo School Fee App</h1>
-  <p style="margin:0.75rem 0 0;color:#64748B">Get the Feezo app on your phone to check fee dues, view receipts and stay updated. Download it from the App Store or Google Play and log in with your school details.</p>
-  <h2 style="margin:1.5rem 0 0;font-size:1.15rem">What You Can Do in the Feezo App</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem;text-align:left">
-    <li>Check fee dues and payment status</li>
-    <li>View and share fee receipts</li>
-    <li>Stay updated on pending follow-ups</li>
-    <li>Manage school fees and accounts on the go</li>
+  const p = DOWNLOAD;
+  const shell = seoShell("");
+  const header = shell.slice(0, shell.indexOf("<main"));
+  const footer = shell.slice(shell.indexOf("<footer"));
+  return `${header}
+<main style="max-width:64rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#0B1B33;line-height:1.5">
+  <h1 style="margin:0;font-size:2rem;text-align:center">${esc(p.h1)}</h1>
+  <p style="margin:1rem auto 0;max-width:42rem;color:#64748B;text-align:center">${esc(p.intro)}</p>
+  ${storeBadgesHtml(PLAY_HERO, APPLE_HERO)}
+  <h2>${esc(p.audience.h2)}</h2>
+  ${p.audience.items.map((item) => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join("\n  ")}
+  <h2>Screenshots</h2>
+  <ul>
+    ${p.screenshots.map((shot) => `<li><img src="${esc(shot.src)}" alt="${esc(shot.alt)}" width="220" height="476" loading="lazy" /><p>${esc(shot.caption)}</p></li>`).join("\n    ")}
   </ul>
-  <p style="margin:1.5rem 0 0;display:flex;flex-direction:column;gap:0.75rem;align-items:center">
-    <a href="${esc(BRAND.appStoreUrl)}" rel="noopener" target="_blank">Download Feezo on the App Store</a>
-    <a href="${esc(BRAND.playStoreUrl)}" rel="noopener" target="_blank">Get Feezo on Google Play</a>
-  </p>
-  <p style="margin:2rem 0 0">
-    <a href="/">Feezo home</a> ·
-    <a href="/contact">Contact</a> ·
-    <a href="/signup/school">Start a 14-day trial</a>
-  </p>
-</main>`;
+  <h2>${esc(p.features.h2)}</h2>
+  <ul>
+    ${p.features.items.map((item) => `<li><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></li>`).join("\n    ")}
+  </ul>
+  <h2>${esc(p.steps.h2)}</h2>
+  <ol>
+    ${p.steps.items.map((item) => `<li><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></li>`).join("\n    ")}
+  </ol>
+  <h2>Frequently asked questions</h2>
+  ${p.faqs.map((item) => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join("\n  ")}
+  <h2>${esc(p.closing.h2)}</h2>
+  <p>${esc(p.closing.body)}</p>
+  ${storeBadgesHtml(PLAY_HERO, APPLE_HERO)}
+  <p><a href="/signup/school">Start a 14-day trial</a></p>
+  <nav aria-label="Related pages">
+    <a href="/features">Features</a> ·
+    <a href="/pricing">Pricing</a> ·
+    <a href="/setup">Setup</a> ·
+    <a href="/who-is-feezo-for">Who it's for</a> ·
+    <a href="/contact">Contact</a>
+  </nav>
+</main>
+${footer}`;
 }
 
 function notFoundBody() {
@@ -1018,7 +1091,7 @@ function locationPageSeo(page) {
 
 const LOCATION_HUB = {
   path: "/where-we-serve",
-  title: "Where We Serve | School Fee Management Software | Feezo",
+  title: "School Fee Software in Kerala and the Gulf | Where We Serve",
   description:
     "See where Feezo serves: school fee management software for schools, tuition centres and academies in India and the Gulf. Start a free 14-day trial.",
   h1: "Where We Serve: Fee Management Software for India and the Gulf",
@@ -1104,7 +1177,7 @@ const LOCATION_COUNTRIES = [
     countryCode: "IN",
     ogLocale: "en_IN",
     primaryKeyword: "school fee management software kerala",
-    title: "Feezo in Kerala | INR Fee Software & Malappuram Support",
+    title: "School Fee Management Software in Kerala | Feezo",
     description:
       "Kerala location page for Feezo: collect school and academy fees in INR, issue receipts, track dues, and get Malayalam and English support from Malappuram. Free 14-day trial.",
     h1: "Feezo School Fee Software for Kerala Offices",
@@ -1423,6 +1496,7 @@ function locationCountryBody(page) {
   </nav>
   <h1 style="margin:0;font-size:2rem">${esc(page.h1)}</h1>
   <p data-speakable="intro" style="margin:1rem 0 0;color:#3f3f46">${esc(page.intro)}</p>
+  ${page.paymentMethods || page.termDates ? `<p style="margin:1rem 0 0">Currency: ${esc(page.currency)}</p>${page.paymentMethods ? `<p>Payment methods: ${esc(page.paymentMethods)}</p>` : ""}${page.termDates ? `<p>Term dates: ${esc(page.termDates)}</p>` : ""}` : ""}
   <p style="margin:1.25rem 0 0">
     <a href="/signup/school">Start your free 14-day trial</a> ·
     <a href="/contact">Contact</a>
@@ -1460,13 +1534,11 @@ function locationCountryBody(page) {
 
 const pages = {
   home: {
-    title:
-      "Feezo — School Fee Management & Accounting Software for India",
+    title: "Feezo — School Fee Management & Accounting Software for India",
     description:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     canonical: `${SITE}/`,
-    ogTitle:
-      "Feezo — School Fee Management & Accounting Software for India",
+    ogTitle: "Feezo — School Fee Management & Accounting Software for India",
     ogDescription:
       "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
     ogUrl: `${SITE}/`,
@@ -1541,12 +1613,35 @@ const pages = {
     "Guides and insights on school fee collection, receipts, reminders, and accounts from the Feezo team.",
     "Blog",
   ),
-  download: pageSeo(
-    "/download",
-    "Download Feezo App | School Fees, Receipts & Dues on Mobile",
-    "Download the Feezo school fee app for Android and iOS. Check fee dues, view online receipts and stay updated on payments — for school staff and parents in India.",
-    "Download",
-  ),
+  download: pageSeo("/download", DOWNLOAD.title, DOWNLOAD.description, "Download", [
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE}/download#app`,
+      name: "Feezo",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Android, iOS",
+      url: `${SITE}/download`,
+      description: DOWNLOAD.description,
+      downloadUrl: [
+        "https://play.google.com/store/apps/details?id=com.bzole.feezo",
+        "https://apps.apple.com/app/id6811416005",
+      ],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "INR",
+        description: "14-day free trial",
+      },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: DOWNLOAD.faqs.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      })),
+    },
+  ]),
   contact: pageSeo(
     "/contact",
     "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
@@ -1684,7 +1779,11 @@ function pillarPageSeo(page, updated = PILLAR_PAGES.updated) {
 }
 
 function pillarPageBody(page) {
-  const ths = page.comparison.columns.map((c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`).join("");
+  const ths = page.comparison.columns
+    .map(
+      (c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`,
+    )
+    .join("");
   const trs = page.comparison.rows
     .map(
       (row) =>
@@ -1757,7 +1856,7 @@ const FEE_REMINDER_TOOL_FAQS = [
 function feeReminderToolSeo() {
   const pathName = "/tools/fee-reminder-generator";
   const canonical = `${SITE}${pathName}`;
-  const title = "Free School Fee Reminder Message Generator (WhatsApp, SMS & Email) | Feezo";
+  const title = "Free School Fee Reminder Message Generator";
   const description =
     "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.";
   return {
@@ -1873,7 +1972,9 @@ function comparePageSeo(page) {
 
 function comparePageBody(page) {
   const ths = page.matrix.columns
-    .map((c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`)
+    .map(
+      (c) => `<th style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0">${esc(c)}</th>`,
+    )
     .join("");
   const trs = page.matrix.rows
     .map(
@@ -2061,7 +2162,12 @@ async function main() {
   await writeRoute(base, "/support", pages.support, supportBody());
   await writeRoute(base, "/download", pages.download, downloadBody());
   await writeRoute(base, "/where-we-serve", pages.whereWeServe, whereWeServeBody());
-  await writeRoute(base, "/about", trustPageSeo(TRUST_PAGES.about, "AboutPage"), trustPageBody(TRUST_PAGES.about));
+  await writeRoute(
+    base,
+    "/about",
+    trustPageSeo(TRUST_PAGES.about, "AboutPage"),
+    trustPageBody(TRUST_PAGES.about),
+  );
   await writeRoute(
     base,
     "/editorial-policy",
@@ -2110,7 +2216,12 @@ async function main() {
   for (const page of Object.values(COMPARE.pages)) {
     await writeRoute(base, page.path, comparePageSeo(page), comparePageBody(page));
   }
-  await writeRoute(base, "/tools/fee-reminder-generator", feeReminderToolSeo(), feeReminderToolBody());
+  await writeRoute(
+    base,
+    "/tools/fee-reminder-generator",
+    feeReminderToolSeo(),
+    feeReminderToolBody(),
+  );
   await writeRoute(
     base,
     "/tools/late-fee-calculator",
@@ -2221,7 +2332,10 @@ async function main() {
         },
       ],
       links: [
-        { href: "/blog/school-fee-collection-stop-chasing-payments", label: "Stop chasing school fee payments" },
+        {
+          href: "/blog/school-fee-collection-stop-chasing-payments",
+          label: "Stop chasing school fee payments",
+        },
         { href: "/tools/late-fee-calculator", label: "Late-fee calculator" },
         { href: "/features/school-fee-management", label: "School fee collection" },
       ],

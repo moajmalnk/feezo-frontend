@@ -8,6 +8,7 @@ export const MARKETING_NAV = [
   { path: "/setup", label: "Setup", hint: "Live in minutes, not weeks" },
   { path: "/pricing", label: "Pricing", hint: "14-day free trial included" },
   { path: "/blog", label: "Blog", hint: "Fee collection guides & insights" },
+  { path: "/download", label: "Download App", hint: "Feezo for iPhone and Android" },
 ] as const;
 
 export type MarketingNavPath = (typeof MARKETING_NAV)[number]["path"];
@@ -673,10 +674,10 @@ export const SUPPORT_PAGE_SEO = {
 } as const;
 
 export const DOWNLOAD_PAGE = {
-  title: "Download Feezo App | School Fees, Receipts & Dues on Mobile",
+  title: "Download Feezo App | School Fee Manager for iPhone & Android",
   description:
-    "Download the Feezo school fee app for Android and iOS. Check fee dues, view online receipts and stay updated on payments — for school staff and parents in India.",
-  h1: "Download the Feezo School Fee App",
+    "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. Try free for 14 days.",
+  h1: "Download the Feezo School Fee Management App",
   intro:
     "Get the Feezo school fee management app on your phone to check fee dues, view online receipts and stay updated. Download it from the App Store or Google Play and log in with your school details.",
   whatYouCanDo: {

@@ -21,6 +21,7 @@ import {
   WHY_FEEZO_PAGE,
 } from "@/lib/seo/marketing-pages-content";
 import { blogPath, canonicalUrl } from "@/lib/seo/canonical";
+import { DOWNLOAD_PAGE_CONTENT } from "@/lib/seo/download-page-content";
 import { ENTITY_IDS, buildEntityGraph, localBusinessNode } from "@/lib/seo/entityGraph";
 import { COMPARE_HUB_SEO, COMPARE_PAGE_SEO } from "@/lib/seo/compare-pages";
 import { COLLECTION_RATE_TOOL_SEO } from "@/lib/seo/fee-collection-rate-calculator";
@@ -132,6 +133,8 @@ export type PublicPageSeo = {
   /** Regional alternates. Emitted only on the homepage and location pages. */
   hreflang?: readonly { hreflang: string; href: string }[];
   noindex?: boolean;
+  /** Overrides the robots directive when noindex is set. */
+  robots?: string;
   jsonLd: Record<string, unknown>[];
 };
 
@@ -244,7 +247,12 @@ function pageSeo(
   };
 }
 
-function legalPageSeo(page: { path: string; crumb: string; title: string; description: string }): PublicPageSeo {
+function legalPageSeo(page: {
+  path: string;
+  crumb: string;
+  title: string;
+  description: string;
+}): PublicPageSeo {
   return pageSeo(page.path, page.title, page.description, page.crumb);
 }
 
@@ -421,7 +429,28 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   pricing: pageSeo("/pricing", PRICING_PAGE.title, PRICING_PAGE.description, "Pricing", [
     faqPageLd(PRICING_PAGE.questions.items),
   ]),
-  download: pageSeo("/download", DOWNLOAD_PAGE.title, DOWNLOAD_PAGE.description, "Download"),
+  download: pageSeo("/download", DOWNLOAD_PAGE.title, DOWNLOAD_PAGE.description, "Download", [
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_ORIGIN}/download#app`,
+      name: "Feezo",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Android, iOS",
+      url: `${SITE_ORIGIN}/download`,
+      description: DOWNLOAD_PAGE.description,
+      downloadUrl: [
+        "https://play.google.com/store/apps/details?id=com.bzole.feezo",
+        "https://apps.apple.com/app/id6811416005",
+      ],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "INR",
+        description: "14-day free trial",
+      },
+    },
+    faqPageLd(DOWNLOAD_PAGE_CONTENT.faqs),
+  ]),
   contact: {
     ...pageSeo("/contact", CONTACT_PAGE_SEO.title, CONTACT_PAGE_SEO.description, "Contact", [
       contactPageLd(),
@@ -442,6 +471,7 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     ogUrl: `${SITE_ORIGIN}/signup/school`,
     ogImage: OG_IMAGE_URL,
     noindex: true,
+    robots: "noindex, follow",
     jsonLd: [],
   },
   whereWeServe: pageSeo(
@@ -449,11 +479,7 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
     WHERE_WE_SERVE_PAGE.title,
     WHERE_WE_SERVE_PAGE.description,
     "Where We Serve",
-    [
-      whereWeServeWebPageLd(),
-      faqPageLd(WHERE_WE_SERVE_PAGE.faq.items),
-      whereWeServeItemListLd(),
-    ],
+    [whereWeServeWebPageLd(), faqPageLd(WHERE_WE_SERVE_PAGE.faq.items), whereWeServeItemListLd()],
   ),
   about: TRUST_PAGE_SEO.about,
   editorialPolicy: TRUST_PAGE_SEO.editorialPolicy,
@@ -486,8 +512,7 @@ export const PUBLIC_PAGE_SEO: Record<PublicPageKey, PublicPageSeo> = {
   dataDeletion: legalPageSeo(LEGAL_PAGE_SEO.dataDeletion),
 };
 
-export const WHATSAPP_PREFILL =
-  "Hi Feezo team, I'd like to know more about Feezo for my school.";
+export const WHATSAPP_PREFILL = "Hi Feezo team, I'd like to know more about Feezo for my school.";
 
 export function whatsappChatUrl(text: string = WHATSAPP_PREFILL): string {
   return `https://wa.me/${BRAND.contact.whatsappNumber}?text=${encodeURIComponent(text)}`;
@@ -1020,7 +1045,7 @@ export function applyDocumentSeo(page: PublicPageSeo): void {
   setLinkCanonical(page.canonical);
   applyHreflang(page.hreflang);
   if (page.noindex) {
-    setMeta('meta[name="robots"]', "content", "noindex, nofollow");
+    setMeta('meta[name="robots"]', "content", page.robots ?? "noindex, nofollow");
   } else {
     setMeta(
       'meta[name="robots"]',

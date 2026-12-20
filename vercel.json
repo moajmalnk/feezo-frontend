@@ -6,6 +6,56 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/blog/track-fee-dues-without-excel",
+      "destination": "https://www.feezo.app/blog/track-school-fee-dues-without-excel",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/track-fee-dues-without-excel/",
+      "destination": "https://www.feezo.app/blog/track-school-fee-dues-without-excel",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/choose-school-fee-management-software-india",
+      "destination": "https://www.feezo.app/blog/best-school-fee-management-software-in-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/choose-school-fee-management-software-india/",
+      "destination": "https://www.feezo.app/blog/best-school-fee-management-software-in-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/school-fee-management-software-india",
+      "destination": "https://www.feezo.app/blog/best-school-fee-management-software-in-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/school-fee-management-software-india/",
+      "destination": "https://www.feezo.app/blog/best-school-fee-management-software-in-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/school-fee-management-software-cost-under-9500-year",
+      "destination": "https://www.feezo.app/blog/school-fee-management-software-price-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/school-fee-management-software-cost-under-9500-year/",
+      "destination": "https://www.feezo.app/blog/school-fee-management-software-price-india",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/fee-management-software-for-coaching-academies-india",
+      "destination": "https://www.feezo.app/blog/fee-management-software-for-tuition-centres",
+      "statusCode": 301
+    },
+    {
+      "source": "/blog/fee-management-software-for-coaching-academies-india/",
+      "destination": "https://www.feezo.app/blog/fee-management-software-for-tuition-centres",
+      "statusCode": 301
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "feezo.app" }],
       "destination": "https://www.feezo.app/:path*",
@@ -19,27 +69,12 @@
     {
       "source": "/blog/what-parents-expect-from-school-fee-systems",
       "destination": "/blog/school-fee-management-system-parents",
-      "permanent": true
-    },
-    {
-      "source": "/blog/choose-school-fee-management-software-india",
-      "destination": "/blog/school-fee-management-software-india",
-      "permanent": true
+      "statusCode": 301
     },
     {
       "source": "/blog/stop-chasing-school-fee-payments",
       "destination": "/blog/school-fee-collection-stop-chasing-payments",
-      "permanent": true
-    },
-    {
-      "source": "/blog/track-fee-dues-without-excel",
-      "destination": "/blog/replace-excel-for-school-fee-collection",
-      "permanent": true
-    },
-    {
-      "source": "/blog/track-school-fee-dues-without-excel",
-      "destination": "/blog/replace-excel-for-school-fee-collection",
-      "permanent": true
+      "statusCode": 301
     }
   ],
   "headers": [
@@ -268,11 +303,27 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
-      "source": "/(super-admin|tenant|family|impersonate|signup|forgot-password|reset-password|staff|parent)/(.*)",
+      "source": "/(super-admin|tenant|family|impersonate|forgot-password|reset-password|staff|parent)/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/signup/school",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+    },
+    {
+      "source": "/signup/school/",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+    },
+    {
+      "source": "/get",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
   "rewrites": [
+    {
+      "source": "/media/:folder/:file",
+      "destination": "https://api.feezo.app/api/media.php?f=:folder/:file"
+    },
     {
       "source": "/((?!api/|assets/|og/|home/|\\.well-known/|manifest\\.webmanifest|version\\.json|sw\\.js|workbox-|robots\\.txt|sitemap\\.xml|llms\\.txt|llm\\.txt|not-found\\.html|.*\\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|mp4|webmanifest|txt|xml|json|pdf|md)$).*)",
       "destination": "/index.html"

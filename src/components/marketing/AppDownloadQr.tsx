@@ -1,43 +1,42 @@
-import QRCode from "react-qr-code";
+import qrcode from "qrcode-generator";
 
 import { appDownloadQrUrl } from "@/lib/app-download";
 import { cn } from "@/lib/utils";
 
+function qrImageSrc(url: string): string {
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  const svg = qr.createSvgTag({ cellSize: 6, margin: 8, scalable: true });
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 /**
- * Floating “Scan to download app” QR for the /download page.
- * Encodes https://www.feezo.app/download (store-button landing).
+ * Desktop “Scan to download app” QR for the /download page.
+ * Encodes https://www.feezo.app/get?src=qr.
  * Hidden on small screens (already on a phone); shown from md up.
  */
 export function AppDownloadQr({ className }: { className?: string }) {
-  const url = appDownloadQrUrl();
+  const src = qrImageSrc(appDownloadQrUrl());
 
   return (
     <aside
       aria-label="Scan to download the Feezo app"
-      className={cn(
-        "pointer-events-auto fixed z-[85] hidden flex-col items-center",
-        "bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))]",
-        "md:flex",
-        className,
-      )}
+      className={cn("hidden flex-col items-center md:flex", className)}
     >
-      <div className="flex w-[118px] flex-col items-center rounded-[14px] bg-[#4A6F5C] px-3 pb-3 pt-3.5 shadow-[0_12px_32px_-12px_rgba(20,50,40,0.45)] sm:w-[128px] sm:rounded-2xl sm:px-3.5 sm:pb-3.5 sm:pt-4">
-        <p className="mb-2.5 text-center text-[11px] font-medium leading-[1.25] tracking-[-0.01em] text-white sm:text-[12px]">
+      <div className="flex flex-col items-center rounded-2xl bg-[#4A6F5C] px-4 pb-4 pt-4 shadow-[0_12px_32px_-12px_rgba(20,50,40,0.45)]">
+        <p className="mb-3 text-center text-[13px] font-medium leading-[1.25] text-white">
           Scan to
           <br />
           download app
         </p>
-        <div className="rounded-[10px] bg-white p-1.5 sm:rounded-xl sm:p-2">
-          <QRCode
-            value={url}
-            size={96}
-            level="M"
-            bgColor="#FFFFFF"
-            fgColor="#0B1B33"
-            title="Feezo app download QR code"
-            className="block h-[88px] w-[88px] sm:h-[96px] sm:w-[96px]"
-            style={{ height: "auto", width: "100%", maxWidth: "100%" }}
-            viewBox="0 0 96 96"
+        <div className="rounded-xl bg-white p-2">
+          <img
+            src={src}
+            alt="QR code to download the Feezo app"
+            width={200}
+            height={200}
+            className="block h-[200px] w-[200px]"
           />
         </div>
       </div>

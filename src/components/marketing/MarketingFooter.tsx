@@ -1,5 +1,15 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Facebook, Github, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Twitter } from "lucide-react";
+import {
+  Facebook,
+  Github,
+  Instagram,
+  Linkedin,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Twitter,
+} from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { MouseEvent, ReactNode } from "react";
 
@@ -77,13 +87,7 @@ function FooterNavLink({
   );
 }
 
-function ContactRow({
-  icon: Icon,
-  children,
-}: {
-  icon: typeof Mail;
-  children: ReactNode;
-}) {
+function ContactRow({ icon: Icon, children }: { icon: typeof Mail; children: ReactNode }) {
   return (
     <li className="grid grid-cols-[16px_minmax(0,1fr)] items-center gap-x-2.5 text-[13.5px] leading-5 text-[var(--mkt-ink)]/80">
       <Icon className="h-4 w-4 text-[var(--mkt-green-deep)]" aria-hidden />
@@ -111,10 +115,7 @@ export function MarketingFooter() {
           <div className="col-span-2 md:col-span-6 lg:col-span-1">
             <Link
               to="/"
-              className={cn(
-                "inline-flex h-10 items-center gap-2.5 rounded-lg",
-                focusRing,
-              )}
+              className={cn("inline-flex h-10 items-center gap-2.5 rounded-lg", focusRing)}
             >
               <FeezoMark className="h-9 w-9" />
               <div className="leading-none">
@@ -224,7 +225,10 @@ export function MarketingFooter() {
 
           <div className="col-span-2 md:col-span-2 lg:col-span-1">
             <FooterHeading>Legal</FooterHeading>
-            <nav className="mt-2 grid grid-cols-2 gap-x-8 lg:mt-3 lg:flex lg:flex-col" aria-label="Legal">
+            <nav
+              className="mt-2 grid grid-cols-2 gap-x-8 lg:mt-3 lg:flex lg:flex-col"
+              aria-label="Legal"
+            >
               {LEGAL_PAGES.map((item) => (
                 <FooterNavLink key={item.path} href={item.path}>
                   {item.label}
@@ -252,6 +256,7 @@ export function MarketingFooter() {
             <div className="mt-5 flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap lg:max-w-[20rem]">
               <StoreBadge
                 variant="play"
+                placement="footer"
                 reduce={reduce}
                 className="w-full justify-center sm:w-auto sm:justify-start"
                 onClick={() =>
@@ -263,6 +268,7 @@ export function MarketingFooter() {
               />
               <StoreBadge
                 variant="apple"
+                placement="footer"
                 reduce={reduce}
                 className="w-full justify-center sm:w-auto sm:justify-start"
                 onClick={() =>
@@ -274,15 +280,14 @@ export function MarketingFooter() {
               />
             </div>
             <p className="mt-3 max-w-none text-[12px] leading-5 text-[var(--mkt-muted)] lg:max-w-[20rem]">
-              Prefer the browser?{" "}
               <a
-                href={BRAND.downloadPath}
+                href="/login"
                 className={cn(
                   "font-medium text-[var(--mkt-green-deep)] underline-offset-2 hover:underline",
                   focusRing,
                 )}
               >
-                Open feezo.app/download
+                Sign in on the web
               </a>
             </p>
           </div>

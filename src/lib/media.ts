@@ -5,6 +5,16 @@ export function isDataUrl(value?: string | null): boolean {
   return typeof value === "string" && value.startsWith("data:");
 }
 
+/** `/api/media.php?f=blogs/file.webp` → `/media/blogs/file.webp` on the public site. */
+function publicMediaPath(search: string): string {
+  const file = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("f");
+  if (!file) return "/api/media.php";
+  const clean = file.replace(/^\/+/, "");
+  if (!/^(blogs|\d+)\/[A-Za-z0-9._-]+$/.test(clean))
+    return `/api/media.php?f=${encodeURIComponent(file)}`;
+  return `/media/${clean}`;
+}
+
 function isApiMediaPath(path: string): boolean {
   return path.startsWith("/api/media.php") || path.startsWith("/uploads/");
 }
@@ -53,6 +63,17 @@ export function resolveMediaUrl(url?: string | null): string | undefined {
   }
 
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const absolute = new URL(trimmed);
+      if (absolute.hostname === "api.feezo.app" && absolute.pathname === "/api/media.php") {
+        return publicMediaPath(absolute.search);
+      }
+      if (absolute.hostname === "api.feezo.app" && isApiMediaPath(absolute.pathname)) {
+        return `${absolute.pathname}${absolute.search}`;
+      }
+    } catch {
+      /* keep original */
+    }
     return preferDevProxy(trimmed);
   }
 
@@ -72,7 +93,11 @@ export function resolveMediaUrl(url?: string | null): string | undefined {
   ) {
     return path;
   }
-  if (import.meta.env.DEV && isApiMediaPath(path.split("?")[0] ?? path)) {
+  if ((path.split("?")[0] ?? path) === "/api/media.php") {
+    // www.feezo.app/media/... proxies public images and avoids the API host and /api firewall rules.
+    return publicMediaPath(path.includes("?") ? path.slice(path.indexOf("?")) : "");
+  }
+  if (isApiMediaPath(path.split("?")[0] ?? path)) {
     return path;
   }
   const base = apiBaseUrl();

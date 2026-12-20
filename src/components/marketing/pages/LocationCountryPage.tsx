@@ -79,6 +79,35 @@ export function LocationCountryPage({
         <MarketingPageCtas location={ctaLocation} />
       </MarketingPageHero>
 
+      {page.paymentMethods || page.termDates ? (
+        <MarketingPageSection>
+          <SectionReveal>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <dt className="text-[15px] font-semibold text-[var(--mkt-ink)]">Currency</dt>
+                <dd className="mt-1 text-[15px] text-[var(--mkt-muted)]">{page.currency}</dd>
+              </div>
+              {page.paymentMethods ? (
+                <div>
+                  <dt className="text-[15px] font-semibold text-[var(--mkt-ink)]">
+                    Payment methods
+                  </dt>
+                  <dd className="mt-1 text-[15px] text-[var(--mkt-muted)]">
+                    {page.paymentMethods}
+                  </dd>
+                </div>
+              ) : null}
+              {page.termDates ? (
+                <div>
+                  <dt className="text-[15px] font-semibold text-[var(--mkt-ink)]">Term dates</dt>
+                  <dd className="mt-1 text-[15px] text-[var(--mkt-muted)]">{page.termDates}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </SectionReveal>
+        </MarketingPageSection>
+      ) : null}
+
       <MarketingPageSection soft>
         <SectionReveal>
           <MarketingPageH2>{page.problems.h2}</MarketingPageH2>
@@ -197,7 +226,11 @@ export function LocationCountryPage({
             <MarketingPageH2 className="text-center">{page.faq.h2}</MarketingPageH2>
             <Accordion type="single" collapsible className="mt-6 w-full">
               {page.faq.items.map((item, index) => (
-                <AccordionItem key={item.q} value={`faq-${index}`} className="border-[var(--mkt-line)]">
+                <AccordionItem
+                  key={item.q}
+                  value={`faq-${index}`}
+                  className="border-[var(--mkt-line)]"
+                >
                   <AccordionTrigger className="text-left text-[15px] font-semibold text-[var(--mkt-ink)] hover:no-underline">
                     {item.q}
                   </AccordionTrigger>

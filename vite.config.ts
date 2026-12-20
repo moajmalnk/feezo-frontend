@@ -54,7 +54,6 @@ function deferStylesheetPlugin(): Plugin {
   };
 }
 
-
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const apiProxyTarget = (env.VITE_API_BASE_URL?.trim() || "https://api.feezo.app").replace(
@@ -87,6 +86,15 @@ export default defineConfig(({ mode }) => {
         },
         // DEV JSON API: browser calls same-origin `/api/*`; Vite forwards to
         // VITE_API_BASE_URL (default https://api.feezo.app). Never local PHP.
+        "/media/": {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          secure: apiProxySecure,
+          rewrite: (path) => {
+            const file = path.replace(/^\/media\//, "").split("?")[0] ?? "";
+            return `/api/media.php?f=${encodeURIComponent(file)}`;
+          },
+        },
         "/api": {
           target: apiProxyTarget,
           changeOrigin: true,

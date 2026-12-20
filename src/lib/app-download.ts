@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/brand";
+import { BRAND, storeUrl } from "@/lib/brand";
 
 export type AppStoreTarget = "ios" | "android" | "unknown";
 
@@ -13,12 +13,12 @@ export function detectAppStoreTarget(ua: string): AppStoreTarget {
 }
 
 export function storeUrlForTarget(target: AppStoreTarget): string {
-  if (target === "ios") return BRAND.appStoreUrl;
-  if (target === "android") return BRAND.playStoreUrl;
+  if (target === "ios") return storeUrl("apple", "hero");
+  if (target === "android") return storeUrl("play", "hero");
   return BRAND.downloadUrl;
 }
 
 /** Absolute URL encoded in marketing QR codes (always production). */
 export function appDownloadQrUrl(): string {
-  return BRAND.downloadUrl;
+  return BRAND.qrUrl;
 }

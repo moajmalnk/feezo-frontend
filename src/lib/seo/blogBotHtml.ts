@@ -4,8 +4,13 @@ import {
   formatBlogSerpTitle,
   normalizeBlogTitleWhitespace,
 } from "./blogSerpTitle";
-import { withoutRedirectedBlogSlugs } from "./blogSlugRedirects";
-import { blogCanonicalUrl, canonicalUrl, normalizeBlogSlug, normalizeCanonicalUrl } from "./canonical";
+import { rewriteRedirectedBlogLinks, withoutRedirectedBlogSlugs } from "./blogSlugRedirects";
+import {
+  blogCanonicalUrl,
+  canonicalUrl,
+  normalizeBlogSlug,
+  normalizeCanonicalUrl,
+} from "./canonical";
 import {
   ENTITY_IDS,
   articleId,
@@ -51,11 +56,14 @@ function safeJsonLd(data: unknown): string {
 }
 
 function stripHtml(html: string) {
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function sanitizeContentHtml(html: string): string {
-  return html
+  return rewriteRedirectedBlogLinks(html)
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/\son\w+\s*=\s*(['"])[\s\S]*?\1/gi, "");
 }
@@ -73,7 +81,10 @@ export function blogPublishedAt(blog: Pick<BlogAdminDetail, "publishedAt" | "cre
 }
 
 /** dateModified / lastmod: content edits only (meta, author or robots tweaks keep the old date). */
-export function blogModifiedAt(blog: { updatedAt: string; contentUpdatedAt?: string | null }): string {
+export function blogModifiedAt(blog: {
+  updatedAt: string;
+  contentUpdatedAt?: string | null;
+}): string {
   return blog.contentUpdatedAt || blog.updatedAt;
 }
 
@@ -90,24 +101,48 @@ export function formatBlogDate(value: string): string {
   });
 }
 
+/** Serve API-hosted blog images from https://www.feezo.app/media/... */
+function publicBlogMediaUrl(value: string): string | null {
+  let path = value;
+  let search = "";
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    try {
+      const parsed = new URL(value);
+      if (parsed.hostname !== "api.feezo.app" || parsed.pathname !== "/api/media.php") return null;
+      path = parsed.pathname;
+      search = parsed.search;
+    } catch {
+      return null;
+    }
+  } else if (value.startsWith("/api/media.php")) {
+    const query = value.indexOf("?");
+    path = query === -1 ? value : value.slice(0, query);
+    search = query === -1 ? "" : value.slice(query);
+  } else {
+    return null;
+  }
+  if (path !== "/api/media.php") return null;
+  const file = new URLSearchParams(search.replace(/^\?/, "")).get("f")?.replace(/^\/+/, "");
+  if (!file || !/^(blogs|\d+)\/[A-Za-z0-9._-]+$/.test(file)) return null;
+  return `${BLOG_SITE_ORIGIN}/media/${file}`;
+}
+
 export function resolveBlogMediaUrl(url?: string | null): string | null {
   const thumb = url?.trim();
   if (!thumb) return null;
-  if (thumb.startsWith("http://") || thumb.startsWith("https://")) return thumb;
-  if (thumb.startsWith("/")) {
-    // Marketing/blog static assets live on the site origin; uploads use the API.
-    if (
-      thumb.startsWith("/blog/") ||
-      thumb.startsWith("/og/") ||
-      thumb.startsWith("/marketing/") ||
-      thumb.startsWith("/home/") ||
-      thumb.startsWith("/icons/")
-    ) {
-      return `${BLOG_SITE_ORIGIN}${thumb}`;
-    }
-    return `${BLOG_API_ORIGIN}${thumb}`;
+  const normalized = thumb.replace(
+    "/blog/fee-management-software-small-schools,jpg",
+    "/og/feezo-share.jpg",
+  );
+  const media = publicBlogMediaUrl(normalized);
+  if (media) return media;
+  if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+    return normalized;
   }
-  return thumb;
+  if (normalized.startsWith("/")) {
+    return `${BLOG_SITE_ORIGIN}${normalized}`;
+  }
+  return normalized;
 }
 
 // ---------------------------------------------------------------------------
@@ -194,9 +229,14 @@ export function prepareBlogRender(
     const contentHtml = block.content?.trim()
       ? enhanceInlineImages(addHeadingIds(sanitizeContentHtml(block.content), used, toc))
       : "";
-    return { block, titleId, contentHtml };
+    const ctas = block.ctas?.map((cta) =>
+      cta.url ? { ...cta, url: rewriteRedirectedBlogLinks(cta.url) } : cta,
+    );
+    return { block: ctas ? { ...block, ctas } : block, titleId, contentHtml };
   });
-  const faqs = [...(blog.faqs ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const faqs = [...(blog.faqs ?? [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map((faq) => ({ ...faq, answer: rewriteRedirectedBlogLinks(faq.answer ?? "") }));
   const faqId = faqs.length ? uniqueId("frequently-asked-questions", used) : null;
   if (faqId) toc.push({ id: faqId, text: "Frequently Asked Questions" });
   return { sections, faqs, faqId, toc, showToc: blog.showToc !== false && toc.length >= 3 };
@@ -215,16 +255,18 @@ export function blogByline(blog: Pick<BlogAdminDetail, "author" | "reviewedBy">)
   };
   const r = blog.reviewedBy;
   const reviewer = r
-    ? { name: r.name || r.fullName, href: r.slug ? `/author/${r.slug}` : null, credentials: r.credentials }
+    ? {
+        name: r.name || r.fullName,
+        href: r.slug ? `/author/${r.slug}` : null,
+        credentials: r.credentials,
+      }
     : null;
   return { author, reviewer };
 }
 
 function renderTableHtml(table: TableData | null | undefined): string {
   if (!table?.rows?.length) return "";
-  const caption = table.caption
-    ? `<caption>${escapeHtml(table.caption)}</caption>`
-    : "";
+  const caption = table.caption ? `<caption>${escapeHtml(table.caption)}</caption>` : "";
   const rows = table.rows
     .map((row) => {
       const cells = row.cells
@@ -240,7 +282,7 @@ function renderTableHtml(table: TableData | null | undefined): string {
 }
 
 function resolveCtaHref(url?: string | null): string | null {
-  const href = url?.trim();
+  const href = url?.trim() ? rewriteRedirectedBlogLinks(url.trim()) : "";
   if (!href) return null;
   if (href.startsWith("/")) return `${BLOG_SITE_ORIGIN}${href}`;
   if (/^https?:\/\//i.test(href)) return href;
@@ -450,10 +492,20 @@ function personRef(
   if (p?.slug) {
     return {
       ref: { "@id": personId(p.slug) },
-      node: personNode({ ...(p as Parameters<typeof personNode>[0]), name: p.name || p.fullName || fallbackName }),
+      node: personNode({
+        ...(p as Parameters<typeof personNode>[0]),
+        name: p.name || p.fullName || fallbackName,
+      }),
     };
   }
-  return { ref: { "@type": "Person", name: p?.fullName || p?.name || fallbackName, url: `${BLOG_SITE_ORIGIN}/blog` }, node: null };
+  return {
+    ref: {
+      "@type": "Person",
+      name: p?.fullName || p?.name || fallbackName,
+      url: `${BLOG_SITE_ORIGIN}/blog`,
+    },
+    node: null,
+  };
 }
 
 /** One connected @graph: site entities + Blog, WebPage, BlogPosting, people, breadcrumbs, FAQ. */
@@ -546,8 +598,8 @@ export function buildBlogPostGraphNodes(blog: BlogAdminDetail, slug: string): Ld
     .filter((step) => step.name.length > 0 && step.text.length > 40);
   const looksLikeHowTo =
     howToCandidate.length >= 3 &&
-    howToCandidate.filter((step) => /^(step\s*\d+|how to\b|\d+[).\s])/i.test(step.name))
-      .length >= 2;
+    howToCandidate.filter((step) => /^(step\s*\d+|how to\b|\d+[).\s])/i.test(step.name)).length >=
+      2;
   if (looksLikeHowTo) {
     nodes.push({
       "@type": "HowTo",
@@ -590,7 +642,9 @@ export async function lookupBlogPublicDetail(
       success?: boolean;
       data?: { blog?: BlogAdminDetail };
     };
-    return payload.data?.blog ? { status: "found", blog: payload.data.blog } : { status: "missing" };
+    return payload.data?.blog
+      ? { status: "found", blog: payload.data.blog }
+      : { status: "missing" };
   } catch {
     return { status: "error" };
   }
@@ -674,7 +728,9 @@ export async function fetchBlogLlmsEntries(
 
 function blogUrl(slug: string): string {
   const clean = normalizeBlogSlug(slug);
-  return clean ? `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(clean)}` : `${BLOG_SITE_ORIGIN}/blog`;
+  return clean
+    ? `${BLOG_SITE_ORIGIN}/blog/${encodeURIComponent(clean)}`
+    : `${BLOG_SITE_ORIGIN}/blog`;
 }
 
 /** Crawlable list of posts for the prerendered /blog page. */
@@ -737,7 +793,9 @@ export function replaceLlmsBlogList(staticLlms: string, blogs: BlogLlmsEntry[]):
   const end = staticLlms.indexOf(LLMS_BLOG_LIST_END);
   if (start < 0 || end < start || !blogs.length) return staticLlms;
   const list = blogs
-    .map((blog) => `- [${blog.title}](${blogUrl(blog.slug)}) ([markdown](${blogUrl(blog.slug)}.md))`)
+    .map(
+      (blog) => `- [${blog.title}](${blogUrl(blog.slug)}) ([markdown](${blogUrl(blog.slug)}.md))`,
+    )
     .join("\n");
   return `${staticLlms.slice(0, start + LLMS_BLOG_LIST_START.length)}\n${list}\n${staticLlms.slice(end)}`;
 }
@@ -746,7 +804,12 @@ export function replaceLlmsBlogList(staticLlms: string, blogs: BlogLlmsEntry[]):
 export function buildLlmsFullTxt(staticLlms: string, blogs: BlogLlmsEntry[]): string {
   const head = replaceLlmsBlogList(staticLlms, blogs).trimEnd();
   const posts = blogs.map((blog) => {
-    const lines = [`### ${blog.title}`, "", `URL: ${blogUrl(blog.slug)}`, `Markdown: ${blogUrl(blog.slug)}.md`];
+    const lines = [
+      `### ${blog.title}`,
+      "",
+      `URL: ${blogUrl(blog.slug)}`,
+      `Markdown: ${blogUrl(blog.slug)}.md`,
+    ];
     if (blog.category) lines.push(`Category: ${blog.category}`);
     if (blog.focusKeyword) lines.push(`Topic: ${blog.focusKeyword}`);
     lines.push(`Published: ${(blog.publishedAt || blog.updatedAt).slice(0, 10)}`);
@@ -784,8 +847,15 @@ function tableRowsToMarkdown(rows: string[][]): string {
   if (!rows.length) return "";
   const width = Math.max(...rows.map((r) => r.length));
   const pad = (r: string[]) => [...r, ...Array(width - r.length).fill("")];
-  const line = (r: string[]) => `| ${pad(r).map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
-  return [line(rows[0]!), `| ${Array(width).fill("---").join(" | ")} |`, ...rows.slice(1).map(line)].join("\n");
+  const line = (r: string[]) =>
+    `| ${pad(r)
+      .map((c) => c.replace(/\|/g, "\\|"))
+      .join(" | ")} |`;
+  return [
+    line(rows[0]!),
+    `| ${Array(width).fill("---").join(" | ")} |`,
+    ...rows.slice(1).map(line),
+  ].join("\n");
 }
 
 /** Small, dependency-free HTML → Markdown for TipTap output (p, h2–h4, lists, links, img, tables). */
@@ -803,12 +873,17 @@ export function htmlToMarkdown(html: string): string {
   md = md.replace(/<img\b[^>]*>/gi, (tag) => {
     const src = tag.match(/\ssrc\s*=\s*["']([^"']+)["']/i)?.[1];
     const alt = tag.match(/\salt\s*=\s*["']([^"']*)["']/i)?.[1] ?? "";
-    return src ? `![${mdEscapeText(decodeEntities(alt))}](${absoluteSiteHref(resolveBlogMediaUrl(src) || src)})` : "";
+    return src
+      ? `![${mdEscapeText(decodeEntities(alt))}](${absoluteSiteHref(resolveBlogMediaUrl(src) || src)})`
+      : "";
   });
-  md = md.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href, inner) => {
-    const text = decodeEntities(stripHtml(inner));
-    return text ? `[${mdEscapeText(text)}](${absoluteSiteHref(href)})` : "";
-  });
+  md = md.replace(
+    /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+    (_m, href, inner) => {
+      const text = decodeEntities(stripHtml(inner));
+      return text ? `[${mdEscapeText(text)}](${absoluteSiteHref(href)})` : "";
+    },
+  );
   for (const level of [2, 3, 4] as const) {
     md = md.replace(
       new RegExp(`<h${level}\\b[^>]*>([\\s\\S]*?)<\\/h${level}>`, "gi"),
@@ -822,10 +897,15 @@ export function htmlToMarkdown(html: string): string {
     let n = 0;
     return `\n\n${inner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_li, body) => `${(n += 1)}. ${stripHtml(body)}\n`)}\n`;
   });
-  md = md.replace(/<ul\b[^>]*>([\s\S]*?)<\/ul>/gi, (_m, inner: string) =>
-    `\n\n${inner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_li, body) => `- ${stripHtml(body)}\n`)}\n`,
+  md = md.replace(
+    /<ul\b[^>]*>([\s\S]*?)<\/ul>/gi,
+    (_m, inner: string) =>
+      `\n\n${inner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_li, body) => `- ${stripHtml(body)}\n`)}\n`,
   );
-  md = md.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_m, inner) => `\n\n> ${stripHtml(inner)}\n\n`);
+  md = md.replace(
+    /<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi,
+    (_m, inner) => `\n\n> ${stripHtml(inner)}\n\n`,
+  );
   md = md.replace(/<br\s*\/?>/gi, "  \n");
   md = md.replace(/<\/(p|div|section|figure)>/gi, "\n\n");
   md = md.replace(/<[^>]+>/g, "");
@@ -859,7 +939,10 @@ export function buildBlogMarkdown(blog: BlogAdminDetail, slug: string): string {
     `author: ${yamlString(author.name)}`,
   ];
   if (author.href) front.push(`authorUrl: ${yamlString(`${BLOG_SITE_ORIGIN}${author.href}`)}`);
-  if (reviewer) front.push(`reviewedBy: ${yamlString(reviewer.name + (reviewer.credentials ? `, ${reviewer.credentials}` : ""))}`);
+  if (reviewer)
+    front.push(
+      `reviewedBy: ${yamlString(reviewer.name + (reviewer.credentials ? `, ${reviewer.credentials}` : ""))}`,
+    );
   if (blog.category?.name) front.push(`category: ${yamlString(blog.category.name)}`);
   if (blog.focusKeyword) front.push(`keywords: ${yamlString(blog.focusKeyword)}`);
   front.push("---");
@@ -869,7 +952,12 @@ export function buildBlogMarkdown(blog: BlogAdminDetail, slug: string): string {
   const cover = blogCoverUrl(blog);
   if (cover) out.push("", `![${mdEscapeText(blog.thumbnailAlt || blog.title)}](${cover})`);
   if (prepared.showToc) {
-    out.push("", "**In this article**", "", ...prepared.toc.map((item) => `- [${mdEscapeText(item.text)}](${meta.canonical}#${item.id})`));
+    out.push(
+      "",
+      "**In this article**",
+      "",
+      ...prepared.toc.map((item) => `- [${mdEscapeText(item.text)}](${meta.canonical}#${item.id})`),
+    );
   }
   for (const section of prepared.sections) {
     const { block } = section;
@@ -877,14 +965,18 @@ export function buildBlogMarkdown(blog: BlogAdminDetail, slug: string): string {
     if (block.highlightedText?.trim()) out.push("", `> **${block.highlightedText.trim()}**`);
     if (section.contentHtml) out.push("", htmlToMarkdown(section.contentHtml));
     if (block.table?.rows?.length) {
-      out.push("", tableRowsToMarkdown(block.table.rows.map((row) => row.cells.map((c) => c.content || ""))));
+      out.push(
+        "",
+        tableRowsToMarkdown(block.table.rows.map((row) => row.cells.map((c) => c.content || ""))),
+      );
     }
     for (const img of block.images || []) {
       const src = resolveBlogMediaUrl(img.url);
       if (src) out.push("", `![${mdEscapeText(img.alt || block.title || blog.title)}](${src})`);
     }
     const ctas = blockCtaLinks(block);
-    if (ctas.length) out.push("", ctas.map((cta) => `[${mdEscapeText(cta.text)}](${cta.href})`).join(" · "));
+    if (ctas.length)
+      out.push("", ctas.map((cta) => `[${mdEscapeText(cta.text)}](${cta.href})`).join(" · "));
   }
   if (prepared.faqs.length) {
     out.push("", "## Frequently Asked Questions");
