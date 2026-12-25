@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { OrganicCard } from "@/components/ui/organic-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
@@ -23,8 +21,6 @@ import {
 import { getApiToken } from "@/lib/api/client";
 import {
   apiGlReportCashFlow,
-  apiGlUpdateAllBooks,
-  glInstallHint,
   type GlCashFlowReport,
   type GlCashFlowSection,
 } from "@/lib/api/general-ledger";
@@ -147,8 +143,6 @@ export function CashFlowReport() {
   const [data, setData] = useState<GlCashFlowReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [updating, setUpdating] = useState(false);
   // Same tight day window as Day Book (cash book style).
   const [period, setPeriod] = useState<PaymentPeriod>("today");
   const [customRange, setCustomRange] = useState<CustomDateRange>({ from: "", to: "" });
@@ -202,7 +196,7 @@ export function CashFlowReport() {
     return () => {
       cancelled = true;
     };
-  }, [academicYear, activeBranchId, reloadKey, dateWindow.from, dateWindow.to, filtersReady]);
+  }, [academicYear, activeBranchId, dateWindow.from, dateWindow.to, filtersReady]);
 
   const statement = data ?? emptyReport(academicYear);
   const hasMovement = data ? reportHasMovement(data) : false;
@@ -272,26 +266,6 @@ export function CashFlowReport() {
     );
   };
 
-  const updateBooks = async () => {
-    if (updating) return;
-    if (!getApiToken()) {
-      toast.error("Sign in to update finance books");
-      return;
-    }
-    setUpdating(true);
-    try {
-      const result = await apiGlUpdateAllBooks();
-      toast.success(`Books updated · ${result.payments} receipts · ${result.disbursements} payments`);
-      setReloadKey((key) => key + 1);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update books", {
-        description: glInstallHint(),
-      });
-    } finally {
-      setUpdating(false);
-    }
-  };
-
   const clearFilters = () => {
     setPeriod("today");
     setCustomRange({ from: "", to: "" });
@@ -318,20 +292,6 @@ export function CashFlowReport() {
             onPdf={(landscape) => runExport("pdf", landscape)}
             onPrint={(landscape) => runExport("print", landscape)}
           />
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 rounded-full bg-[#0F766E] text-[11px] text-white hover:bg-[#0D9488]"
-            disabled={updating || loading}
-            onClick={() => void updateBooks()}
-          >
-            {updating ? (
-              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RotateCcw className="mr-1 h-3.5 w-3.5" />
-            )}
-            Update all books
-          </Button>
         </div>
       </div>
 
@@ -401,7 +361,7 @@ export function CashFlowReport() {
         <ReportEmpty
           message={
             loadError ??
-            `No cash or bank journals for ${periodLabel.toLowerCase()}. Post receipts and payments, or tap Update all books.`
+            `No cash or bank journals for ${periodLabel.toLowerCase()}. Post receipts and payments to see movement here.`
           }
         />
       ) : (

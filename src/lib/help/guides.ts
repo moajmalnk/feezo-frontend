@@ -663,7 +663,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         title: "Save, then share the receipt",
-        body: "Record Payment. Open the receipt to Print or PDF, or share on WhatsApp from Payment History.",
+        body: "Record Payment. Download or Print the receipt from Payment History, or share it on WhatsApp.",
         tip: "Mistake? Edit the receipt in Payment History — the student’s balance updates automatically.",
       },
     ],
@@ -1312,7 +1312,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         title: "Review inflows and outflows",
-        body: "Scan receipts and payments. Watch for wrong payment modes (Cash recorded as Bank).",
+        body: "Scan receipts and payments. Queued (held) payments appear with a Queued label. Cash totals count Cleared payments. Watch for wrong payment modes (Cash recorded as Bank).",
       },
       {
         title: "Compare system vs physical cash",
@@ -1347,7 +1347,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     id: "reconciliation",
     category: "reports",
     title: "Bank reconciliation",
-    summary: "Match Feezo bank/UPI lines to the statement until Difference equals zero.",
+    summary:
+      "Match Feezo bank/UPI lines to the statement until Adjusted Balance equals Balance as per Books.",
     minutes: 3,
     access: { kind: "finance", view: "reconciliation" },
     procedure: "monthly",
@@ -1370,11 +1371,11 @@ export const HELP_GUIDES: HelpGuide[] = [
       },
       {
         title: "Enter the statement total",
-        body: "Type the closing balance from your bank statement.",
+        body: "Type the closing balance from your bank statement. The status stays Not entered until this amount is filled in.",
       },
       {
         title: "Match until Difference = 0",
-        body: "Select matching lines. Untick items the bank has not shown yet. Investigate bank charges or unrecorded transfers until the difference is zero.",
+        body: "Select matching lines. Untick items the bank has not shown yet. Investigate bank charges or unrecorded transfers until Adjusted Balance equals Balance as per Books.",
       },
     ],
     related: ["fund-transfer", "daybook", "monthly-close"],

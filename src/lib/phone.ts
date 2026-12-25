@@ -223,3 +223,30 @@ export function nationalPlaceholder(country: string): string {
   const key = country.trim().toUpperCase();
   return PLACEHOLDER_BY_COUNTRY[key] ?? "5551234567";
 }
+
+/** `tel:` URI with international digits (avoids bare local numbers on some devices). */
+export function telHrefFromPhone(raw?: string | null): string | null {
+  const digits = toWhatsAppDigits(raw);
+  return digits ? `tel:+${digits}` : null;
+}
+
+/** `sms:` URI with international digits for the default SMS app. */
+export function smsHrefFromPhone(raw?: string | null): string | null {
+  const digits = toWhatsAppDigits(raw);
+  return digits ? `sms:+${digits}` : null;
+}
+
+/**
+ * Open tel:/sms:/mailto: links without assigning `window.location`.
+ * In PWAs, full-document navigations to those schemes can be handled by the
+ * service worker and fail as a network error.
+ */
+export function openExternalHref(href: string): void {
+  if (typeof document === "undefined" || !href.trim()) return;
+  const link = document.createElement("a");
+  link.href = href;
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}

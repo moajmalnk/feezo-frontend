@@ -76,6 +76,34 @@ const EVENT_FILTERS: { value: TenantActivityEventFilter; label: string }[] = [
   { value: "security", label: "Security" },
 ];
 
+/** Matches Super Admin activity.php event groups — applied client-side so "All events" always works. */
+const EVENT_FILTER_TYPES: Record<
+  Exclude<TenantActivityEventFilter, "all">,
+  TenantActivityEvent["event"][]
+> = {
+  logins: ["login_success"],
+  logouts: ["logout", "logout_all_devices"],
+  failed: ["login_failed"],
+  expired: ["session_expired"],
+  support: ["impersonation_start", "impersonation_end"],
+  security: [
+    "password_reset",
+    "login_failed",
+    "logout_all_devices",
+    "tenant_deactivated",
+    "tenant_activated",
+  ],
+};
+
+function filterActivityEvents(
+  events: TenantActivityEvent[],
+  filter: TenantActivityEventFilter,
+): TenantActivityEvent[] {
+  if (filter === "all") return events;
+  const allowed = new Set(EVENT_FILTER_TYPES[filter]);
+  return events.filter((e) => allowed.has(e.event));
+}
+
 const STATUS_META: Record<TenantSessionStatus, { label: string; cls: string; dot: string }> = {
   active: { label: "Online", cls: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
   idle: { label: "Signed in", cls: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
@@ -245,8 +273,8 @@ export function TenantActivityPanel({
     fetchSuperAdminTenantActivity(tenantId, {
       days,
       user: user === ALL_USERS ? undefined : user,
-      event: eventFilter,
       limit: variant === "full" ? 1000 : 300,
+      bustCache: tick > 0 ? tick : undefined,
     })
       .then((res) => {
         if (!cancelled) setData(res);
@@ -261,7 +289,7 @@ export function TenantActivityPanel({
     return () => {
       cancelled = true;
     };
-  }, [tenantId, days, user, eventFilter, variant, tick]);
+  }, [tenantId, days, user, variant, tick]);
 
   useEffect(() => setPage(0), [days, user, eventFilter]);
 
@@ -285,6 +313,13 @@ export function TenantActivityPanel({
   );
   const hasChartData = chartData.some((d) => d.logins > 0 || d.activeUsers > 0);
 
+  const timelineEvents = useMemo(
+    () => filterActivityEvents(data?.events ?? [], eventFilter),
+    [data?.events, eventFilter],
+  );
+  const timelineTotal =
+    eventFilter === "all" ? (data?.totalEvents ?? timelineEvents.length) : timelineEvents.length;
+
   const exportCsv = () => {
     if (!data) return;
     const stamp = new Date().toISOString().slice(0, 10);
@@ -293,7 +328,7 @@ export function TenantActivityPanel({
       lines.push(
         ["time", "event", "user", "email", "detail", "device", "ip"].map(csvCell).join(","),
       );
-      for (const e of data.events) {
+      for (const e of timelineEvents) {
         lines.push(
           [
             e.at,
@@ -627,7 +662,7 @@ export function TenantActivityPanel({
               [
                 ["sessions", `Sessions (${sessions.length})`],
                 ["people", `People (${data.users.length})`],
-                ["timeline", `Timeline (${data.totalEvents})`],
+                ["timeline", `Timeline (${timelineTotal})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -665,7 +700,7 @@ export function TenantActivityPanel({
               }}
             />
           )}
-          {section === "timeline" && <Timeline events={data.events} total={data.totalEvents} />}
+          {section === "timeline" && <Timeline events={timelineEvents} total={timelineTotal} />}
         </div>
       )}
     </div>

@@ -351,11 +351,48 @@ export function resolveVehicleConcessionSeed(
   );
 }
 
+export type ConcessionValidationContext = {
+  student: Pick<
+    Student,
+    "cls" | "needsBus" | "busPoint1" | "busPoint2" | "vehicleId" | "transportShift"
+  >;
+  classes: ClassConfig[];
+  feeTerms: FeeTerm[];
+  transportRoutes?: TransportRoute[];
+};
+
+/** True when a custom (non-full) concession schedule is below the standard fee. */
+export function concessionScheduleReducesFee(
+  standardTotal: number,
+  tier?: StudentConcessionFeeTier,
+): boolean {
+  if (!isConcessionTierEnabled(tier) || isFullConcessionTier(tier)) return false;
+  if (standardTotal <= 0) return false;
+  return sumFeeSchedule(tier!.feeSchedule) < standardTotal;
+}
+
+/** Shown on the concession register when a waiver has no audit reason. */
+export const MISSING_CONCESSION_REASON = "Missing reason";
+
+export function concessionReasonText(reason?: string | null): string {
+  return reason?.trim() || MISSING_CONCESSION_REASON;
+}
+
+export function isMissingConcessionReason(reason?: string | null): boolean {
+  const trimmed = reason?.trim() ?? "";
+  return !trimmed || trimmed === MISSING_CONCESSION_REASON;
+}
+
 export function validateConcessionFees(
   hasConcession: boolean,
   fees?: StudentConcessionFees,
+  context?: ConcessionValidationContext,
+  reason?: string | null,
 ): string | null {
   if (!hasConcession) return null;
+  if (!reason?.trim()) {
+    return "Enter a reason for this concession";
+  }
   const others = fees?.otherFees ?? [];
   for (const fee of others) {
     const active =
@@ -374,6 +411,31 @@ export function validateConcessionFees(
   if (!tuitionOk && !vehicleOk && !otherOk) {
     return "Enable at least one fee with an amount, or mark it as a full concession";
   }
+
+  if (context) {
+    const classConfig = resolveClassConfigForStudent(context.classes, context.student.cls);
+    if (tuitionOk && !isFullConcessionTier(fees?.tuition)) {
+      const standard = standardTuitionScheduleTotal(classConfig, context.feeTerms);
+      if (!concessionScheduleReducesFee(standard, fees?.tuition)) {
+        return standard > 0
+          ? `Tuition concession must be below the standard fee (${formatMoney(standard)}), or marked as full concession`
+          : "No discount configured for tuition — enter a lower amount, or mark it as a full concession";
+      }
+    }
+    if (vehicleOk && !isFullConcessionTier(fees?.vehicle)) {
+      const standard = standardVehicleScheduleTotal(
+        context.student,
+        classConfig,
+        context.transportRoutes ?? [],
+        context.feeTerms,
+      );
+      if (!concessionScheduleReducesFee(standard, fees?.vehicle)) {
+        return standard > 0
+          ? `Vehicle concession must be below the standard fee (${formatMoney(standard)}), or marked as full concession`
+          : "No discount configured for vehicle — enter a lower amount, or mark it as a full concession";
+      }
+    }
+  }
   return null;
 }
 
@@ -391,29 +453,68 @@ export type ConcessionReportRow = {
   concessionTuition: number;
   standardVehicle: number;
   concessionVehicle: number;
+  /** Class schedule total for Other heads named on this student's concession. */
+  standardOther: number;
+  /** Other fees billed to the student (full waivers are ₹0). */
   otherFees: number;
-  /** Class/route schedule total for heads under concession. */
+  /** Schedule total for the same heads compared in concessionTotal. */
   standardTotal: number;
-  /** Concession schedule total billed to the student. */
+  /** Concession billed total for the same heads as standardTotal. */
   concessionTotal: number;
-  /** Standard − concession (never negative). */
+  /** Tuition + vehicle + other waived amount (never negative). */
   relief: number;
 };
 
-function standardTuitionScheduleTotal(
+/** True when the row is a real waiver: relief granted, a full concession, or other-only custom fees. */
+export function concessionReportRowHasBenefit(
+  row: Pick<
+    ConcessionReportRow,
+    "relief" | "coversTuition" | "coversVehicle" | "coversOther" | "covers"
+  >,
+): boolean {
+  if (row.relief > 0) return true;
+  if (/\(full\)/.test(row.covers)) return true;
+  return row.coversOther && !row.coversTuition && !row.coversVehicle;
+}
+
+function isVehicleScheduleLabel(label: string): boolean {
+  return /vehicle|transport|bus/i.test(label);
+}
+
+function scheduleLabelKey(label: string): string {
+  return label.trim().toLowerCase();
+}
+
+export function standardTuitionScheduleTotal(
   classConfig: ClassConfig | undefined,
   feeTerms: FeeTerm[],
 ): number {
+  return tuitionScheduleTotalExcludingLabels(classConfig, feeTerms);
+}
+
+/** Class tuition/other schedule total, optionally omitting heads compared under Other. */
+function tuitionScheduleTotalExcludingLabels(
+  classConfig: ClassConfig | undefined,
+  feeTerms: FeeTerm[],
+  excludedLabels: Set<string> = new Set(),
+): number {
   if (!classConfig) return 0;
   const scheduled = withClassFeeSchedule(classConfig, feeTerms).feeSchedule.filter(
-    (line) => line.amount > 0 && !/vehicle|transport|bus/i.test(line.label),
+    (line) =>
+      line.amount > 0 &&
+      !isVehicleScheduleLabel(line.label) &&
+      !excludedLabels.has(scheduleLabelKey(line.label)),
   );
   if (scheduled.length > 0) return sumFeeSchedule(scheduled);
+  if (excludedLabels.size > 0) return 0;
   return Math.max(0, Math.round(classConfig.tuitionFeeAmount) || 0);
 }
 
-function standardVehicleScheduleTotal(
-  student: Student,
+export function standardVehicleScheduleTotal(
+  student: Pick<
+    Student,
+    "cls" | "needsBus" | "busPoint1" | "busPoint2" | "vehicleId" | "transportShift"
+  >,
   classConfig: ClassConfig | undefined,
   transportRoutes: TransportRoute[],
   feeTerms: FeeTerm[],
@@ -433,6 +534,76 @@ function standardVehicleScheduleTotal(
     return Math.max(0, Math.round(classConfig.vehicleFeeAmount) || 0);
   }
   return 0;
+}
+
+/** Class schedule amount for a named Other head (non-vehicle). */
+export function standardOtherHeadAmount(
+  classConfig: ClassConfig | undefined,
+  feeTerms: FeeTerm[],
+  label: string,
+): number {
+  const needle = scheduleLabelKey(label);
+  if (!classConfig || !needle) return 0;
+  const lines = withClassFeeSchedule(classConfig, feeTerms).feeSchedule.filter(
+    (line) =>
+      line.amount > 0 &&
+      scheduleLabelKey(line.label) === needle &&
+      !isVehicleScheduleLabel(line.label),
+  );
+  return sumFeeSchedule(lines);
+}
+
+function billedOtherFeeAmount(fee: StudentConcessionOtherFee): number {
+  return fee.fullConcession === true ? 0 : sumFeeSchedule(fee.feeSchedule);
+}
+
+/**
+ * Other-head comparison for the concession register.
+ * Matching class amounts are the standard; full waivers bill ₹0 and custom Other
+ * schedules bill the reduced rate. Extra Other fees with no class head stay out
+ * of Standard/Concession/relief and are listed separately as billed Other.
+ */
+export function otherConcessionComparison(
+  student: Student,
+  classConfig: ClassConfig | undefined,
+  feeTerms: FeeTerm[],
+): {
+  labels: Set<string>;
+  standardOther: number;
+  billedOther: number;
+  comparedOther: number;
+  relief: number;
+} {
+  const labels = new Set<string>();
+  let standardOther = 0;
+  let billedOther = 0;
+  let comparedOther = 0;
+  let relief = 0;
+  for (const fee of activeConcessionOtherFees(student)) {
+    const key = scheduleLabelKey(fee.label);
+    const billed = billedOtherFeeAmount(fee);
+    billedOther += billed;
+    const standard = standardOtherHeadAmount(classConfig, feeTerms, fee.label);
+    if (standard <= 0) continue;
+    if (key) labels.add(key);
+    standardOther += standard;
+    comparedOther += billed;
+    relief += Math.max(0, standard - billed);
+  }
+  return { labels, standardOther, billedOther, comparedOther, relief };
+}
+
+/**
+ * Other-head standard used in the Standard vs Concession comparison.
+ * Includes full and partial Other waivers that match a class schedule head.
+ */
+export function standardOtherConcessionTotal(
+  student: Student,
+  classConfig: ClassConfig | undefined,
+  feeTerms: FeeTerm[],
+  _coversTuition = false,
+): number {
+  return otherConcessionComparison(student, classConfig, feeTerms).standardOther;
 }
 
 /** Roster of active concession students with standard vs concession fee comparison. */
@@ -456,15 +627,16 @@ export function buildConcessionReportRows(input: {
     const coversOther = otherList.length > 0;
     if (!coversTuition && !coversVehicle && !coversOther) continue;
 
-    const waivedLabels = fullConcessionOtherLabels(student);
+    const otherCompare = otherConcessionComparison(student, classConfig, input.feeTerms);
+    const otherLabels = otherCompare.labels;
     const standardTuition = coversTuition
-      ? standardTuitionScheduleTotal(classConfig, input.feeTerms)
+      ? tuitionScheduleTotalExcludingLabels(classConfig, input.feeTerms, otherLabels)
       : 0;
     const concessionTuition =
       coversTuition && !isFullConcessionTier(tuitionTier)
         ? sumFeeSchedule(
             tuitionTier!.feeSchedule.filter(
-              (line) => !waivedLabels.has(line.label.trim().toLowerCase()),
+              (line) => !otherLabels.has(scheduleLabelKey(line.label)),
             ),
           )
         : 0;
@@ -475,16 +647,15 @@ export function buildConcessionReportRows(input: {
       coversVehicle && !isFullConcessionTier(vehicleTier)
         ? sumFeeSchedule(vehicleTier!.feeSchedule)
         : 0;
-    const otherFees = otherList.reduce(
-      (sum, fee) => (fee.fullConcession ? sum : sum + sumFeeSchedule(fee.feeSchedule)),
-      0,
-    );
+    const otherFees = otherCompare.billedOther;
+    const standardOther = otherCompare.standardOther;
 
-    const standardTotal = standardTuition + standardVehicle;
-    const concessionTotal = concessionTuition + concessionVehicle + otherFees;
+    const standardTotal = standardTuition + standardVehicle + standardOther;
+    const concessionTotal = concessionTuition + concessionVehicle + otherCompare.comparedOther;
     const relief =
       Math.max(0, standardTuition - concessionTuition) +
-      Math.max(0, standardVehicle - concessionVehicle);
+      Math.max(0, standardVehicle - concessionVehicle) +
+      Math.max(0, otherCompare.relief);
 
     const covers = [
       coversTuition ? (isFullConcessionTier(tuitionTier) ? "Tuition (full)" : "Tuition") : null,
@@ -498,12 +669,12 @@ export function buildConcessionReportRows(input: {
       .filter(Boolean)
       .join(" · ");
 
-    rows.push({
+    const row: ConcessionReportRow = {
       studentId: student.id,
       name: student.name,
       cls: student.cls,
       guardian: student.guardian,
-      reason: student.concessionReason?.trim() || "—",
+      reason: concessionReasonText(student.concessionReason),
       covers: covers || "—",
       coversTuition,
       coversVehicle,
@@ -512,11 +683,15 @@ export function buildConcessionReportRows(input: {
       concessionTuition,
       standardVehicle,
       concessionVehicle,
+      standardOther,
       otherFees,
       standardTotal,
       concessionTotal,
       relief,
-    });
+    };
+    if (!concessionReportRowHasBenefit(row)) continue;
+
+    rows.push(row);
   }
 
   return rows.sort((a, b) => b.relief - a.relief || a.name.localeCompare(b.name));

@@ -1,5 +1,7 @@
 /** Academic-year bounds, filtering, and student year-ledger helpers. */
 
+import { sanitizeStoredStudentDue } from "@/lib/student-due";
+
 export type StudentYearFields = {
   cls: string;
   due: number;
@@ -237,6 +239,45 @@ export function suggestNextBooksMonthKey(currentLabel: string, extraYears: strin
   return booksYearToMonthKey(year, 4);
 }
 
+/** ISO date within parsed academic-year bounds (inclusive). */
+export function isoDateWithinAcademicYear(iso: string, label: string): boolean {
+  const bounds = parseAcademicYearBounds(label);
+  if (!bounds || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return true;
+  return iso >= bounds.startDate && iso <= bounds.endDate;
+}
+
+/** Clamp YYYY-MM-DD to the active academic year when bounds are known. */
+export function clampIsoDateToAcademicYear(iso: string, label: string): string {
+  const bounds = parseAcademicYearBounds(label);
+  if (!bounds || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  if (iso < bounds.startDate) return bounds.startDate;
+  if (iso > bounds.endDate) return bounds.endDate;
+  return iso;
+}
+
+/** Default attendance day: today when in-range, otherwise the nearest boundary. */
+export function defaultIsoDateForAcademicYear(label: string, date = new Date()): string {
+  const iso = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return clampIsoDateToAcademicYear(iso, label);
+}
+
+/** Clamp YYYY-MM month key to academic-year bounds. */
+export function clampMonthKeyToAcademicYear(monthKey: string, label: string): string {
+  const bounds = parseAcademicYearBounds(label);
+  if (!bounds || !parseMonthKey(monthKey)) return monthKey;
+  const min = bounds.startDate.slice(0, 7);
+  const max = bounds.endDate.slice(0, 7);
+  if (monthKey < min) return min;
+  if (monthKey > max) return max;
+  return monthKey;
+}
+
+/** Default attendance month: current month when in-range, otherwise the nearest boundary. */
+export function defaultMonthKeyForAcademicYear(label: string, date = new Date()): string {
+  const key = booksYearToMonthKey(date.getFullYear(), date.getMonth() + 1);
+  return clampMonthKeyToAcademicYear(key, label);
+}
+
 export function academicYearCoverageCaption(label: string): string | null {
   const bounds = parseAcademicYearBounds(label);
   if (!bounds) return null;
@@ -398,7 +439,7 @@ export function upsertStudentYearFields(
         ...ledger.byStudentId,
         [studentId]: {
           cls: fields.cls,
-          due: Math.max(0, Math.round(fields.due)),
+          due: sanitizeStoredStudentDue(fields.due),
           active: fields.active,
         },
       },
@@ -519,7 +560,7 @@ export function buildLedgerFromStudents<
     if (s.deletedAt) continue;
     byStudentId[s.id] = {
       cls: s.cls,
-      due: s.due,
+      due: sanitizeStoredStudentDue(s.due),
       active: s.active !== false,
     };
   }
@@ -616,7 +657,9 @@ export function reconcileLedgersWithStudents<
       const liveIds = new Set(live.map((student) => student.id));
       const carried: Record<string, StudentYearFields> = {};
       for (const [id, fields] of Object.entries(source.byStudentId)) {
-        if (liveIds.has(id)) carried[id] = { ...fields };
+        if (liveIds.has(id)) {
+          carried[id] = { ...fields, due: sanitizeStoredStudentDue(fields.due) };
+        }
       }
       next =
         Object.keys(carried).length === 0
@@ -636,7 +679,7 @@ export function reconcileLedgersWithStudents<
     for (const s of missing) {
       byStudentId[s.id] = {
         cls: s.cls,
-        due: s.due,
+        due: sanitizeStoredStudentDue(s.due),
         active: s.active !== false,
       };
     }
@@ -662,7 +705,7 @@ export function ledgersFromYearFieldRows(
     const bucket = byYear.get(academicYear) ?? {};
     bucket[studentId] = {
       cls: typeof row.cls === "string" ? row.cls : "",
-      due: typeof row.due === "number" && Number.isFinite(row.due) ? row.due : 0,
+      due: sanitizeStoredStudentDue(row.due),
       active: row.active !== false,
     };
     byYear.set(academicYear, bucket);
@@ -694,7 +737,7 @@ export function yearFieldEntriesFromLedgers(ledgers: StudentYearLedger[]): Array
         studentId,
         academicYear: ledger.academicYear,
         cls: fields.cls,
-        due: fields.due,
+        due: sanitizeStoredStudentDue(fields.due),
         active: fields.active !== false,
       });
     }
@@ -736,7 +779,7 @@ export function applyLedgerToStudent<
   return {
     ...student,
     cls: fields.cls,
-    due: fields.due,
+    due: sanitizeStoredStudentDue(fields.due),
     active: fields.active,
   };
 }
@@ -773,7 +816,7 @@ export function syncLedgerFromActiveStudents<
   for (const s of activeStudents) {
     byStudentId[s.id] = {
       cls: s.cls,
-      due: s.due,
+      due: sanitizeStoredStudentDue(s.due),
       active: s.active !== false,
     };
   }

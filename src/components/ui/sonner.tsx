@@ -1,11 +1,22 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Toaster as Sonner } from "sonner";
 
 /**
  * Feezo toast — calm finance-grade notifications.
  * Light surface, teal status accents, 12px radius (matches product cards).
+ *
+ * Portaled to `document.body` so toasts stack above Radix Dialog/Sheet overlays
+ * (those portals are siblings of `#root`, not descendants). CSS keeps the
+ * toaster above modal overlays (z-80/90) while a form such as Collect is open.
  */
 const Toaster = ({ ...props }: React.ComponentProps<typeof Sonner>) => {
-  return (
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setBody(document.body);
+  }, []);
+
+  const toaster = (
     <Sonner
       className="toaster group"
       theme="light"
@@ -62,6 +73,9 @@ const Toaster = ({ ...props }: React.ComponentProps<typeof Sonner>) => {
       {...props}
     />
   );
+
+  if (!body) return null;
+  return createPortal(toaster, body);
 };
 
 export { Toaster };

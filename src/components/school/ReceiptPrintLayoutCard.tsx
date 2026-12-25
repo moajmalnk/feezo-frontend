@@ -36,7 +36,7 @@ function SheetPreview({ layout }: { layout: ReceiptPrintLayout }) {
   );
 }
 
-/** Settings → School: paper layout for printed / downloaded fee receipts on this device. */
+/** Settings → School: paper layout for printed fee receipts on this device. */
 export function ReceiptPrintLayoutCard() {
   const [layout, setLayout] = useState<ReceiptPrintLayout>(() => getReceiptPrintLayout());
   const [copies, setCopies] = useState(() => getReceiptPrintCopies());
@@ -129,9 +129,9 @@ export function ReceiptPrintLayoutCard() {
         <span className="text-[11.5px] text-black/45 dark:text-zinc-500">Default is 1</span>
       </div>
       <p className="mt-2 text-[11.5px] leading-snug text-black/50 dark:text-zinc-400">
-        Used for receipt print and download on this device. Print jobs send this many copies;
-        downloads and WhatsApp always send one. Landscape layouts print on A4 landscape with a
-        dashed cut line; receipts with too many fee lines for A5 fall back to A4 portrait.
+        Used for receipt printing on this device. Print jobs send this many copies. Downloads and
+        WhatsApp always send one full-page A4 receipt. Landscape layouts print on A4 landscape with
+        a dashed cut line; receipts with too many fee lines for A5 fall back to A4 portrait.
       </p>
     </div>
   );

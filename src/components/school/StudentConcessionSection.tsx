@@ -13,9 +13,13 @@ import {
   type FeeScheduleDraft,
 } from "@/components/school/FeeScheduleEditor";
 import {
+  concessionScheduleReducesFee,
   defaultConcessionTierFromClass,
   defaultConcessionTierFromRoute,
+  isConcessionTierEnabled,
   resolveVehicleConcessionSeed,
+  standardTuitionScheduleTotal,
+  standardVehicleScheduleTotal,
 } from "@/lib/student-concession-fees";
 import {
   findTransportRouteForStudent,
@@ -139,6 +143,7 @@ type StudentConcessionSectionProps = {
   busPoint1?: string;
   busPoint2?: string;
   className?: string;
+  reasonError?: boolean;
 };
 
 function TierBlock({
@@ -151,6 +156,7 @@ function TierBlock({
   draft,
   onDraftChange,
   onSeedFromDefault,
+  noDiscountWarning,
 }: {
   title: string;
   defaultSummary?: string;
@@ -161,6 +167,7 @@ function TierBlock({
   draft: FeeScheduleDraft;
   onDraftChange: (draft: FeeScheduleDraft) => void;
   onSeedFromDefault?: () => void;
+  noDiscountWarning?: string;
 }) {
   return (
     <div className="rounded-xl border border-slate-200/80 bg-white/60 p-4 dark:border-zinc-700/60 dark:bg-zinc-900/40">
@@ -213,6 +220,11 @@ function TierBlock({
               Reset from default schedule
             </Button>
           ) : null}
+          {noDiscountWarning ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100">
+              {noDiscountWarning}
+            </p>
+          ) : null}
           <FeeScheduleEditor value={draft} onChange={onDraftChange} />
         </div>
       ) : null}
@@ -230,6 +242,7 @@ export function StudentConcessionSection({
   busPoint1,
   busPoint2,
   className,
+  reasonError = false,
 }: StudentConcessionSectionProps) {
   const classSummary = useMemo(() => {
     if (!matchedClass) return undefined;
@@ -261,6 +274,33 @@ export function StudentConcessionSection({
 
   const tuitionEnabled = value.concessionFees.tuition?.enabled === true;
   const vehicleEnabled = value.concessionFees.vehicle?.enabled === true;
+  const tuitionStandard = standardTuitionScheduleTotal(matchedClass, feeTerms);
+  const vehicleStandard = useMemo(() => {
+    if (!needsBus) return 0;
+    return standardVehicleScheduleTotal(
+      {
+        cls: matchedClass?.className ?? "",
+        needsBus: true,
+        busPoint1,
+        busPoint2,
+      },
+      matchedClass,
+      transportRoutes,
+      feeTerms,
+    );
+  }, [needsBus, matchedClass, busPoint1, busPoint2, transportRoutes, feeTerms]);
+  const tuitionNoDiscount =
+    tuitionEnabled &&
+    tuitionStandard > 0 &&
+    value.concessionFees.tuition?.fullConcession !== true &&
+    isConcessionTierEnabled(value.concessionFees.tuition) &&
+    !concessionScheduleReducesFee(tuitionStandard, value.concessionFees.tuition);
+  const vehicleNoDiscount =
+    vehicleEnabled &&
+    vehicleStandard > 0 &&
+    value.concessionFees.vehicle?.fullConcession !== true &&
+    isConcessionTierEnabled(value.concessionFees.vehicle) &&
+    !concessionScheduleReducesFee(vehicleStandard, value.concessionFees.vehicle);
   const [tuitionDraft, setTuitionDraft] = useSyncedFeeDraft(value.concessionFees.tuition);
   const [vehicleDraft, setVehicleDraft] = useSyncedFeeDraft(value.concessionFees.vehicle);
   const [otherDrafts, setOtherDrafts] = useState<Record<string, FeeScheduleDraft>>({});
@@ -385,14 +425,27 @@ export function StudentConcessionSection({
         <>
           <div className="space-y-1.5">
             <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
-              Reason (optional)
+              Reason <span className="text-rose-500">*</span>
             </Label>
             <Input
               value={value.concessionReason}
               onChange={(e) => onChange({ ...value, concessionReason: e.target.value })}
               placeholder="e.g. Staff child scholarship"
-              className="h-9"
+              className={cn(
+                "h-9",
+                reasonError && "border-rose-400 focus-visible:ring-rose-400/30",
+              )}
+              required
+              aria-required="true"
+              aria-invalid={reasonError}
             />
+            {reasonError ? (
+              <p className="text-[12px] text-rose-600">Enter a reason for this concession</p>
+            ) : (
+              <p className="text-[11px] text-black/45 dark:text-zinc-500">
+                Required for the concession report audit trail
+              </p>
+            )}
           </div>
 
           <TierBlock
@@ -433,6 +486,11 @@ export function StudentConcessionSection({
               });
             }}
             onSeedFromDefault={seedTuition}
+            noDiscountWarning={
+              tuitionNoDiscount
+                ? `No discount configured. Enter a tuition amount below ${formatMoney(tuitionStandard)}, or mark full concession.`
+                : undefined
+            }
           />
 
           {needsBus ? (
@@ -500,6 +558,11 @@ export function StudentConcessionSection({
                 });
               }}
               onSeedFromDefault={seedVehicle}
+              noDiscountWarning={
+                vehicleNoDiscount
+                  ? `No discount configured. Enter a vehicle amount below ${formatMoney(vehicleStandard)}, or mark full concession.`
+                  : undefined
+              }
             />
           ) : null}
 

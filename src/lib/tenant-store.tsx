@@ -57,6 +57,7 @@ import {
   setActiveFileNames,
   type DownloadKind,
 } from "@/lib/download-names";
+import { weekdaysInMonth } from "@/lib/attendance-import";
 import { readStoredBranchPublicId, setBranchContext } from "@/lib/branch-context";
 import { normalizePermissionSet, type PermissionSet } from "@/lib/permissions";
 import {
@@ -91,6 +92,8 @@ import type { YearPlacementEntry } from "@/lib/academic-promotion";
 import { toDobIso } from "@/lib/dates";
 import type { CurrencyCode } from "@/lib/locale/currencies";
 import { useOrgCurrency, CURRENCY_TOKEN_SRC } from "@/lib/money";
+import { sanitizeStoredStudentDue } from "@/lib/student-due";
+import { staffPayrollSalaryParts } from "@/lib/staff-salary";
 
 export type { StudentYearFields, StudentYearLedger };
 export {
@@ -383,7 +386,8 @@ export function formatPayrollMonthLabel(month: string): string {
 export function staffGrossSalary(
   staff: Pick<Staff, "basicSalary" | "additionalAllowances">,
 ): number {
-  return Math.max(0, Math.round((staff.basicSalary || 0) + (staff.additionalAllowances || 0)));
+  const parts = staffPayrollSalaryParts(staff);
+  return parts.basic + parts.allowances;
 }
 
 export function getStaffAttendanceForMonth(
@@ -392,7 +396,9 @@ export function getStaffAttendanceForMonth(
 ): StaffAttendanceMonth | undefined {
   const key = month.trim();
   if (!key) return undefined;
-  return (staff.attendanceByMonth ?? []).find((row) => row.month === key);
+  const row = (staff.attendanceByMonth ?? []).find((entry) => entry.month === key);
+  if (!row) return undefined;
+  return normalizeStaffAttendanceMonth(row) ?? undefined;
 }
 
 /**
@@ -412,7 +418,12 @@ export function staffPayableSalary(
 } {
   const gross = staffGrossSalary(staff);
   const attendance = getStaffAttendanceForMonth(staff, month);
-  if (!attendance || !Number.isFinite(attendance.workingDays) || attendance.workingDays <= 0) {
+  if (
+    !attendance ||
+    !Number.isFinite(attendance.workingDays) ||
+    attendance.workingDays < 1 ||
+    attendance.workingDays > 31
+  ) {
     return { gross, payable: gross, ratio: 1, payableDays: 0 };
   }
   const paidLeave = Math.max(0, attendance.paidLeaveDays || 0);
@@ -484,6 +495,50 @@ export function totalSalaryDisbursed(history: StaffSalaryHistoryEntry[] | undefi
   return (history ?? []).reduce((sum, entry) => sum + entry.amount, 0);
 }
 
+function parseStaffAttendanceDayCount(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.round(raw);
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const n = Math.round(Number(raw.trim()));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** MySQL UNSIGNED wraps -1 to 4294967295; treat as corrupt. */
+function isPlausibleWorkingDays(value: number): boolean {
+  return value >= 1 && value <= 31;
+}
+
+function isPlausibleDayCount(value: number): boolean {
+  return value >= 0 && value <= 31;
+}
+
+/** Drop UINT32 overflow / out-of-range attendance counts instead of clamping to 31. */
+function sanitizeStaffDayCount(raw: unknown): number {
+  const parsed = parseStaffAttendanceDayCount(raw);
+  if (parsed === null || !isPlausibleDayCount(parsed)) return 0;
+  return parsed;
+}
+
+function resolveStaffWorkingDays(
+  month: string,
+  rawWorking: unknown,
+  present: number,
+  paid: number,
+  unpaid: number,
+): number {
+  const parsed = parseStaffAttendanceDayCount(rawWorking);
+  const minNeeded = Math.max(0, present + paid + unpaid);
+  const suggested = weekdaysInMonth(month);
+  let working = parsed ?? 0;
+  if (!isPlausibleWorkingDays(working)) {
+    working = Math.max(minNeeded, suggested > 0 ? suggested : 26);
+  }
+  working = Math.min(31, Math.max(1, working));
+  if (minNeeded > working) working = Math.min(31, minNeeded);
+  return working;
+}
+
 export function normalizeStaffAttendanceMonth(
   raw: Partial<StaffAttendanceMonth> | null | undefined,
 ): StaffAttendanceMonth | null {
@@ -493,23 +548,16 @@ export function normalizeStaffAttendanceMonth(
       ? raw.month.trim()
       : null;
   if (!month) return null;
-  const workingDays =
-    typeof raw.workingDays === "number" && Number.isFinite(raw.workingDays)
-      ? Math.max(0, Math.round(raw.workingDays))
-      : 0;
-  if (workingDays <= 0) return null;
-  const daysPresent =
-    typeof raw.daysPresent === "number" && Number.isFinite(raw.daysPresent)
-      ? Math.max(0, Math.round(raw.daysPresent))
-      : 0;
-  const paidLeaveDays =
-    typeof raw.paidLeaveDays === "number" && Number.isFinite(raw.paidLeaveDays)
-      ? Math.max(0, Math.round(raw.paidLeaveDays))
-      : 0;
-  const unpaidLeaveDays =
-    typeof raw.unpaidLeaveDays === "number" && Number.isFinite(raw.unpaidLeaveDays)
-      ? Math.max(0, Math.round(raw.unpaidLeaveDays))
-      : 0;
+  const daysPresent = sanitizeStaffDayCount(raw.daysPresent);
+  const paidLeaveDays = sanitizeStaffDayCount(raw.paidLeaveDays);
+  const unpaidLeaveDays = sanitizeStaffDayCount(raw.unpaidLeaveDays);
+  const workingDays = resolveStaffWorkingDays(
+    month,
+    raw.workingDays,
+    daysPresent,
+    paidLeaveDays,
+    unpaidLeaveDays,
+  );
   // Clamp so present + paid + unpaid never exceed working days.
   let present = daysPresent;
   let paid = paidLeaveDays;
@@ -912,6 +960,20 @@ export function normalizeStudentGender(raw: unknown): "M" | "F" | undefined {
   return undefined;
 }
 
+/** Directory / dashboard gender chips — always normalize before comparing to M/F. */
+export function countStudentsByGender(
+  students: ReadonlyArray<Pick<Student, "gender">>,
+): { male: number; female: number } {
+  let male = 0;
+  let female = 0;
+  for (const student of students) {
+    const gender = normalizeStudentGender(student.gender);
+    if (gender === "M") male += 1;
+    else if (gender === "F") female += 1;
+  }
+  return { male, female };
+}
+
 export function normalizeStudent(
   raw: Partial<Student> & Pick<Student, "id" | "name" | "cls" | "guardian" | "due">,
 ): Student {
@@ -924,7 +986,10 @@ export function normalizeStudent(
     name: raw.name,
     cls: raw.cls,
     guardian: raw.guardian,
-    due: typeof raw.due === "number" && Number.isFinite(raw.due) ? raw.due : 0,
+    due:
+      typeof raw.due === "number" && Number.isFinite(raw.due)
+        ? sanitizeStoredStudentDue(raw.due)
+        : 0,
     gender: normalizeStudentGender(raw.gender),
     phone: optionalTrimmedString(raw.phone),
     dob: toDobIso(optionalTrimmedString(raw.dob)),
@@ -1021,11 +1086,11 @@ export function normalizeStaff(raw: Partial<Staff> & Pick<Staff, "id" | "name">)
       : undefined,
     basicSalary:
       typeof raw.basicSalary === "number" && Number.isFinite(raw.basicSalary)
-        ? raw.basicSalary
+        ? Math.max(0, Math.round(raw.basicSalary))
         : 8000,
     additionalAllowances:
       typeof raw.additionalAllowances === "number" && Number.isFinite(raw.additionalAllowances)
-        ? raw.additionalAllowances
+        ? Math.max(0, Math.round(raw.additionalAllowances))
         : 0,
     ...(attendanceByMonth && attendanceByMonth.length ? { attendanceByMonth } : {}),
     documents: normalizeStaffDocuments(raw.documents),
@@ -1284,7 +1349,7 @@ export function resolvePaymentFeePeriod(payment: Payment): string | undefined {
 
 /** Unique fee periods on a receipt, in order. */
 export function paymentFeePeriods(payment: Payment): string[] {
-  const fromLines = (payment.feeLines ?? [])
+  const fromLines = resolvePaymentFeeLines(payment)
     .map((line) => line.feePeriod?.trim())
     .filter((p): p is string => Boolean(p));
   if (fromLines.length) {
@@ -1387,24 +1452,51 @@ export function parsePaymentFeeLinesFromNarration(narration?: string): PaymentFe
   return lines;
 }
 
+function mapPaymentFeeLine(line: PaymentFeeLine): PaymentFeeLine {
+  return {
+    description: line.description,
+    amount: Math.max(0, Math.round(line.amount) || 0),
+    feePeriodKind:
+      line.feePeriodKind ?? inferFeePeriodKind(line.feePeriod?.trim() ?? "", line.description),
+    feePeriod: line.feePeriod?.trim() ?? "",
+  };
+}
+
+function paymentFeeLinesTotal(lines: PaymentFeeLine[]): number {
+  return lines.reduce((sum, line) => sum + Math.max(0, Math.round(line.amount) || 0), 0);
+}
+
+/**
+ * Keep itemized lines aligned with the receipt total after an edit.
+ */
+function reconcilePaymentFeeLines(payment: Payment, lines: PaymentFeeLine[]): PaymentFeeLine[] {
+  const mapped = lines.map(mapPaymentFeeLine);
+  const target = Math.max(0, Math.round(payment.amount) || 0);
+  if (!mapped.length || paymentFeeLinesTotal(mapped) === target) return mapped;
+
+  const fromNarration = parsePaymentFeeLinesFromNarration(payment.narration).map(mapPaymentFeeLine);
+  if (fromNarration.length && paymentFeeLinesTotal(fromNarration) === target) {
+    return fromNarration;
+  }
+
+  if (mapped.length === 1) {
+    return [{ ...mapped[0], amount: target }];
+  }
+  return mapped;
+}
+
 export function resolvePaymentFeeLines(payment: Payment): PaymentFeeLine[] {
   if (payment.feeLines?.length) {
-    return payment.feeLines.map((line) => ({
-      description: line.description,
-      amount: Math.max(0, Math.round(line.amount) || 0),
-      feePeriodKind:
-        line.feePeriodKind ?? inferFeePeriodKind(line.feePeriod?.trim() ?? "", line.description),
-      feePeriod: line.feePeriod?.trim() ?? "",
-    }));
+    return reconcilePaymentFeeLines(payment, payment.feeLines);
   }
   const fromNarration = parsePaymentFeeLinesFromNarration(payment.narration);
-  if (fromNarration.length) return fromNarration;
+  if (fromNarration.length) return reconcilePaymentFeeLines(payment, fromNarration);
   const period = resolvePaymentFeePeriod(payment);
   if (!period) return [];
   return [
     {
       description: payment.cat,
-      amount: payment.amount,
+      amount: Math.max(0, Math.round(payment.amount) || 0),
       feePeriodKind: inferFeePeriodKind(period, payment.cat),
       feePeriod: period,
     },
@@ -2115,6 +2207,7 @@ export function backfillFeeScheduleDueDates(
   schedule: ClassFeeLine[],
   cls: Pick<ClassConfig, "billingCycle">,
   feeTerms: FeeTerm[] = [],
+  kind: FeeTermKind = "tuition",
 ): ClassFeeLine[] {
   if (schedule.length === 0 || feeTerms.length === 0) return schedule;
   const needsBackfill = schedule.some(
@@ -2123,7 +2216,7 @@ export function backfillFeeScheduleDueDates(
   if (!needsBackfill) return schedule;
 
   const mode: FeePeriodMode = cls.billingCycle === "Monthly" ? "month" : "term";
-  const periods = filterFeePeriods(feeTerms, mode, "tuition");
+  const periods = filterFeePeriods(feeTerms, mode, kind);
   if (periods.length === 0) return schedule;
 
   let installmentIndex = 0;
@@ -2683,13 +2776,25 @@ export function withRouteFeeSchedule(
     ...new Set(bothFeeSchedule.filter((l) => l.kind === "installment").map((l) => l.amount)),
   ];
   const resolvedMode = feeAmountMode === "custom" || uniqueBoth.length > 1 ? "custom" : "fixed";
+  const bothWithDates = backfillFeeScheduleDueDates(
+    bothFeeSchedule,
+    { billingCycle },
+    feeTerms,
+    "vehicle",
+  );
+  const syncShiftDates = (shift: ClassFeeLine[]): ClassFeeLine[] =>
+    shift.map((line, index) => {
+      const bothLine = bothWithDates[index];
+      if (line.kind !== "installment" || !bothLine?.dueDate) return line;
+      return { ...line, dueDate: bothLine.dueDate };
+    });
   return {
     ...route,
     billingCycle,
     feeAmountMode: resolvedMode,
-    bothFeeSchedule,
-    morningFeeSchedule,
-    eveningFeeSchedule,
+    bothFeeSchedule: bothWithDates,
+    morningFeeSchedule: syncShiftDates(morningFeeSchedule),
+    eveningFeeSchedule: syncShiftDates(eveningFeeSchedule),
   };
 }
 
@@ -3140,6 +3245,19 @@ export function vehicleDocumentValidityStatus(
   const days = daysUntilDate(validUntil, now);
   if (days === null) return null;
   return days < 0 ? "expired" : "ok";
+}
+
+/** Fleet list/detail triangle — expired docs only (soon alerts stay in Notifications). */
+export function vehicleFleetDocumentAlert(
+  vehicle: Pick<TransportVehicle, "documents">,
+  now = new Date(),
+): "expired" | null {
+  for (const doc of vehicle.documents ?? []) {
+    if (vehicleDocumentValidityStatus(doc.validUntil, now) === "expired") {
+      return "expired";
+    }
+  }
+  return null;
 }
 
 export function buildVehicleDocExpiryNotifications(
@@ -4796,14 +4914,40 @@ function normalizePayment(
   raw: Partial<Payment> & Pick<Payment, "id" | "name" | "cat" | "mode" | "amount" | "time">,
   fallbackYear: string,
 ): Payment {
-  return {
+  const payment: Payment = {
     ...raw,
     cat: normalizePaymentCategoryLabel(raw.cat ?? ""),
     academicYear:
       typeof raw.academicYear === "string" && raw.academicYear.trim()
         ? raw.academicYear.trim()
         : fallbackYear,
+    amount: Math.max(0, Math.round(Number(raw.amount) || 0)),
   };
+  const lines = resolvePaymentFeeLines(payment);
+  if (lines.length) payment.feeLines = lines;
+  return payment;
+}
+
+function normalizePayments(raw: unknown, fallbackYear: string): Payment[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((row): row is Partial<Payment> & Pick<Payment, "id" | "name" | "cat" | "mode" | "amount" | "time"> =>
+      Boolean(row && typeof row === "object"),
+    )
+    .map((row) =>
+      normalizePayment(
+        {
+          ...row,
+          id: typeof row.id === "string" ? row.id : "",
+          name: typeof row.name === "string" ? row.name : "",
+          cat: typeof row.cat === "string" ? row.cat : "",
+          mode: typeof row.mode === "string" ? row.mode : "",
+          amount: Number(row.amount) || 0,
+          time: typeof row.time === "string" ? row.time : "",
+        },
+        fallbackYear,
+      ),
+    );
 }
 
 function normalizeStudentYearLedgers(
@@ -4827,10 +4971,7 @@ function normalizeStudentYearLedgers(
           if (!fields || typeof fields !== "object") continue;
           byStudentId[id] = {
             cls: typeof fields.cls === "string" ? fields.cls : "",
-            due:
-              typeof fields.due === "number" && Number.isFinite(fields.due)
-                ? Math.max(0, Math.round(fields.due))
-                : 0,
+            due: sanitizeStoredStudentDue(fields.due),
             active: fields.active !== false,
           };
         }
@@ -5788,7 +5929,7 @@ export function TenantStoreProvider({
             )
         : [],
     );
-    setPayments(snap.payments);
+    setPayments(normalizePayments(snap.payments, snap.academicYear));
     setLeaveTypes(
       Array.isArray(snap.leaveTypes)
         ? snap.leaveTypes.map(normalizeLeaveType).filter((t): t is LeaveType => t !== null)
@@ -5904,7 +6045,7 @@ export function TenantStoreProvider({
               )
           : [],
       );
-      setPayments(data.payments);
+      setPayments(normalizePayments(data.payments, academicYearRef.current || SEED_ACADEMIC_YEAR));
       setStudentFeeBreaks(
         Array.isArray(data.studentFeeBreaks)
           ? data.studentFeeBreaks
@@ -6018,6 +6159,8 @@ export function TenantStoreProvider({
         ),
       });
       setHydrated(true);
+      // Cached campus is applied — pages must not wait on the remote bundle (attendance, etc.).
+      setBranchContentReady(true);
     } else {
       setHydrated(false);
     }
@@ -6784,7 +6927,7 @@ export function TenantStoreProvider({
       const writingOpenYear = target === academicYear;
       const roster = new Map(students.map((student) => [student.id, student]));
       const dueFor = (studentId: string) =>
-        writingOpenYear ? Math.max(0, Math.round(roster.get(studentId)?.due ?? 0)) : 0;
+        writingOpenYear ? sanitizeStoredStudentDue(roster.get(studentId)?.due ?? 0) : 0;
 
       const applyLocal = () => {
         setStudentYearLedgers((prev) => {

@@ -237,26 +237,44 @@ export function sessionPdfCreditEnabled(): boolean {
   return session.pdfCreditEnabled;
 }
 
+const PDF_CREDIT_REFRESH_TTL_MS = 15_000;
+let pdfCreditRefreshInFlight: Promise<void> | null = null;
+let pdfCreditRefreshedAt = 0;
+
 /**
  * Pull the tenant's current document-credit flag. Super Admin can change it
  * while a school tab is already open, so PDF export must not trust login time.
+ * Repeat calls within a short window reuse the in-flight or recent result so
+ * Print PDF is not blocked on another `/me` round-trip.
  */
 export async function refreshSessionPdfCredit(): Promise<void> {
   const current = readSession();
   if (!current || current.role === "super_admin") return;
-  try {
-    const me = await apiMe();
-    const latest = readSession();
-    if (!latest) return;
-    if (typeof me.pdfCreditEnabled !== "boolean" && !me.planFlags) return;
-    writeSession({
-      ...latest,
-      ...(typeof me.pdfCreditEnabled === "boolean" ? { pdfCreditEnabled: me.pdfCreditEnabled } : {}),
-      ...(me.planFlags ? { planFlags: normalizePlanFlags(me.planFlags) } : {}),
-    });
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) throw err;
+  if (pdfCreditRefreshInFlight) return pdfCreditRefreshInFlight;
+  if (pdfCreditRefreshedAt && Date.now() - pdfCreditRefreshedAt < PDF_CREDIT_REFRESH_TTL_MS) {
+    return;
   }
+
+  pdfCreditRefreshInFlight = (async () => {
+    try {
+      const me = await apiMe();
+      const latest = readSession();
+      if (!latest) return;
+      if (typeof me.pdfCreditEnabled !== "boolean" && !me.planFlags) return;
+      writeSession({
+        ...latest,
+        ...(typeof me.pdfCreditEnabled === "boolean" ? { pdfCreditEnabled: me.pdfCreditEnabled } : {}),
+        ...(me.planFlags ? { planFlags: normalizePlanFlags(me.planFlags) } : {}),
+      });
+      pdfCreditRefreshedAt = Date.now();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) throw err;
+    } finally {
+      pdfCreditRefreshInFlight = null;
+    }
+  })();
+
+  return pdfCreditRefreshInFlight;
 }
 
 /** Reads the per-tab impersonation session first, then the shared login session. */

@@ -32,6 +32,23 @@
     overflow-x: clip;
   }
 
+  /* Print jobs render in a page-sized iframe; clipped overflow cuts landscape sheets. */
+  @media print {
+    html,
+    body,
+    html.feezo-printing,
+    html.feezo-printing body {
+      max-width: none;
+      overflow: visible;
+    }
+  }
+
+  html.feezo-printing,
+  html.feezo-printing body {
+    max-width: none;
+    overflow: visible;
+  }
+
   /* Permanent scrollbar gutters only on desktop — on mobile they fight Radix
      scroll-lock (profile/account menus) and can collapse the layout width. */
   @media (min-width: 1024px) {
@@ -58,12 +75,38 @@
     overflow-y: visible !important;
     position: static !important;
     overscroll-behavior: auto !important;
+    pointer-events: auto !important;
   }
 
   body[data-scroll-locked]:has([data-feezo-modal-overlay]) {
     overflow: hidden !important;
     position: relative !important;
     overscroll-behavior: contain !important;
+    pointer-events: none !important;
+  }
+
+  /* Keep payroll register rows on screen after Role/Department filters. */
+  [data-payroll-register-table] {
+    height: auto !important;
+    max-height: none !important;
+  }
+  @media (min-width: 768px) {
+    [data-payroll-register-cards] {
+      display: none !important;
+    }
+    [data-payroll-register-table] {
+      display: block !important;
+      overflow-x: auto !important;
+      overflow-y: visible !important;
+    }
+  }
+  @media (max-width: 767px) {
+    [data-payroll-register-cards] {
+      display: block !important;
+    }
+    [data-payroll-register-table] {
+      display: none !important;
+    }
   }
   .font-mono {
     font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -1220,15 +1263,31 @@
   --tw-ring-color: rgba(255, 255, 255, 0.12);
 }
 
-/* Sonner: Feezo finance-grade toast (light card, teal accents) */
+/* Sonner: Feezo finance-grade toast (light card, teal accents).
+   Stay above Dialog/Sheet overlays (z-80/90) so copy-success toasts remain
+   visible and clickable while Collect / share forms are open.
+   Radix sets body { pointer-events: none } for modal dialogs, so toasts
+   must opt back into hit-testing. */
 [data-sonner-toaster] {
   width: auto !important;
   font-family: inherit !important;
-  z-index: 400 !important;
+  z-index: 100000 !important;
+  pointer-events: none !important;
+}
+
+[data-sonner-toast] {
+  pointer-events: auto !important;
 }
 
 body:has([data-super-admin-header]) [data-sonner-toaster][data-y-position="top"] {
   top: calc(88px + env(safe-area-inset-top)) !important;
+}
+
+/* Keep header action buttons (settings, notifications) from being clipped when nav is wide */
+@media (min-width: 1024px) {
+  [data-super-admin-header] .mobile-app-rail {
+    overflow-x: visible;
+  }
 }
 
 [data-sonner-toaster][data-x-position="center"] {

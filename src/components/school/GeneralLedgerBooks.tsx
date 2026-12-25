@@ -42,6 +42,13 @@ import { OrganicCard } from "@/components/ui/organic-card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  academicYearCoverageCaption,
+  clampIsoDateToAcademicYear,
+  defaultIsoDateForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
+} from "@/lib/academic-year";
 import { getApiToken } from "@/lib/api/client";
 import {
   apiGlChartTree,
@@ -117,6 +124,13 @@ function sortLedgersByUsage(accounts: GlAccount[], activityById: Map<string, num
     if (priB !== priA) return priB - priA;
     return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   });
+}
+
+/** Match account-statement Closing: credit-nature ledgers display credit − debit as positive. */
+function signedClosingBalance(nature: string, debit: number, credit: number): number {
+  const net = (Number(debit) || 0) - (Number(credit) || 0);
+  if (nature === "liability" || nature === "equity" || nature === "income") return -net;
+  return net;
 }
 
 function useGlUpdateAllBooks(onDone?: () => void) {
@@ -365,6 +379,7 @@ export function GlAccountStatementReport({
   const [tree, setTree] = useState<GlAccountGroup[]>([]);
   const [accounts, setAccounts] = useState<GlAccount[]>([]);
   const [activityById, setActivityById] = useState<Map<string, number>>(() => new Map());
+  const [closingById, setClosingById] = useState<Map<string, number>>(() => new Map());
   const [accountId, setAccountId] = useState<string>("");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -381,11 +396,13 @@ export function GlAccountStatementReport({
       a: GlAccount[],
       p: GlPeriod | null,
       activity: Map<string, number>,
+      closing: Map<string, number>,
     ) => {
       setTree(t.groups.length ? t.groups : defaultGlAccountGroups());
       const ordered = sortLedgersByUsage(a, activity);
       setAccounts(ordered);
       setActivityById(activity);
+      setClosingById(closing);
       setPeriod(p);
       setAccountId((prev) => {
         if (prev && ordered.some((row) => row.id === prev)) return prev;
@@ -400,6 +417,7 @@ export function GlAccountStatementReport({
       setTree(defaultGlAccountGroups());
       setAccounts([]);
       setActivityById(new Map());
+      setClosingById(new Map());
       setLoading(false);
       return;
     }
@@ -420,17 +438,18 @@ export function GlAccountStatementReport({
       ]);
 
       const activity = new Map<string, number>();
+      const closing = new Map<string, number>();
+      const natureById = new Map(a.map((acct) => [acct.id, acct.nature]));
       for (const row of tb.rows) {
-        const raw = row as GlTrialBalanceRow & {
-          turnoverDebit?: number;
-          turnoverCredit?: number;
-        };
-        const turnover = (Number(raw.turnoverDebit) || 0) + (Number(raw.turnoverCredit) || 0);
-        const closing = (Number(row.debit) || 0) + (Number(row.credit) || 0);
-        activity.set(row.accountId, turnover > 0 ? turnover : closing);
+        const turnover = (Number(row.turnoverDebit) || 0) + (Number(row.turnoverCredit) || 0);
+        const nature = natureById.get(row.accountId) || row.nature;
+        const net = signedClosingBalance(nature, row.debit, row.credit);
+        // Rank by gross movement; chips show the same net Closing as the statement.
+        activity.set(row.accountId, turnover > 0 ? turnover : Math.abs(net));
+        closing.set(row.accountId, net);
       }
 
-      applyChart(t, a, p, activity);
+      applyChart(t, a, p, activity, closing);
     } catch (e) {
       setTree(defaultGlAccountGroups());
       toast.error(e instanceof Error ? e.message : "Could not load chart of accounts");
@@ -630,7 +649,10 @@ export function GlAccountStatementReport({
                   </li>
                 ) : (
                   filteredAccounts.map((a) => {
-                    const activity = activityById.get(a.id) ?? 0;
+                    const closing =
+                      statement?.account.id === a.id
+                        ? statement.closingBalance
+                        : (closingById.get(a.id) ?? 0);
                     const isPaymentHead =
                       a.isCash ||
                       a.isBank ||
@@ -657,16 +679,23 @@ export function GlAccountStatementReport({
                               {isPaymentHead ? " · Payment book" : ""}
                             </span>
                           </span>
-                          {activity > 0 ? (
+                          {closing !== 0 ? (
                             <span
+                              title="Closing balance"
+                              aria-label={`Closing ${formatMoney(closing)}`}
                               className={cn(
-                                "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                                "shrink-0 rounded-md px-1.5 py-0.5 text-right",
                                 accountId === a.id
                                   ? "bg-[#0F766E]/15 text-[#0F766E]"
                                   : "bg-black/[0.04] text-black/55 dark:bg-white/10 dark:text-zinc-300",
                               )}
                             >
-                              {formatMoney(activity)}
+                              <span className="block text-[8px] font-semibold uppercase tracking-wider opacity-70">
+                                Closing
+                              </span>
+                              <span className="block font-mono text-[10px] font-semibold">
+                                {formatMoney(closing)}
+                              </span>
                             </span>
                           ) : null}
                         </button>
@@ -725,7 +754,7 @@ export function GlAccountStatementReport({
                     </span>
                   </div>
                 </div>
-                <div className="max-h-[360px] overflow-auto">
+                <div className="overflow-x-auto">
                   <table className="w-full text-left text-[12px]">
                     <thead className="sticky top-0 bg-[#F8FAFC] text-[10px] uppercase tracking-wider text-black/45 dark:bg-zinc-900">
                       <tr>
@@ -786,7 +815,22 @@ export function GlAccountStatementReport({
                                 : "No journals yet — tap Update all books to post Payment History"}
                           </td>
                         </tr>
-                      ) : null}
+                      ) : (
+                        <tr className="bg-[#0F766E]/8 font-semibold text-black dark:bg-teal-400/10 dark:text-zinc-50">
+                          <td className="px-3 py-2" colSpan={3}>
+                            Closing balance
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-emerald-700">
+                            {formatMoney(statement.totalDebit)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-rose-600">
+                            {formatMoney(statement.totalCredit)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {formatMoney(statement.closingBalance)}
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -980,12 +1024,16 @@ function CreateLedgerDialog({
   const [groupId, setGroupId] = useState("");
   const [opening, setOpening] = useState("");
   const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [groupError, setGroupError] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setName("");
     setOpening("");
     setGroupId(groups[0]?.id ?? "");
+    setNameError("");
+    setGroupError("");
   }, [open, groups]);
 
   const selectedGroup = groups.find((g) => g.id === groupId);
@@ -995,8 +1043,20 @@ function CreateLedgerDialog({
       toast.error("Chart of accounts is not installed on this server yet");
       return;
     }
-    if (!name.trim() || !groupId) {
-      toast.error("Enter a ledger name and choose a group");
+    const nextNameError = name.trim() ? "" : "Enter a ledger name";
+    const nextGroupError = groupId ? "" : "Choose a group";
+    setNameError(nextNameError);
+    setGroupError(nextGroupError);
+    if (nextNameError || nextGroupError) {
+      const focusId = nextNameError ? "gl-new-ledger-name" : "gl-new-ledger-group";
+      requestAnimationFrame(() => {
+        const field = document.getElementById(focusId);
+        field?.focus();
+        (document.getElementById(`${focusId}-error`) ?? field)?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
+      });
       return;
     }
     const openingAmount = Math.round(Math.abs(Number.parseFloat(opening.replace(/,/g, "")) || 0));
@@ -1033,20 +1093,63 @@ function CreateLedgerDialog({
             already sitting there.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
           <div>
-            <Label className="text-[10px] uppercase tracking-wider text-black/45">Name</Label>
+            <Label
+              htmlFor="gl-new-ledger-name"
+              className="text-[10px] uppercase tracking-wider text-black/45"
+            >
+              Name <span className="text-red-600">*</span>
+            </Label>
             <Input
+              id="gl-new-ledger-name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError("");
+              }}
               className="mt-1 h-9 rounded-xl"
               placeholder="e.g. HDFC Current, Petty cash, Fee income"
+              autoFocus
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? "gl-new-ledger-name-error" : undefined}
             />
+            {nameError ? (
+              <p
+                id="gl-new-ledger-name-error"
+                className="mt-1.5 text-[12px] text-red-600"
+                role="alert"
+              >
+                {nameError}
+              </p>
+            ) : null}
           </div>
           <div>
-            <Label className="text-[10px] uppercase tracking-wider text-black/45">Group</Label>
-            <Select value={groupId} onValueChange={setGroupId}>
-              <SelectTrigger className="mt-1 h-9 rounded-xl">
+            <Label
+              htmlFor="gl-new-ledger-group"
+              className="text-[10px] uppercase tracking-wider text-black/45"
+            >
+              Group <span className="text-red-600">*</span>
+            </Label>
+            <Select
+              value={groupId}
+              onValueChange={(value) => {
+                setGroupId(value);
+                if (groupError) setGroupError("");
+              }}
+            >
+              <SelectTrigger
+                id="gl-new-ledger-group"
+                className="mt-1 h-9 rounded-xl"
+                aria-invalid={Boolean(groupError)}
+                aria-describedby={groupError ? "gl-new-ledger-group-error" : undefined}
+              >
                 <SelectValue placeholder="Where does this belong?" />
               </SelectTrigger>
               <SelectContent>
@@ -1068,12 +1171,25 @@ function CreateLedgerDialog({
                 })}
               </SelectContent>
             </Select>
+            {groupError ? (
+              <p
+                id="gl-new-ledger-group-error"
+                className="mt-1.5 text-[12px] text-red-600"
+                role="alert"
+              >
+                {groupError}
+              </p>
+            ) : null}
           </div>
           <div>
-            <Label className="text-[10px] uppercase tracking-wider text-black/45">
+            <Label
+              htmlFor="gl-new-ledger-opening"
+              className="text-[10px] uppercase tracking-wider text-black/45"
+            >
               Opening balance
             </Label>
             <Input
+              id="gl-new-ledger-opening"
               inputMode="decimal"
               value={opening}
               onChange={(e) => setOpening(e.target.value)}
@@ -1086,25 +1202,24 @@ function CreateLedgerDialog({
                 : "Amount already in this account. Leave 0 if this starts empty."}
             </p>
           </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
-            disabled={saving || groups.length === 0}
-            onClick={() => void submit()}
-          >
-            {saving ? (
-              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="mr-1 h-3.5 w-3.5" />
-            )}
-            Save ledger
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+              disabled={saving || groups.length === 0}
+            >
+              {saving ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="mr-1 h-3.5 w-3.5" />
+              )}
+              Save ledger
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -1247,18 +1362,83 @@ function isManualJournal(j: GlJournal): boolean {
   return !j.sourceType && MANUAL_VOUCHER_TYPES.includes(j.voucherType as ManualVoucherType);
 }
 
-function journalSourceLabel(j: GlJournal): string {
+type JournalAccountRef = Pick<GlAccount, "id" | "name">;
+
+function looksLikeRawAccountId(value: string): boolean {
+  return /^AC-[A-Z0-9]+$/i.test(value.trim());
+}
+
+/** Resolve the ledger that an opening voucher was posted from. */
+function ledgerNameForAccountSource(
+  j: GlJournal,
+  accounts?: ReadonlyArray<JournalAccountRef>,
+): string | null {
+  const sourceId = (j.sourceId ?? "").trim();
+  if (sourceId) {
+    const fromChart = accounts?.find((a) => a.id === sourceId)?.name?.trim();
+    if (fromChart) return fromChart;
+    const fromLine = j.lines?.find((l) => l.accountId === sourceId)?.accountName?.trim();
+    if (fromLine) return fromLine;
+  }
+  const fromNarration = (j.narration ?? "")
+    .trim()
+    .match(/^Opening balance\s+[—–-]\s+(.+)$/i)?.[1]
+    ?.trim();
+  return fromNarration || null;
+}
+
+function journalSourceLabel(j: GlJournal, accounts?: ReadonlyArray<JournalAccountRef>): string {
   if (!j.sourceType) return "Manual";
   if (j.sourceType === "payment") return `Receipt ${j.sourceId ?? ""}`.trim();
   if (j.sourceType === "disbursement") return `Payment ${j.sourceId ?? ""}`.trim();
   if (j.sourceType === "period_close") return "Year-end close";
-  return `${j.sourceType}:${j.sourceId ?? ""}`;
+  if (j.sourceType === "account" || looksLikeRawAccountId(j.sourceId ?? "")) {
+    return ledgerNameForAccountSource(j, accounts) ?? "Manual";
+  }
+  const sourceId = (j.sourceId ?? "").trim();
+  if (!sourceId) return j.sourceType;
+  if (looksLikeRawAccountId(sourceId)) return "Manual";
+  return `${j.sourceType}:${sourceId}`;
 }
 
 function academicYearLabel(year?: string | null): string {
   const y = (year ?? "").trim();
   if (!y) return "the year";
   return /^AY\b/i.test(y) ? y : `AY ${y}`;
+}
+
+function isoDateToLocalDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y || 1970, (m || 1) - 1, d || 1);
+}
+
+function journalTodayQuickPick(academicYear: string) {
+  return [
+    {
+      label: "Today",
+      getDate: (t: Date) => isoDateToLocalDate(defaultIsoDateForAcademicYear(academicYear, t)),
+    },
+  ];
+}
+
+function journalDateAyIssue(date: string, academicYear: string): string | null {
+  if (!date) return "Pick a date";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Pick a valid date";
+  if (!academicYear.trim() || isoDateWithinAcademicYear(date, academicYear)) return null;
+  const caption = academicYearCoverageCaption(academicYear);
+  return caption
+    ? `${date} is outside the academic year (${caption}). Pick a date in that range before posting.`
+    : `${date} is outside the academic year. Pick a date in that range before posting.`;
+}
+
+function JournalDateAyWarning({ date, academicYear }: { date: string; academicYear: string }) {
+  const issue = journalDateAyIssue(date, academicYear);
+  if (!issue || issue === "Pick a date" || issue === "Pick a valid date") return null;
+  return (
+    <p role="alert" className="mt-1 text-[11px] leading-relaxed text-amber-800">
+      {issue}
+    </p>
+  );
 }
 
 const ACCOUNT_HINTS: Array<[RegExp, string]> = [
@@ -1301,7 +1481,10 @@ function isLegacyYearClose(j: GlJournal): boolean {
 }
 
 /** Plain-language "why is this here?" for entries Feezo posted automatically. */
-function explainJournal(j: GlJournal): JournalExplainer | null {
+function explainJournal(
+  j: GlJournal,
+  accounts?: ReadonlyArray<JournalAccountRef>,
+): JournalExplainer | null {
   const amount = j.totalDebit ?? 0;
   const amt = formatMoney(amount);
   const lines = j.lines ?? [];
@@ -1385,6 +1568,16 @@ function explainJournal(j: GlJournal): JournalExplainer | null {
       note: `Edit or delete payment ${ref} and this entry updates itself.`,
     };
   }
+  if (j.sourceType === "account") {
+    const ledger = journalSourceLabel(j, accounts);
+    const display = ledger === "Manual" ? "this ledger" : ledger;
+    return {
+      title: "Created automatically from a ledger opening balance",
+      summary: `Posted when ${display} was saved with an opening balance. The other side sits on the opening contra account.`,
+      example: [`${display} started with ${amt}, so the opening voucher books both sides for you.`],
+      note: "Change the opening on the ledger, or post a correcting journal, if this amount is wrong.",
+    };
+  }
   return null;
 }
 
@@ -1414,16 +1607,71 @@ function AccountHint({ name }: { name?: string | null }) {
   );
 }
 
-function journalLockReason(j: GlJournal, periodClosed: boolean): string {
+function journalLockReason(
+  j: GlJournal,
+  periodClosed: boolean,
+  accounts?: ReadonlyArray<JournalAccountRef>,
+): string {
   if (j.sourceType === "period_close")
     return "Year-end closing entry · reopen the year to reverse it";
-  if (j.sourceType) return `Posted from ${journalSourceLabel(j)} · edit or delete it there`;
+  if (j.sourceType === "account") {
+    const ledger = journalSourceLabel(j, accounts);
+    return ledger === "Manual"
+      ? "Posted from a ledger opening balance · change the opening on that ledger"
+      : `Posted from ${ledger} opening balance · change the opening on that ledger`;
+  }
+  if (j.sourceType)
+    return `Posted from ${journalSourceLabel(j, accounts)} · edit or delete it there`;
   if (j.isLocked) return "Locked voucher";
   if (periodClosed) return "Financial year is closed · reopen to change";
   return "";
 }
 
 const parseAmount = (v: string) => Number.parseInt(v.replace(/[^\d]/g, ""), 10) || 0;
+
+function journalDraftLines(j: GlJournal): DraftLine[] {
+  const draft = (j.lines ?? []).map((l) => ({
+    accountId: l.accountId,
+    debit: l.debit > 0 ? String(l.debit) : "",
+    credit: l.credit > 0 ? String(l.credit) : "",
+    description: l.description ?? "",
+  }));
+  while (draft.length < 2) draft.push(emptyDraftLine());
+  return draft;
+}
+
+/** Persistable journal compose fields — used to keep Save changes off until something actually changes. */
+function serializeJournalComposeForm(date: string, narration: string, lines: DraftLine[]): string {
+  return JSON.stringify({
+    date: String(date).slice(0, 10),
+    narration,
+    lines: lines
+      .filter((l) => l.accountId && (parseAmount(l.debit) > 0 || parseAmount(l.credit) > 0))
+      .map((l) => ({
+        accountId: l.accountId,
+        debit: parseAmount(l.debit),
+        credit: parseAmount(l.credit),
+        description: l.description.trim(),
+      })),
+  });
+}
+
+function journalComposeIsDirty(
+  journal: GlJournal | null,
+  date: string,
+  narration: string,
+  lines: DraftLine[],
+): boolean {
+  if (!journal) return false;
+  return (
+    serializeJournalComposeForm(date, narration, lines) !==
+    serializeJournalComposeForm(
+      String(journal.date).slice(0, 10),
+      journal.narration ?? "",
+      journalDraftLines(journal),
+    )
+  );
+}
 
 export function GlJournalsReport({
   onOpenSource,
@@ -1442,7 +1690,12 @@ export function GlJournalsReport({
   const [voucherType, setVoucherType] = useState<ManualVoucherType>("journal");
   const [editing, setEditing] = useState<GlJournal | null>(null);
   const [narration, setNarration] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => defaultIsoDateForAcademicYear(academicYear));
+  const composeYear = (editing?.academicYear || academicYear || "").trim();
+  const ayBounds = useMemo(() => parseAcademicYearBounds(composeYear), [composeYear]);
+  const ayDateMin = ayBounds?.startDate;
+  const ayDateMax = ayBounds?.endDate;
+  const dateQuickPicks = useMemo(() => journalTodayQuickPick(composeYear), [composeYear]);
   const [lines, setLines] = useState<DraftLine[]>([emptyDraftLine(), emptyDraftLine()]);
   const [saving, setSaving] = useState(false);
   const [period, setPeriod] = useState<GlPeriod | null>(null);
@@ -1465,7 +1718,7 @@ export function GlJournalsReport({
     try {
       const [j, a, p] = await Promise.all([
         apiGlListJournals({ academicYear: academicYear || undefined }),
-        apiGlListAccounts(true),
+        apiGlListAccounts(false),
         academicYear ? apiGlGetPeriod(academicYear).catch(() => null) : Promise.resolve(null),
       ]);
       setJournals(j);
@@ -1482,12 +1735,20 @@ export function GlJournalsReport({
     void reload();
   }, [reload]);
 
+  useEffect(() => {
+    if (!academicYear.trim() || editing) return;
+    setDate((prev) =>
+      clampIsoDateToAcademicYear(prev || defaultIsoDateForAcademicYear(academicYear), academicYear),
+    );
+  }, [academicYear, editing]);
+
   const composeAccounts = useMemo(() => {
-    if (voucherType === "contra") return accounts.filter((a) => a.isCash || a.isBank);
+    const active = accounts.filter((a) => a.active);
+    if (voucherType === "contra") return active.filter((a) => a.isCash || a.isBank);
     if (voucherType === "opening") {
-      return accounts.filter((a) => a.nature !== "income" && a.nature !== "expense");
+      return active.filter((a) => a.nature !== "income" && a.nature !== "expense");
     }
-    return accounts;
+    return active;
   }, [accounts, voucherType]);
 
   const accountName = useCallback(
@@ -1517,6 +1778,8 @@ export function GlJournalsReport({
   const hasDebit = filledLines.some((l) => parseAmount(l.debit) > 0);
   const hasCredit = filledLines.some((l) => parseAmount(l.credit) > 0);
   const composeProblem = (() => {
+    const dateIssue = journalDateAyIssue(date, composeYear);
+    if (dateIssue) return dateIssue;
     if (filledLines.length < 2) return "Add at least two lines with an account and amount";
     if (!hasDebit || !hasCredit) return "Needs at least one debit and one credit account";
     if (conflictIds.size > 0) {
@@ -1535,7 +1798,7 @@ export function GlJournalsReport({
   const resetCompose = () => {
     setEditing(null);
     setNarration("");
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(defaultIsoDateForAcademicYear(academicYear));
     setLines([emptyDraftLine(), emptyDraftLine()]);
   };
 
@@ -1564,18 +1827,12 @@ export function GlJournalsReport({
 
   const openEdit = async (j: GlJournal) => {
     if (!canModify(j)) {
-      toast.error(journalLockReason(j, periodClosed) || "This voucher cannot be edited");
+      toast.error(journalLockReason(j, periodClosed, accounts) || "This voucher cannot be edited");
       return;
     }
     const full = await loadFull(j);
     if (!full) return;
-    const draft = (full.lines ?? []).map((l) => ({
-      accountId: l.accountId,
-      debit: l.debit > 0 ? String(l.debit) : "",
-      credit: l.credit > 0 ? String(l.credit) : "",
-      description: l.description ?? "",
-    }));
-    while (draft.length < 2) draft.push(emptyDraftLine());
+    const draft = journalDraftLines(full);
     setEditing(full);
     setVoucherType(full.voucherType as ManualVoucherType);
     setDate(String(full.date).slice(0, 10));
@@ -1595,7 +1852,10 @@ export function GlJournalsReport({
     else void openView(j);
   };
 
+  const editDirty = journalComposeIsDirty(editing, date, narration, lines);
+
   const save = async () => {
+    if (editing && !editDirty) return;
     if (composeProblem) {
       toast.error(composeProblem);
       return;
@@ -1721,7 +1981,8 @@ export function GlJournalsReport({
                 <tbody className="divide-y divide-[#EFEFEF] dark:divide-white/10">
                   {journals.map((j) => {
                     const editable = canModify(j);
-                    const lockReason = journalLockReason(j, periodClosed);
+                    const lockReason = journalLockReason(j, periodClosed, accounts);
+                    const sourceLabel = journalSourceLabel(j, accounts);
                     return (
                       <tr key={j.id} className={j.isVoid ? "opacity-40" : undefined}>
                         <td className="whitespace-nowrap px-3 py-2">{j.date}</td>
@@ -1730,9 +1991,7 @@ export function GlJournalsReport({
                             type="button"
                             onClick={() => onVoucherClick(j)}
                             className="font-mono text-[#0F766E] underline-offset-2 hover:underline"
-                            title={
-                              sourceLinked(j) ? `Open ${journalSourceLabel(j)}` : "View voucher"
-                            }
+                            title={sourceLinked(j) ? `Open ${sourceLabel}` : "View voucher"}
                           >
                             {j.voucherNo}
                           </button>
@@ -1747,13 +2006,13 @@ export function GlJournalsReport({
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <span className="inline-flex cursor-help items-center gap-1 underline decoration-dotted underline-offset-2">
-                                  {journalSourceLabel(j)}
+                                  {sourceLabel}
                                   <Info className="h-3 w-3" />
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent className="max-w-[280px] text-[11.5px] leading-relaxed">
                                 <span className="block">
-                                  {explainJournal(j)?.summary ??
+                                  {explainJournal(j, accounts)?.summary ??
                                     "Posted automatically by Feezo · not entered manually"}
                                 </span>
                                 {j.sourceType === "period_close" ? (
@@ -1765,7 +2024,7 @@ export function GlJournalsReport({
                               </TooltipContent>
                             </Tooltip>
                           ) : (
-                            journalSourceLabel(j)
+                            sourceLabel
                           )}
                         </td>
                         <td className="px-3 py-2">
@@ -1871,7 +2130,7 @@ export function GlJournalsReport({
                     {viewing.date}
                     {viewing.academicYear
                       ? ` · ${academicYearLabel(viewing.academicYear)}`
-                      : ""} · {journalSourceLabel(viewing)}
+                      : ""} · {journalSourceLabel(viewing, accounts)}
                   </DialogDescription>
                 </DialogHeader>
 
@@ -1940,7 +2199,7 @@ export function GlJournalsReport({
                   </div>
 
                   {(() => {
-                    const why = explainJournal(viewing);
+                    const why = explainJournal(viewing, accounts);
                     if (!why) return null;
                     return (
                       <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-3 text-[12px] leading-relaxed text-sky-950">
@@ -1967,10 +2226,10 @@ export function GlJournalsReport({
                     );
                   })()}
 
-                  {!canModify(viewing) && journalLockReason(viewing, periodClosed) ? (
+                  {!canModify(viewing) && journalLockReason(viewing, periodClosed, accounts) ? (
                     <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
                       <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {journalLockReason(viewing, periodClosed)}
+                      {journalLockReason(viewing, periodClosed, accounts)}
                     </p>
                   ) : null}
                 </div>
@@ -2001,7 +2260,7 @@ export function GlJournalsReport({
                       onClick={() => openSource(viewing)}
                     >
                       <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open{" "}
-                      {journalSourceLabel(viewing)}
+                      {journalSourceLabel(viewing, accounts)}
                     </Button>
                   ) : (
                     <Button
@@ -2045,13 +2304,18 @@ export function GlJournalsReport({
                   <Label className="text-[10px] uppercase tracking-wider text-black/45">Date</Label>
                   <DatePicker
                     value={date}
-                    onChange={setDate}
+                    onChange={(next) =>
+                      setDate(next ? clampIsoDateToAcademicYear(next, composeYear) : next)
+                    }
                     valueFormat="iso"
                     variant="pill"
                     placeholder="Pick a date"
-                    quickPicks={[{ label: "Today", getDate: (t) => t }]}
+                    min={ayDateMin}
+                    max={ayDateMax}
+                    quickPicks={dateQuickPicks}
                     className="mt-1 h-9 w-full"
                   />
+                  <JournalDateAyWarning date={date} academicYear={composeYear} />
                 </div>
                 <div>
                   <Label className="text-[10px] uppercase tracking-wider text-black/45">
@@ -2099,7 +2363,12 @@ export function GlJournalsReport({
                         <Input
                           value={line.debit}
                           inputMode="numeric"
-                          onChange={(e) => updateLine(idx, { debit: e.target.value, credit: "" })}
+                          onChange={(e) =>
+                            updateLine(idx, {
+                              debit: e.target.value.replace(/[^0-9]/g, ""),
+                              credit: "",
+                            })
+                          }
                           placeholder="Debit"
                           className="h-9 rounded-xl font-mono text-base sm:text-[11px]"
                         />
@@ -2108,7 +2377,12 @@ export function GlJournalsReport({
                         <Input
                           value={line.credit}
                           inputMode="numeric"
-                          onChange={(e) => updateLine(idx, { credit: e.target.value, debit: "" })}
+                          onChange={(e) =>
+                            updateLine(idx, {
+                              credit: e.target.value.replace(/[^0-9]/g, ""),
+                              debit: "",
+                            })
+                          }
                           placeholder="Credit"
                           className="h-9 rounded-xl font-mono text-base sm:text-[11px]"
                         />
@@ -2196,7 +2470,7 @@ export function GlJournalsReport({
               <Button
                 type="button"
                 className="w-full rounded-full bg-[#0F172A] text-white sm:w-auto"
-                disabled={saving || Boolean(composeProblem)}
+                disabled={saving || Boolean(composeProblem) || Boolean(editing && !editDirty)}
                 onClick={() => void save()}
               >
                 {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}

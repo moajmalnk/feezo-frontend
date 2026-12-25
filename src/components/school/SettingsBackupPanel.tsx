@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { TimePicker24 } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { OrganicCard } from "@/components/ui/organic-card";
 import { SettingsResponsiveCardHeader } from "@/components/school/SettingsMobileNav";
 import {
@@ -228,8 +229,8 @@ export function SettingsBackupPanel() {
   };
 
   const savePassphrase = async () => {
-    if (passphrase.trim().length < 8) {
-      toast.error("Passphrase must be at least 8 characters");
+    if (passphrase.trim().length < PASSWORD_MIN_LENGTH) {
+      toast.error(`Passphrase must be at least ${PASSWORD_MIN_LENGTH} characters`);
       return;
     }
     setSaving(true);
@@ -646,7 +647,7 @@ export function SettingsBackupPanel() {
         </div>
         <Button
           type="button"
-          disabled={saving || passphrase.trim().length < 8}
+          disabled={saving || passphrase.trim().length < PASSWORD_MIN_LENGTH}
           onClick={() => void savePassphrase()}
           className="mt-4 h-11 w-full rounded-xl bg-[#0F766E] text-[13px] font-semibold hover:bg-[#0D9488] sm:w-auto sm:px-5"
         >

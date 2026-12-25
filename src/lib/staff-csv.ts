@@ -1,4 +1,5 @@
 import { parseCsvText } from "@/lib/student-csv";
+import { isStaffSalaryWithinMax } from "@/lib/staff-salary";
 import { DEFAULT_STAFF_DOCUMENTS, type Staff } from "@/lib/tenant-store";
 
 export type StaffCsvRow = {
@@ -85,7 +86,21 @@ function cell(cells: string[], idx: number): string {
 function parseMoney(raw: string): number | undefined {
   if (!raw.trim()) return undefined;
   const n = Number(String(raw).replace(/[^0-9.-]/g, ""));
-  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  const amount = Math.max(0, Math.round(n));
+  return isStaffSalaryWithinMax(amount) ? amount : undefined;
+}
+
+function resolvedStaffSalary(raw: string, existing: number | undefined, fallback: number): number {
+  const parsed = parseMoney(raw);
+  if (parsed !== undefined) return parsed;
+  if (!raw.trim() && existing !== undefined) return existing;
+  if (existing !== undefined && isStaffSalaryWithinMax(existing)) return existing;
+  return fallback;
+}
+
+export function staffCsvSalaryRejected(raw: string): boolean {
+  return Boolean(raw.trim()) && parseMoney(raw) === undefined;
 }
 
 function parseActive(raw: string, fallback = true): boolean {
@@ -327,8 +342,6 @@ export function staffFromCsvRow(
 ): Staff {
   const joinedAt =
     parseJoinedAt(row.joinedAt) ?? opts.existing?.joinedAt ?? new Date().toISOString().slice(0, 10);
-  const basicSalary = parseMoney(row.basicSalary);
-  const additionalAllowances = parseMoney(row.additionalAllowances);
   const active = parseActive(row.status, opts.existing?.active ?? true);
 
   if (opts.existing) {
@@ -342,8 +355,12 @@ export function staffFromCsvRow(
       phone: row.phone || opts.existing.phone,
       altPhone: row.altPhone || opts.existing.altPhone,
       guardianPhone: row.guardianPhone || opts.existing.guardianPhone,
-      basicSalary: basicSalary ?? opts.existing.basicSalary,
-      additionalAllowances: additionalAllowances ?? opts.existing.additionalAllowances,
+      basicSalary: resolvedStaffSalary(row.basicSalary, opts.existing.basicSalary, 8000),
+      additionalAllowances: resolvedStaffSalary(
+        row.additionalAllowances,
+        opts.existing.additionalAllowances,
+        0,
+      ),
     };
   }
 
@@ -357,8 +374,8 @@ export function staffFromCsvRow(
     phone: row.phone || undefined,
     altPhone: row.altPhone || undefined,
     guardianPhone: row.guardianPhone || undefined,
-    basicSalary: basicSalary ?? 8000,
-    additionalAllowances: additionalAllowances ?? 0,
+    basicSalary: resolvedStaffSalary(row.basicSalary, undefined, 8000),
+    additionalAllowances: resolvedStaffSalary(row.additionalAllowances, undefined, 0),
     documents: DEFAULT_STAFF_DOCUMENTS.map((d) => ({ ...d })),
     salaryHistory: [],
     statusHistory: [

@@ -180,7 +180,11 @@ import { SchoolLogo } from "@/components/ui/school-logo";
 import {
   academicYearCoverageCaption,
   booksRangeKeysFromLabel,
+  clampMonthKeyToAcademicYear,
   defaultClosingMonthKey,
+  defaultMonthKeyForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
   suggestNextBooksMonthKey,
 } from "@/lib/academic-year";
 import {
@@ -207,9 +211,9 @@ import {
   notifyNavPlacementChange,
   schoolInitials,
   createDefaultVehicleDocuments,
-  daysUntilDate,
   normalizeTransportVehicle,
   vehicleDocumentValidityStatus,
+  vehicleFleetDocumentAlert,
   VEHICLE_DOCUMENT_KINDS,
   VEHICLE_DOCUMENT_LABELS,
   DEFAULT_VEHICLE_NOTIFY_DAYS,
@@ -267,6 +271,7 @@ import {
   type StaffAttendanceMonth,
   type Student,
   type StudentYearLedger,
+  countStudentsByGender,
   withStudentStatusChange,
   type ThemeSettings,
   type TransportRoute,
@@ -277,11 +282,13 @@ import {
   type VehicleOwnership,
 } from "@/lib/tenant-store";
 import {
+  applyDefaultInstallmentDueDates,
   cappedInstallmentCount,
   classFeePayloadFromSource,
   classHasConfiguredSchedule,
   classScheduleLabel,
   cloneFeeScheduleFields,
+  countInstallmentLinesMissingDueDates,
   fillDueDatesFromFirst,
   routeFeePayloadFromSource,
   routeHasConfiguredSchedule,
@@ -462,14 +469,25 @@ import {
   buildPaymentVoucherWhatsApp,
   feeReminderTemplateFor,
 } from "@/lib/whatsapp-messages";
-import { formatPhoneDisplay, phoneFieldError, toWhatsAppDigits } from "@/lib/phone";
+import {
+  formatPhoneDisplay,
+  openExternalHref,
+  phoneFieldError,
+  smsHrefFromPhone,
+  telHrefFromPhone,
+  toWhatsAppDigits,
+} from "@/lib/phone";
 import {
   WhatsAppIcon,
   whatsappIconBtnClass,
   whatsappTextBtnClass,
 } from "@/components/ui/whatsapp-icon";
 import { FinanceBarCard, FinanceDonutCard } from "@/components/school/finance-charts";
-import { LocationPicker } from "@/components/school/LocationPicker";
+import {
+  hasLocationCoords,
+  LocationPicker,
+  transportMapPointErrors,
+} from "@/components/school/LocationPicker";
 import {
   BalanceSheetReport,
   BankReconciliationReport,
@@ -569,6 +587,7 @@ import {
   planClassDuplicateMerge,
   resolveClassConfigForStudent,
   splitStudentClassForCsv,
+  studentEnrolledInClassLabel,
   studentInAssignedClasses,
   STUDENT_CSV_HEADERS,
 } from "@/lib/student-csv";
@@ -584,9 +603,15 @@ import {
   normalizeStaffName,
   parseStaffCsv,
   planStaffDuplicateMerge,
+  staffCsvSalaryRejected,
   staffFromCsvRow,
 } from "@/lib/staff-csv";
+import {
+  staffDepartmentFilterOptions,
+  staffDeptMatchesFilter,
+} from "@/lib/staff-departments";
 import { salaryMonthFromDisbursementDesc, syncStaffSalaryHistoryStatus } from "@/lib/staff-payroll";
+import { workingDaysPlaceholder } from "@/lib/attendance-import";
 import {
   parseTransportRouteCsv,
   resolveTransportRouteImport,
@@ -686,6 +711,7 @@ import {
 import {
   cn,
   dashCardClass,
+  dayCountInputClass,
   glassCardClass,
   glassInsetClass,
   glassPanelClass,
@@ -694,7 +720,8 @@ import {
   type CornerSide,
   type Tone,
 } from "@/lib/utils";
-import { formatAmount, formatMoney, moneyColumnLabel, CURRENCY_TOKEN_SRC } from "@/lib/money";
+import { formatAmount, formatMoney, getOrgCurrency, moneyColumnLabel, CURRENCY_TOKEN_SRC } from "@/lib/money";
+import { currencyDefaultCountry } from "@/lib/locale/currencies";
 import { maybeRequestStoreReview } from "@/lib/store-review";
 
 type MadePayment = {
@@ -950,6 +977,9 @@ const directoryFilterLabelClass =
 /** Default page size for Students Directory list + pagination controls. */
 const STUDENTS_DIRECTORY_PAGE_SIZE = 25;
 
+/** Page size for Receive Payment → Payment History (keeps large schools responsive). */
+const PAYMENT_HISTORY_PAGE_SIZE = 25;
+
 function directoryPageNumbers(current: number, totalPages: number): Array<number | "ellipsis"> {
   if (totalPages <= 7) {
     return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -970,12 +1000,14 @@ function DirectoryListPagination({
   total,
   onPageChange,
   noun = "student",
+  ariaLabel = "Student directory pagination",
 }: {
   page: number;
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
   noun?: string;
+  ariaLabel?: string;
 }) {
   if (total <= 0) return null;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -991,7 +1023,7 @@ function DirectoryListPagination({
         "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-3.5",
       )}
       role="navigation"
-      aria-label="Student directory pagination"
+      aria-label={ariaLabel}
     >
       <p className="text-[12px] leading-snug text-slate-500 dark:text-zinc-400">
         Showing{" "}
@@ -3657,7 +3689,18 @@ function StudentsDirectoryTable({
                       accent="ink"
                       disabled={!hasPhone}
                       onClick={() => {
-                        window.location.href = `tel:${digits}`;
+                        const href = telHrefFromPhone(student.phone);
+                        if (href) openExternalHref(href);
+                      }}
+                    />
+                    <ContactAction
+                      icon={MessageSquare}
+                      label="SMS"
+                      accent="ink"
+                      disabled={!hasPhone}
+                      onClick={() => {
+                        const href = smsHrefFromPhone(student.phone);
+                        if (href) openExternalHref(href);
                       }}
                     />
                     <ContactAction
@@ -3818,7 +3861,8 @@ function StudentsDirectoryTable({
                             accent="ink"
                             disabled={!hasPhone}
                             onClick={() => {
-                              window.location.href = `tel:${digits}`;
+                              const href = telHrefFromPhone(student.phone);
+                              if (href) openExternalHref(href);
                             }}
                           />
                           <button
@@ -3839,7 +3883,8 @@ function StudentsDirectoryTable({
                             accent="ink"
                             disabled={!hasPhone}
                             onClick={() => {
-                              window.location.href = `sms:${digits}`;
+                              const href = smsHrefFromPhone(student.phone);
+                              if (href) openExternalHref(href);
                             }}
                           />
                         </div>
@@ -3880,6 +3925,7 @@ export function AdmitStudentPage() {
   const schoolName = schoolDetails.name || session?.tenantName || "your school";
   const [form, setForm] = useState<AdmitStudentForm>(() => emptyAdmitForm(defaultClass));
   const [concession, setConcession] = useState<StudentConcessionState>(emptyConcessionState);
+  const [concessionReasonError, setConcessionReasonError] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareToken, setShareToken] = useState("");
   const [shareName, setShareName] = useState("");
@@ -3890,6 +3936,16 @@ export function AdmitStudentPage() {
   const [newClassGrade, setNewClassGrade] = useState("");
   const [newClassSection, setNewClassSection] = useState("");
   const [savingClass, setSavingClass] = useState(false);
+
+  const resetAddClassFields = () => {
+    setNewClassGrade("");
+    setNewClassSection("");
+  };
+
+  const openAddClassDialog = () => {
+    resetAddClassFields();
+    setAddClassOpen(true);
+  };
 
   useEffect(() => {
     if (!defaultClass) return;
@@ -3980,11 +4036,21 @@ export function AdmitStudentPage() {
     const concessionError = validateConcessionFees(
       concession.hasConcession,
       concession.concessionFees,
+      {
+        student: { cls: form.cls },
+        classes,
+        feeTerms: activeFeeTerms,
+      },
+      concession.concessionReason,
     );
     if (concessionError) {
+      setConcessionReasonError(
+        concession.hasConcession && !concession.concessionReason.trim(),
+      );
       toast.error(concessionError);
       return null;
     }
+    setConcessionReasonError(false);
     // Always mint past the highest existing STU-* id — the old STU-28* offset reused
     // STU-2900 once the roster grew past that band, so admits overwrote instead of adding.
     const id = nextPrefixedId(
@@ -4075,25 +4141,29 @@ export function AdmitStudentPage() {
     e.preventDefault();
     const newStu = createStudent();
     if (!newStu?.shareToken) return;
-    void (async () => {
-      let saved: Student;
-      try {
-        saved = await persistAdmitted(newStu);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Could not save the parent link");
-        return;
-      }
-      setAdmittedId(saved.id);
-      setShareToken(saved.shareToken ?? newStu.shareToken ?? "");
-      setShareName(saved.name);
-      setSharePhone(saved.phone ?? "");
-      setShareGuardian(saved.guardian);
-      setShareOpen(true);
-      toast.success(`${saved.name} admitted`, {
-        description: `${saved.id} · collection link ready for parents`,
-        position: "top-center",
+    setAdmittedId(newStu.id);
+    setShareToken(newStu.shareToken);
+    setShareName(newStu.name);
+    setSharePhone(newStu.phone ?? "");
+    setShareGuardian(newStu.guardian);
+    setShareOpen(true);
+    toast.success(`${newStu.name} admitted`, {
+      description: `${newStu.id} · collection link ready for parents`,
+      position: "top-center",
+    });
+    void persistAdmitted(newStu)
+      .then((saved) => {
+        setAdmittedId(saved.id);
+        setShareToken(saved.shareToken ?? newStu.shareToken ?? "");
+        setShareName(saved.name);
+        setSharePhone(saved.phone ?? "");
+        setShareGuardian(saved.guardian);
+      })
+      .catch((err) => {
+        toast.error(err instanceof Error ? err.message : "Could not sync student to server", {
+          description: "The link may not work until you try again.",
+        });
       });
-    })();
   };
 
   return (
@@ -4135,12 +4205,8 @@ export function AdmitStudentPage() {
               value={form.cls}
               onValueChange={(cls) => setForm({ ...form, cls })}
               options={classSelectOptions(classes, form.cls)}
-              placeholder="Select class"
-              onAddNew={() => {
-                setNewClassGrade("");
-                setNewClassSection("");
-                setAddClassOpen(true);
-              }}
+                  placeholder="Select class"
+              onAddNew={openAddClassDialog}
               addNewLabel="Add new class"
             />
           </div>
@@ -4173,10 +4239,14 @@ export function AdmitStudentPage() {
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-zinc-700/60 dark:bg-zinc-900/30">
             <StudentConcessionSection
               value={concession}
-              onChange={setConcession}
+              onChange={(next) => {
+                setConcession(next);
+                if (next.concessionReason.trim()) setConcessionReasonError(false);
+              }}
               matchedClass={matchedAdmitClass}
               feeTerms={activeFeeTerms}
               needsBus={false}
+              reasonError={concessionReasonError}
             />
           </div>
 
@@ -4218,8 +4288,7 @@ export function AdmitStudentPage() {
         open={addClassOpen}
         onOpenChange={(open) => {
           setAddClassOpen(open);
-          setNewClassGrade("");
-          setNewClassSection("");
+          resetAddClassFields();
         }}
       >
         <DialogContent className="max-w-sm rounded-xl">
@@ -5107,12 +5176,7 @@ export function StudentsLedger() {
   };
 
   const analytics = useMemo(() => {
-    let male = 0;
-    let female = 0;
-    for (const student of directoryStudents) {
-      if (student.gender === "M") male += 1;
-      else if (student.gender === "F") female += 1;
-    }
+    const { male, female } = countStudentsByGender(directoryStudents);
     return {
       paid: feeTotals.paidCount,
       overdue: feeTotals.overdueCount,
@@ -5664,7 +5728,7 @@ export function StudentsLedger() {
       />
     ) : undefined;
 
-  if (!hydrated || !branchContentReady || booksOpening) {
+  if (!hydrated || !branchContentReady) {
     return (
       <TenantDirectorySkeleton
         label={booksOpening ? `Opening ${booksOpening} books` : "Loading students directory"}
@@ -5674,6 +5738,14 @@ export function StudentsLedger() {
 
   if (activeStudent) {
     return <StudentProfileDetail student={activeStudent} onBack={closeStudent} />;
+  }
+
+  if (booksOpening) {
+    return (
+      <TenantDirectorySkeleton
+        label={`Opening ${booksOpening} books`}
+      />
+    );
   }
 
   return (
@@ -5915,7 +5987,12 @@ export function StudentsLedger() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className={directoryToolbarBtn} disabled={importing}>
+                  <button
+                    type="button"
+                    className={directoryToolbarBtn}
+                    disabled={importing}
+                    onPointerDown={(event) => event.preventDefault()}
+                  >
                     <ArrowUpFromLine className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate xl:hidden">Data</span>
                     <span className="hidden truncate xl:inline">Import / Export</span>
@@ -6089,7 +6166,9 @@ export function StudentsLedger() {
             ref={fileInputRef}
             type="file"
             accept={SPREADSHEET_ACCEPT}
-            className="hidden"
+            tabIndex={-1}
+            aria-hidden
+            className="pointer-events-none fixed -left-[9999px] top-0 h-px w-px opacity-0"
             onChange={handleImport}
           />
 
@@ -6458,6 +6537,54 @@ function isTeachingStaff(member: Staff): boolean {
   return (member.role ?? "").toLowerCase().includes("teacher");
 }
 
+type RecruitFieldErrors = {
+  name?: string;
+  role?: string;
+  dept?: string;
+  phone?: string;
+  altPhone?: string;
+  guardianPhone?: string;
+};
+
+type RecruitFormFields = {
+  name: string;
+  role: string;
+  dept: string;
+  phone: string;
+  altPhone: string;
+  guardianPhone: string;
+};
+
+const recruitFieldErrorClass =
+  "border-[#FECACA] focus-visible:ring-[#EF4444] dark:border-red-900/50";
+
+function buildRecruitFieldErrors(form: RecruitFormFields): RecruitFieldErrors {
+  return {
+    name: form.name.trim() ? undefined : "Enter full name",
+    role: form.role.trim() ? undefined : "Select a role",
+    dept: form.dept.trim() ? undefined : "Select a department",
+    phone: phoneFieldError(form.phone, { required: true, label: "phone number" }) ?? undefined,
+    altPhone: phoneFieldError(form.altPhone, { label: "alternative number" }) ?? undefined,
+    guardianPhone:
+      phoneFieldError(form.guardianPhone, { label: "guardian number" }) ?? undefined,
+  };
+}
+
+function firstRecruitFieldError(errors: RecruitFieldErrors): string | undefined {
+  return (
+    errors.name ??
+    errors.role ??
+    errors.dept ??
+    errors.phone ??
+    errors.altPhone ??
+    errors.guardianPhone
+  );
+}
+
+function recruitFieldErrorsActive(errors: RecruitFieldErrors): boolean {
+  return Boolean(firstRecruitFieldError(errors));
+}
+
 export function StaffRoster() {
   const {
     staff,
@@ -6515,11 +6642,7 @@ export function StaffRoster() {
     guardianPhone: "",
     photoUrl: "",
   });
-  const [recruitPhoneErrors, setRecruitPhoneErrors] = useState<{
-    phone?: string;
-    altPhone?: string;
-    guardianPhone?: string;
-  }>({});
+  const [recruitFieldErrors, setRecruitFieldErrors] = useState<RecruitFieldErrors>({});
   const [recruitCropSrc, setRecruitCropSrc] = useState<string | null>(null);
   const recruitPhotoRef = useRef<HTMLInputElement>(null);
   const staffImportRef = useRef<HTMLInputElement>(null);
@@ -6560,18 +6683,15 @@ export function StaffRoster() {
     [activeStaffViewId, liveStaff],
   );
 
-  const departmentOptions = useMemo(() => {
-    const fromStaff = liveStaff.map((s) => s.dept).filter((d): d is string => Boolean(d?.trim()));
-    const fromConfig = departments
-      .map((d) => d.name)
-      .filter((d): d is string => Boolean(d?.trim()));
-    return Array.from(new Set([...fromConfig, ...fromStaff])).sort((a, b) => a.localeCompare(b));
-  }, [departments, liveStaff]);
+  const departmentOptions = useMemo(
+    () => staffDepartmentFilterOptions(departments, liveStaff),
+    [departments, liveStaff],
+  );
 
   const filteredStaff = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return liveStaff.filter((member) => {
-      const matchesDept = deptFilter === "all" || member.dept === deptFilter;
+      const matchesDept = staffDeptMatchesFilter(member.dept, deptFilter);
       const matchesStatus =
         statusFilter === "all" || (statusFilter === "active" ? member.active : !member.active);
       if (!matchesDept || !matchesStatus) return false;
@@ -6593,7 +6713,6 @@ export function StaffRoster() {
 
   const staffDuplicateExtras = useMemo(() => countStaffDuplicateExtras(liveStaff), [liveStaff]);
 
-  const staffFiltersActive = deptFilter !== "all" || statusFilter !== "all";
 
   useEffect(() => {
     setSelectedIds((prev) => {
@@ -7009,21 +7128,11 @@ export function StaffRoster() {
 
   const handleRecruit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.role.trim()) {
-      toast.error("Name and role are required");
-      return;
-    }
-    const nextPhoneErrors = {
-      phone: phoneFieldError(form.phone, { required: true, label: "phone number" }) ?? undefined,
-      altPhone:
-        phoneFieldError(form.altPhone, { label: "alternative number" }) ?? undefined,
-      guardianPhone:
-        phoneFieldError(form.guardianPhone, { label: "guardian number" }) ?? undefined,
-    };
-    setRecruitPhoneErrors(nextPhoneErrors);
-    if (nextPhoneErrors.phone || nextPhoneErrors.altPhone || nextPhoneErrors.guardianPhone) {
-      toast.error("Fix the phone number fields", {
-        description: nextPhoneErrors.phone || nextPhoneErrors.altPhone || nextPhoneErrors.guardianPhone,
+    const nextFieldErrors = buildRecruitFieldErrors(form);
+    setRecruitFieldErrors(nextFieldErrors);
+    if (recruitFieldErrorsActive(nextFieldErrors)) {
+      toast.error("Complete all required fields", {
+        description: firstRecruitFieldError(nextFieldErrors),
       });
       return;
     }
@@ -7079,7 +7188,7 @@ export function StaffRoster() {
       guardianPhone: "",
       photoUrl: "",
     });
-    setRecruitPhoneErrors({});
+    setRecruitFieldErrors({});
     setOpen(false);
   };
 
@@ -7211,6 +7320,7 @@ export function StaffRoster() {
           const restoredIds = new Set<string>();
           const recycleTwinIds = new Set<string>();
           let alreadyOnRoster = 0;
+          let rejectedSalaryCells = 0;
 
           const poolForMatch = () => [
             ...live.filter((s) => !recycleTwinIds.has(s.id)),
@@ -7219,6 +7329,8 @@ export function StaffRoster() {
           ];
 
           for (const row of parsed.rows) {
+            if (staffCsvSalaryRejected(row.basicSalary)) rejectedSalaryCells += 1;
+            if (staffCsvSalaryRejected(row.additionalAllowances)) rejectedSalaryCells += 1;
             const idCell = row.id.trim();
             const existingById = idCell ? byId.get(idCell.toLowerCase()) : undefined;
 
@@ -7358,6 +7470,9 @@ export function StaffRoster() {
                 : null,
             recycleTwinIds.size
               ? `${recycleTwinIds.size} duplicate${recycleTwinIds.size === 1 ? "" : "s"} moved to Recycle`
+              : null,
+            rejectedSalaryCells > 0
+              ? `${rejectedSalaryCells} salary value${rejectedSalaryCells === 1 ? "" : "s"} above the monthly maximum ignored`
               : null,
             syncFailed > 0 ? `${syncFailed} sync failed` : null,
           ].filter(Boolean);
@@ -7704,68 +7819,6 @@ export function StaffRoster() {
                   </span>
                 </button>
               )}
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(
-                      directoryToolbarBtn,
-                      "relative",
-                      staffFiltersActive &&
-                        "border-[#99F6E4] bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]",
-                    )}
-                  >
-                    <Filter className="h-3.5 w-3.5 shrink-0" />
-                    <span>Filter</span>
-                    {staffFiltersActive && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#0F766E] ring-2 ring-white dark:ring-zinc-950" />
-                    )}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  sideOffset={8}
-                  collisionPadding={12}
-                  className="z-[250] w-56 rounded-lg border-[#E5E5E5] bg-white p-2 shadow-[0_16px_48px_-12px_rgba(0,0,0,0.22)]"
-                >
-                  <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-black/45">
-                    Department
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={deptFilter} onValueChange={setDeptFilter}>
-                    <DropdownMenuRadioItem value="all" className="rounded-xl text-[13px]">
-                      All departments
-                    </DropdownMenuRadioItem>
-                    {departmentOptions.map((dept) => (
-                      <DropdownMenuRadioItem
-                        key={dept}
-                        value={dept}
-                        className="rounded-xl text-[13px]"
-                      >
-                        {dept}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator className="my-2" />
-                  <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-black/45">
-                    Status
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={statusFilter}
-                    onValueChange={(value) => setStatusFilter(value as StaffStatusFilter)}
-                  >
-                    <DropdownMenuRadioItem value="all" className="rounded-xl text-[13px]">
-                      All statuses
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="active" className="rounded-xl text-[13px]">
-                      Active
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="inactive" className="rounded-xl text-[13px]">
-                      Inactive
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -8371,7 +8424,7 @@ export function StaffRoster() {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setRecruitPhoneErrors({});
+          if (!next) setRecruitFieldErrors({});
         }}
       >
         <DialogContent className="flex max-h-[min(90dvh,calc(100dvh-1.5rem))] w-[calc(100%-1.5rem)] max-w-md flex-col gap-0 overflow-hidden rounded-xl border border-[#E5E5E5] bg-white p-0 sm:max-w-md">
@@ -8435,10 +8488,21 @@ export function StaffRoster() {
                 </Label>
                 <Input
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    setForm({ ...form, name });
+                    if (recruitFieldErrors.name) {
+                      setRecruitFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                  }}
                   placeholder="e.g. Sneha Pillai"
                   autoFocus
+                  aria-invalid={Boolean(recruitFieldErrors.name)}
+                  className={recruitFieldErrors.name ? recruitFieldErrorClass : undefined}
                 />
+                {recruitFieldErrors.name ? (
+                  <p className="text-[11px] font-medium text-[#DC2626]">{recruitFieldErrors.name}</p>
+                ) : null}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
@@ -8446,12 +8510,21 @@ export function StaffRoster() {
                 </Label>
                 <FieldSelect
                   value={form.role}
-                  onValueChange={(role) => setForm({ ...form, role })}
+                  onValueChange={(role) => {
+                    setForm({ ...form, role });
+                    if (recruitFieldErrors.role) {
+                      setRecruitFieldErrors((prev) => ({ ...prev, role: undefined }));
+                    }
+                  }}
                   options={roles.map((r) => ({ value: r.title, label: r.title }))}
                   placeholder="Select or add a role"
                   onAddNew={() => setCreateRoleOpen(true)}
                   addNewLabel="Add new role"
+                  triggerClassName={recruitFieldErrors.role ? recruitFieldErrorClass : undefined}
                 />
+                {recruitFieldErrors.role ? (
+                  <p className="text-[11px] font-medium text-[#DC2626]">{recruitFieldErrors.role}</p>
+                ) : null}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -8460,12 +8533,21 @@ export function StaffRoster() {
                   </Label>
                   <FieldSelect
                     value={form.dept}
-                    onValueChange={(dept) => setForm({ ...form, dept })}
+                    onValueChange={(dept) => {
+                      setForm({ ...form, dept });
+                      if (recruitFieldErrors.dept) {
+                        setRecruitFieldErrors((prev) => ({ ...prev, dept: undefined }));
+                      }
+                    }}
                     options={departments.map((d) => ({ value: d.name, label: d.name }))}
                     placeholder="Select or add a department"
                     onAddNew={() => setCreateDeptOpen(true)}
                     addNewLabel="Add new department"
+                    triggerClassName={recruitFieldErrors.dept ? recruitFieldErrorClass : undefined}
                   />
+                  {recruitFieldErrors.dept ? (
+                    <p className="text-[11px] font-medium text-[#DC2626]">{recruitFieldErrors.dept}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
@@ -8487,24 +8569,16 @@ export function StaffRoster() {
                   value={form.phone}
                   onChange={(phone) => {
                     setForm({ ...form, phone });
-                    if (recruitPhoneErrors.phone) {
-                      setRecruitPhoneErrors((prev) => ({ ...prev, phone: undefined }));
+                    if (recruitFieldErrors.phone) {
+                      setRecruitFieldErrors((prev) => ({ ...prev, phone: undefined }));
                     }
                   }}
-                  inputClassName={
-                    recruitPhoneErrors.phone
-                      ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                      : undefined
-                  }
-                  triggerClassName={
-                    recruitPhoneErrors.phone
-                      ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                      : undefined
-                  }
+                  inputClassName={recruitFieldErrors.phone ? recruitFieldErrorClass : undefined}
+                  triggerClassName={recruitFieldErrors.phone ? recruitFieldErrorClass : undefined}
                 />
-                {recruitPhoneErrors.phone ? (
+                {recruitFieldErrors.phone ? (
                   <p className="text-[11px] font-medium text-[#DC2626]">
-                    {recruitPhoneErrors.phone}
+                    {recruitFieldErrors.phone}
                   </p>
                 ) : null}
               </div>
@@ -8520,24 +8594,18 @@ export function StaffRoster() {
                     value={form.altPhone}
                     onChange={(altPhone) => {
                       setForm({ ...form, altPhone });
-                      if (recruitPhoneErrors.altPhone) {
-                        setRecruitPhoneErrors((prev) => ({ ...prev, altPhone: undefined }));
+                      if (recruitFieldErrors.altPhone) {
+                        setRecruitFieldErrors((prev) => ({ ...prev, altPhone: undefined }));
                       }
                     }}
-                    inputClassName={
-                      recruitPhoneErrors.altPhone
-                        ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                        : undefined
-                    }
+                    inputClassName={recruitFieldErrors.altPhone ? recruitFieldErrorClass : undefined}
                     triggerClassName={
-                      recruitPhoneErrors.altPhone
-                        ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                        : undefined
+                      recruitFieldErrors.altPhone ? recruitFieldErrorClass : undefined
                     }
                   />
-                  {recruitPhoneErrors.altPhone ? (
+                  {recruitFieldErrors.altPhone ? (
                     <p className="text-[11px] font-medium text-[#DC2626]">
-                      {recruitPhoneErrors.altPhone}
+                      {recruitFieldErrors.altPhone}
                     </p>
                   ) : null}
                 </div>
@@ -8552,27 +8620,23 @@ export function StaffRoster() {
                     value={form.guardianPhone}
                     onChange={(guardianPhone) => {
                       setForm({ ...form, guardianPhone });
-                      if (recruitPhoneErrors.guardianPhone) {
-                        setRecruitPhoneErrors((prev) => ({
+                      if (recruitFieldErrors.guardianPhone) {
+                        setRecruitFieldErrors((prev) => ({
                           ...prev,
                           guardianPhone: undefined,
                         }));
                       }
                     }}
                     inputClassName={
-                      recruitPhoneErrors.guardianPhone
-                        ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                        : undefined
+                      recruitFieldErrors.guardianPhone ? recruitFieldErrorClass : undefined
                     }
                     triggerClassName={
-                      recruitPhoneErrors.guardianPhone
-                        ? "border-[#FECACA] focus-visible:ring-[#EF4444]"
-                        : undefined
+                      recruitFieldErrors.guardianPhone ? recruitFieldErrorClass : undefined
                     }
                   />
-                  {recruitPhoneErrors.guardianPhone ? (
+                  {recruitFieldErrors.guardianPhone ? (
                     <p className="text-[11px] font-medium text-[#DC2626]">
-                      {recruitPhoneErrors.guardianPhone}
+                      {recruitFieldErrors.guardianPhone}
                     </p>
                   ) : null}
                 </div>
@@ -8772,7 +8836,7 @@ export function FinanceModule({ view = "overview" }: { view?: "overview" | Finan
 
   if (view === "salary") {
     return (
-      <div className="flex w-full flex-1 flex-col space-y-4 sm:space-y-5">
+      <div className="h-auto w-full min-h-min space-y-4 sm:space-y-5">
         <SalaryReport />
       </div>
     );
@@ -9468,7 +9532,7 @@ function FinanceOverview({
         description: err instanceof Error ? err.message : "Delete failed",
       }),
     );
-    toast.error(`Receipt ${pendingDeletePayment.id} deleted`);
+    toast.success(`Receipt ${pendingDeletePayment.id} deleted`);
     setPendingDeletePayment(null);
   };
 
@@ -10255,6 +10319,63 @@ function FieldLabel({ children, className }: { children: React.ReactNode; classN
   );
 }
 
+const receiveContactErrorClass =
+  "border-[#FECACA] focus-visible:ring-[#EF4444] dark:border-red-900/50";
+
+function receiveContactNumberError(raw?: string | null): string | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return null;
+  if (!/^\+?[\d\s()-]+$/.test(trimmed)) return "Enter a valid contact number";
+  return phoneFieldError(trimmed, {
+    label: "contact number",
+    fallbackCountry: currencyDefaultCountry(getOrgCurrency()),
+  });
+}
+
+function ReceiveContactNumberField({
+  value,
+  onChange,
+  error,
+  onErrorChange,
+}: {
+  value: string;
+  onChange: (phone: string) => void;
+  error: string | null;
+  onErrorChange: (error: string | null) => void;
+}) {
+  const errorId = "receive-contact-number-error";
+  return (
+    <>
+      <FieldLabel>Contact Number</FieldLabel>
+      <Input
+        value={value}
+        onChange={(e) => {
+          const next = e.target.value;
+          onChange(next);
+          onErrorChange(receiveContactNumberError(next));
+        }}
+        onBlur={(e) => onErrorChange(receiveContactNumberError(e.target.value))}
+        placeholder="Phone number"
+        inputMode="tel"
+        autoComplete="tel"
+        aria-label="Contact number"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        className={cn("h-11 sm:h-10", error && receiveContactErrorClass)}
+      />
+      {error ? (
+        <p
+          id={errorId}
+          className="mt-1 text-[11px] font-medium text-[#DC2626]"
+          role="alert"
+        >
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 function categorySuggestsExternal(category: string) {
   const lower = category.toLowerCase();
   return (
@@ -10392,11 +10513,11 @@ function feeLineCategoryLabel(item: FeeLineItem) {
 function createFeeLineItem(partial?: Partial<FeeLineItem>): FeeLineItem {
   return {
     id: newFeeLineId(),
-    description: "Tuition Fee",
+    description: "",
     customDescription: "",
     amount: "",
     feePeriodKind: "month",
-    feePeriod: currentFeeMonth(),
+    feePeriod: "",
     ...partial,
   };
 }
@@ -10434,6 +10555,7 @@ function feePeriodChoices(
   matchedRoute?: TransportRoute,
   breakCtx?: FeeBreakPeriodContext,
 ): { value: string; label: string; kind: FeePeriodKind; period: string }[] {
+  if (!description.trim()) return [];
   const termKind = categoryFeeTermKind(description);
   const oneTimeLine = matchClassOneTimeFeeLine(matchedClass, description, feeTerms);
   if (oneTimeLine) {
@@ -10671,6 +10793,9 @@ function defaultFeePeriod(
     breakCtx?: FeeBreakPeriodContext;
   },
 ): { feePeriodKind: FeePeriodKind; feePeriod: string } {
+  if (!description.trim()) {
+    return { feePeriodKind: "month", feePeriod: "" };
+  }
   const choices = feePeriodChoices(
     feeTerms,
     description,
@@ -10835,13 +10960,14 @@ function feePeriodChoiceValue(kind: FeePeriodKind, period: string) {
 
 function selectedPeriodValuesForDescription(items: FeeLineItem[], description: string) {
   return items
-    .filter((item) => item.description === description)
+    .filter((item) => item.description === description && item.feePeriod.trim())
     .map((item) => feePeriodChoiceValue(item.feePeriodKind, item.feePeriod));
 }
 
 function isPrimaryFeeLineForDescription(items: FeeLineItem[], itemId: string) {
   const item = items.find((line) => line.id === itemId);
   if (!item) return false;
+  if (!item.description.trim()) return true;
   return items.find((line) => line.description === item.description)?.id === itemId;
 }
 
@@ -11205,6 +11331,30 @@ function parseStoredReceiptNarration(raw?: string): {
   return { note: leftover.join(" · "), breakdown, bankSplit, cashSplit };
 }
 
+function formatPaymentHistoryNarration(payment: Payment): string {
+  const parsed = parseStoredReceiptNarration(payment.narration);
+  const hadBreakdown =
+    parsed.breakdown.length > 0 || /^Fee breakdown:/i.test(payment.narration ?? "");
+  if (!hadBreakdown) return parsed.note || payment.narration || "";
+
+  const lines = resolvePaymentFeeLines(payment);
+  const breakdown = lines.length
+    ? `Fee breakdown: ${lines
+        .map((line) => {
+          const amount = formatMoney(line.amount);
+          return line.feePeriod
+            ? `${line.description} (${line.feePeriod}) ${amount}`
+            : `${line.description} ${amount}`;
+        })
+        .join(" · ")}`
+    : "";
+  const splits =
+    parsed.bankSplit || parsed.cashSplit
+      ? `Bank ${formatMoney(Number(parsed.bankSplit) || 0)} · Cash ${formatMoney(Number(parsed.cashSplit) || 0)}`
+      : "";
+  return [parsed.note, breakdown, splits].filter(Boolean).join(" · ") || payment.narration || "";
+}
+
 function ReceiptDetailsDialog({
   payment,
   academicYear,
@@ -11218,8 +11368,8 @@ function ReceiptDetailsDialog({
   payment: Payment | null;
   academicYear: string;
   onClose: () => void;
-  onPrint: (payment: Payment) => void;
-  onDownload: (payment: Payment) => void;
+  onPrint?: (payment: Payment) => void;
+  onDownload?: (payment: Payment) => void;
   onPreviewAttachment: (file: PaymentAttachment) => void;
   onEdit?: (payment: Payment) => void;
   onShare?: (payment: Payment) => void;
@@ -11303,7 +11453,7 @@ function ReceiptDetailsDialog({
                   ))}
                 </div>
 
-                {resolvePaymentFeeLines(payment).length > 1 ? (
+                {resolvePaymentFeeLines(payment).length > 0 ? (
                   <div className="rounded-xl border border-slate-100 bg-white p-3.5 dark:border-white/10 dark:bg-zinc-900/40">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-400">
                       Fee breakdown
@@ -11430,29 +11580,85 @@ function ReceiptDetailsDialog({
                   Cancel
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onPrint(payment)}
-                className="min-w-0 flex-1 rounded-full px-2 text-[12px] sm:px-4 sm:text-sm"
-              >
-                <Printer className="h-3.5 w-3.5 shrink-0 sm:mr-1.5" />
-                Print
-              </Button>
-              <Button
-                type="button"
-                onClick={() => onDownload(payment)}
-                className="min-w-0 flex-1 rounded-full bg-[#0F766E] px-2 text-[12px] text-white hover:bg-[#0D9488] sm:px-4 sm:text-sm"
-              >
-                <Download className="h-3.5 w-3.5 shrink-0 sm:mr-1.5" />
-                Download
-              </Button>
+              {onPrint ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onPrint(payment)}
+                  className="min-w-0 flex-1 rounded-full px-2 text-[12px] sm:px-4 sm:text-sm"
+                >
+                  <Printer className="h-3.5 w-3.5 shrink-0 sm:mr-1.5" />
+                  Print
+                </Button>
+              ) : null}
+              {onDownload ? (
+                <Button
+                  type="button"
+                  onClick={() => onDownload(payment)}
+                  className="min-w-0 flex-1 rounded-full bg-[#0F766E] px-2 text-[12px] text-white hover:bg-[#0D9488] sm:px-4 sm:text-sm"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0 sm:mr-1.5" />
+                  Download
+                </Button>
+              ) : null}
             </DialogFooter>
           </>
         )}
       </DialogContent>
     </Dialog>
   );
+}
+
+type ReceiveEditFormSnapshot = {
+  payerSource: "student" | "external";
+  externalPayer: string;
+  externalAmount: string;
+  ledgerCategory: string;
+  cls: string;
+  stu: string;
+  payerAddress: string;
+  payerPhone: string;
+  narration: string;
+  mode: string;
+  bankAccountId: string;
+  bankSplitAmount: string;
+  cashSplitAmount: string;
+  receiptTime: string;
+  feeItems: FeeLineItem[];
+  attachments: PaymentAttachment[];
+};
+
+function serializeReceiveEditForm(form: ReceiveEditFormSnapshot): string {
+  const mode = form.mode.trim();
+  return JSON.stringify({
+    payerSource: form.payerSource,
+    externalPayer: form.externalPayer.trim(),
+    externalAmount: String(Number(form.externalAmount) || 0),
+    ledgerCategory: form.ledgerCategory.trim(),
+    cls: form.cls.trim(),
+    stu: form.stu.trim(),
+    payerAddress: form.payerAddress.trim(),
+    payerPhone: form.payerPhone.trim(),
+    narration: form.narration.trim(),
+    mode,
+    bankAccountId: form.bankAccountId.trim(),
+    bankSplitAmount: mode === "Both" ? String(Number(form.bankSplitAmount) || 0) : "",
+    cashSplitAmount: mode === "Both" ? String(Number(form.cashSplitAmount) || 0) : "",
+    receiptTime: form.receiptTime.trim(),
+    feeItems: form.feeItems.map((item) => ({
+      description: item.description.trim(),
+      customDescription: item.customDescription.trim(),
+      amount: String(Number(item.amount) || 0),
+      feePeriodKind: item.feePeriodKind,
+      feePeriod: item.feePeriod.trim(),
+    })),
+    attachments: form.attachments.map((file) => ({
+      id: file.id,
+      name: file.name,
+      mimeType: file.mimeType,
+      size: file.size,
+    })),
+  });
 }
 
 function feeLineFromStoredCategory(
@@ -11628,7 +11834,8 @@ function ReceivePayment() {
     setStudents,
     activePayments: payments,
     setPayments,
-    classes: classConfigs,
+    classes: allClassConfigs,
+    activeClasses,
     transportRoutes,
     transportVehicles,
     paymentCategories,
@@ -11641,6 +11848,7 @@ function ReceivePayment() {
   } = useTenantStore();
   const isAdmin = session?.role === "school_admin" || session?.role === "super_admin";
   const schoolName = schoolDetails.name || "Silver Hills Global";
+  const classConfigs = activeClasses.length > 0 ? activeClasses : allClassConfigs;
   const classes = useMemo(() => {
     // One option per Class↔Grade identity — prefer the funded Term tier's label.
     const byKey = new Map<string, string>();
@@ -11652,10 +11860,11 @@ function ReceivePayment() {
     for (const label of students.map((s) => s.cls)) {
       const trimmed = label.trim();
       if (!trimmed) continue;
-      const key = normalizeClassLabelKey(trimmed);
-      if (!key || byKey.has(key)) continue;
       const preferred = resolveClassConfigForStudent(classConfigs, trimmed);
-      byKey.set(key, preferred?.className ?? trimmed);
+      const display = preferred?.className ?? trimmed;
+      const key = normalizeClassLabelKey(display);
+      if (!key || byKey.has(key)) continue;
+      byKey.set(key, display);
     }
     return Array.from(byKey.values()).sort((a, b) =>
       a.localeCompare(b, "en", { numeric: true }),
@@ -11673,22 +11882,24 @@ function ReceivePayment() {
   const [externalPayer, setExternalPayer] = useState("");
   const [externalAmount, setExternalAmount] = useState("");
   const [ledgerCategory, setLedgerCategory] = useState(ledgerDefault);
-  const [cls, setCls] = useState(classes[0] ?? "");
+  const [cls, setCls] = useState("");
   const studentsInClass = useMemo(
     () =>
       students
-        .filter((s) => studentBelongsToClass(s.cls, cls))
+        .filter(
+          (s) =>
+            studentBelongsToClass(s.cls, cls) ||
+            studentEnrolledInClassLabel(s.cls, cls, classConfigs),
+        )
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" })),
-    [students, cls],
+    [students, cls, classConfigs],
   );
-  const [stu, setStu] = useState(studentsInClass[0]?.name ?? "");
+  const [stu, setStu] = useState("");
   const [collectionStartMonth, setCollectionStartMonth] = useState(() =>
     defaultFeeCollectionStartMonth(feeTerms),
   );
-  const [feeItems, setFeeItems] = useState<FeeLineItem[]>(() => [
-    createFeeLineItem({ description: defaultCategory }),
-  ]);
+  const [feeItems, setFeeItems] = useState<FeeLineItem[]>(() => [createFeeLineItem()]);
   const [mode, setMode] = useState("Bank");
   const [bankAccounts, setBankAccounts] = useState<GlAccount[]>([]);
   const [banksLoading, setBanksLoading] = useState(false);
@@ -11698,9 +11909,11 @@ function ReceivePayment() {
   const [narration, setNarration] = useState("");
   const [payerAddress, setPayerAddress] = useState("");
   const [payerPhone, setPayerPhone] = useState("");
+  const [payerPhoneError, setPayerPhoneError] = useState<string | null>(null);
   const [receiptTime, setReceiptTime] = useState(() => formatReceiptDateTimeNow());
   const [attachments, setAttachments] = useState<PaymentAttachment[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
+  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -11713,6 +11926,18 @@ function ReceivePayment() {
         setBankAccountId((prev) => {
           if (prev && banks.some((bank) => bank.id === prev)) return prev;
           return banks[0]?.id ?? "";
+        });
+        setEditBaseline((baseline) => {
+          if (!baseline) return baseline;
+          try {
+            const parsed = JSON.parse(baseline) as { bankAccountId?: string };
+            if ((parsed.bankAccountId ?? "").trim()) return baseline;
+            const fallback = banks[0]?.id ?? "";
+            if (!fallback) return baseline;
+            return JSON.stringify({ ...parsed, bankAccountId: fallback });
+          } catch {
+            return baseline;
+          }
         });
       })
       .catch(() => {
@@ -11731,7 +11956,15 @@ function ReceivePayment() {
   const [previewAttachment, setPreviewAttachment] = useState<PaymentAttachment | null>(null);
   const [viewingPayment, setViewingPayment] = useState<Payment | null>(null);
   const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
+  const [editBaseline, setEditBaseline] = useState<string | null>(null);
   const [pendingDeletePayment, setPendingDeletePayment] = useState<Payment | null>(null);
+
+  useEffect(() => {
+    if (!cls || editingPayment) return;
+    const resolved = resolveClassConfigForStudent(classConfigs, cls);
+    if (resolved && resolved.className !== cls) setCls(resolved.className);
+  }, [cls, classConfigs, editingPayment]);
+
   const [savingReceipt, setSavingReceipt] = useState(false);
   const [onlinePayOpen, setOnlinePayOpen] = useState(false);
   const feeImportRef = useRef<HTMLInputElement>(null);
@@ -11773,10 +12006,14 @@ function ReceivePayment() {
     };
   }, []);
   const matchedClass = useMemo(() => {
-    const className = selected?.cls || (!isExternal ? cls : "");
+    // Load class fee schedules only after a student is chosen, or while editing a receipt.
+    const className = selected?.cls || (editingPayment && !isExternal ? cls : "");
     if (!className) return undefined;
-    return resolveClassConfigForStudent(classConfigs, className);
-  }, [classConfigs, selected, cls, isExternal]);
+    return (
+      resolveClassConfigForStudent(classConfigs, className) ??
+      (cls ? resolveClassConfigForStudent(classConfigs, cls) : undefined)
+    );
+  }, [classConfigs, selected, cls, isExternal, editingPayment]);
   const descriptionOptions = useMemo(
     () =>
       orderedFeeDescriptionOptions(
@@ -11812,9 +12049,17 @@ function ReceivePayment() {
 
   useEffect(() => {
     if (editingPayment) return;
-    if (classes.length && !classes.includes(cls)) {
-      setCls(classes[0]);
-    }
+    if (!cls || !classes.length) return;
+    const classStillAvailable = classes.some(
+      (option) =>
+        option === cls || studentBelongsToClass(cls, option) || studentBelongsToClass(option, cls),
+    );
+    if (classStillAvailable) return;
+    setCls("");
+    setStu("");
+    setPayerAddress("");
+    setPayerPhone("");
+    setPayerPhoneError(null);
   }, [classes, cls, editingPayment]);
 
   useEffect(() => {
@@ -11823,8 +12068,11 @@ function ReceivePayment() {
       if (stu) setStu("");
       return;
     }
-    if (studentsInClass.some((s) => s.name === stu)) return;
-    setStu(studentsInClass[0]?.name ?? "");
+    if (!stu || studentsInClass.some((s) => s.name === stu)) return;
+    setStu("");
+    setPayerAddress("");
+    setPayerPhone("");
+    setPayerPhoneError(null);
   }, [cls, studentsInClass, stu, isExternal, editingPayment]);
 
   useEffect(() => {
@@ -11837,6 +12085,7 @@ function ReceivePayment() {
     setFeeItems((prev) => {
       let changed = false;
       const next = prev.map((item) => {
+        if (!item.description.trim()) return item;
         if (validDescriptionLabels.has(item.description)) return item;
         changed = true;
         return { ...item, description: fallback, customDescription: "" };
@@ -11977,6 +12226,7 @@ function ReceivePayment() {
       let changed = false;
       const balanceCtx = getPrefillBalanceContext(lines);
       const next = lines.map((item) => {
+        if (!item.description.trim()) return item;
         const scheduled = prefillScheduledAmountForFeeLine(
           item,
           matchedClass,
@@ -12065,10 +12315,13 @@ function ReceivePayment() {
       periods,
     };
     setPayerSource("student");
-    setCls(student.cls);
+    setCls(resolveClassConfigForStudent(classConfigs, student.cls)?.className ?? student.cls);
     setStu(student.name);
+    setPayerAddress(student.address?.trim() || "");
+    setPayerPhone(student.phone?.trim() || "");
+    setPayerPhoneError(receiveContactNumberError(student.phone));
     navigate(financeViewNav("receive", { replace: true }));
-  }, [search.studentId, search.feeKind, search.periods, students, editingPayment, navigate]);
+  }, [search.studentId, search.feeKind, search.periods, students, editingPayment, navigate, classConfigs]);
 
   useEffect(() => {
     if (isExternal || editingPayment || !selected) return;
@@ -12127,7 +12380,7 @@ function ReceivePayment() {
         if (!existingVehicle) return prev;
         return nonVehicle.length > 0
           ? nonVehicle
-          : [createFeeLineItem({ description: defaultCategory })];
+          : [createFeeLineItem()];
       }
 
       // Deep-link: open one fee line per requested vehicle period
@@ -12228,7 +12481,7 @@ function ReceivePayment() {
         ? []
         : nonVehicle.length > 0
           ? nonVehicle
-          : [createFeeLineItem({ description: defaultCategory })];
+          : [createFeeLineItem()];
 
       const next =
         preferVehicle && tuitionLines.length === 0 ? [vehicleLine] : [...tuitionLines, vehicleLine];
@@ -12287,9 +12540,23 @@ function ReceivePayment() {
   ]);
 
   useEffect(() => {
-    if (isExternal || editingPayment) return;
+    if (isExternal || editingPayment || !selected) return;
     setFeeItems((prev) => applyPrefillToLines(prev));
-  }, [applyPrefillToLines, isExternal, selected?.id, editingPayment, paymentsSyncKey]);
+  }, [applyPrefillToLines, isExternal, selected, editingPayment, paymentsSyncKey]);
+
+  useEffect(() => {
+    if (isExternal || editingPayment || selected) return;
+    setFeeItems((prev) => {
+      const blank =
+        prev.length === 1 &&
+        !prev[0]?.description.trim() &&
+        !prev[0]?.feePeriod.trim() &&
+        !prev[0]?.amount.trim() &&
+        !prev[0]?.customDescription.trim();
+      if (blank) return prev;
+      return [createFeeLineItem()];
+    });
+  }, [selected, isExternal, editingPayment]);
 
   useEffect(() => {
     if (isExternal || editingPayment || !selected?.hasConcession) return;
@@ -12314,6 +12581,7 @@ function ReceivePayment() {
       if (!balanceCtx) return prev;
       let changed = false;
       const next = prev.map((item) => {
+        if (!item.description.trim() || !item.feePeriod.trim()) return item;
         if (prev.filter((line) => line.description === item.description).length > 1) {
           return item;
         }
@@ -12418,6 +12686,7 @@ function ReceivePayment() {
     setFeeItems((prev) => {
       let changed = false;
       const next = prev.map((item) => {
+        if (!item.description.trim() || !item.feePeriod.trim()) return item;
         if (prev.filter((line) => line.description === item.description).length > 1) {
           return item;
         }
@@ -12665,34 +12934,24 @@ function ReceivePayment() {
             matchedClass,
             isVehicleFeeCategory(patch.description) ? matchedRoute : undefined,
           );
-          const stillValid = choices.some(
-            (c) => c.kind === next.feePeriodKind && c.period === next.feePeriod,
+          const stillValid =
+            Boolean(next.feePeriod.trim()) &&
+            choices.some((c) => c.kind === next.feePeriodKind && c.period === next.feePeriod);
+          const oneTimeLine = matchClassOneTimeFeeLine(
+            matchedClass,
+            patch.description,
+            feeTerms,
           );
           if (!stillValid) {
-            const period = defaultFeePeriod(
-              feeTerms,
-              patch.description,
-              isVehicleFeeCategory(patch.description)
-                ? matchedRoute?.billingCycle
-                : matchedClass?.billingCycle,
-              linePeriodOpts,
-              matchedClass,
-              isVehicleFeeCategory(patch.description) ? matchedRoute : undefined,
-              defaultFeePeriodOptsFromReceiveForm(
-                getPrefillBalanceContext(prev),
-                prev
-                  .filter((line) => line.id !== id && line.description === patch.description)
-                  .map((line) => ({
-                    feePeriodKind: line.feePeriodKind,
-                    feePeriod: line.feePeriod,
-                  })),
-                tuitionFee,
-                vehicleFee,
-                collectionStartMonth,
-                transportShift,
-              ),
-            );
-            next = { ...next, ...period };
+            if (oneTimeLine) {
+              next = {
+                ...next,
+                feePeriodKind: "month",
+                feePeriod: oneTimeLine.label,
+              };
+            } else {
+              next = { ...next, feePeriodKind: "month", feePeriod: "" };
+            }
           }
           if (!isOtherFeeDescription(patch.description)) {
             next.customDescription = "";
@@ -12732,43 +12991,7 @@ function ReceivePayment() {
   };
 
   const addFeeItem = () => {
-    const used = new Set(feeItems.map((item) => item.description));
-    const ordered = descriptionOptions;
-    const nextCat = ordered.find((option) => !used.has(option.value)) ??
-      ordered[0] ?? { value: defaultCategory, label: defaultCategory };
-    const linePeriodOpts = periodOptsForDescription(nextCat.label);
-    const period = defaultFeePeriod(
-      feeTerms,
-      nextCat.label,
-      isVehicleFeeCategory(nextCat.label) ? matchedRoute?.billingCycle : matchedClass?.billingCycle,
-      linePeriodOpts,
-      matchedClass,
-      isVehicleFeeCategory(nextCat.label) ? matchedRoute : undefined,
-      defaultFeePeriodOptsFromReceiveForm(
-        getPrefillBalanceContext([...feeItems]),
-        feeItems
-          .filter((line) => line.description === nextCat.label)
-          .map((line) => ({ feePeriodKind: line.feePeriodKind, feePeriod: line.feePeriod })),
-        tuitionFee,
-        vehicleFee,
-        collectionStartMonth,
-        transportShift,
-      ),
-    );
-    const line = createFeeLineItem({ description: nextCat.label, ...period });
-    const prefill = prefillAmountForFeeLine(
-      line,
-      matchedClass,
-      feeTerms,
-      tuitionFee,
-      vehicleFee,
-      collectionStartMonth,
-      matchedRoute,
-      transportShift,
-      getPrefillBalanceContext([...feeItems, line]),
-    );
-    if (prefill !== undefined) line.amount = String(prefill);
-    setFeeItems((prev) => [...prev, line]);
+    setFeeItems((prev) => [...prev, createFeeLineItem()]);
   };
 
   const removeFeeItem = (id: string) => {
@@ -12853,6 +13076,23 @@ function ReceivePayment() {
     } finally {
       setSavingCategory(false);
     }
+  };
+
+  const handlePayerSourceChange = (next: "student" | "external") => {
+    if (next === payerSource) return;
+    setPayerSource(next);
+    setPayerPhoneError(null);
+    if (next === "external") {
+      setPayerAddress("");
+      setPayerPhone("");
+      return;
+    }
+    const match =
+      studentsInClass.find((s) => s.name === stu) ??
+      (editingPayment ? students.find((s) => s.name === stu) : undefined);
+    setPayerAddress(match?.address?.trim() || "");
+    setPayerPhone(match?.phone?.trim() || "");
+    setPayerPhoneError(receiveContactNumberError(match?.phone));
   };
 
   const handleModeChange = (next: string) => {
@@ -13041,6 +13281,7 @@ function ReceivePayment() {
   const resetRecordForm = () => {
     paymentEditDeepLinkRef.current = null;
     setEditingPayment(null);
+    setEditBaseline(null);
     setPayerSource("student");
     setExternalPayer("");
     setExternalAmount("");
@@ -13048,31 +13289,14 @@ function ReceivePayment() {
     setNarration("");
     setPayerAddress("");
     setPayerPhone("");
+    setPayerPhoneError(null);
     setReceiptTime(formatReceiptDateTimeNow());
     setAttachments([]);
     setBankSplitAmount("");
     setCashSplitAmount("");
     setMode("Bank");
     setBankAccountId(bankAccounts[0]?.id ?? "");
-    const resetPeriod = defaultFeePeriod(
-      feeTerms,
-      defaultCategory,
-      matchedClass?.billingCycle,
-      periodOpts,
-      matchedClass,
-      undefined,
-      defaultFeePeriodOptsFromReceiveForm(
-        getPrefillBalanceContext(feeItems),
-        feeItems
-          .filter((line) => line.description === defaultCategory)
-          .map((line) => ({ feePeriodKind: line.feePeriodKind, feePeriod: line.feePeriod })),
-        tuitionFee,
-        vehicleFee,
-        collectionStartMonth,
-        transportShift,
-      ),
-    );
-    setFeeItems([createFeeLineItem({ description: defaultCategory, ...resetPeriod })]);
+    setFeeItems([createFeeLineItem()]);
   };
 
   const openEditHistoryPayment = (payment: Payment) => {
@@ -13083,44 +13307,43 @@ function ReceivePayment() {
     const kind = resolvePaymentFeePeriodKind(payment);
     const period = resolvePaymentFeePeriod(payment) || currentFeeMonth();
     const categoryLabels = paymentCategories.map((c) => c.label);
-
-    setPayerSource(isExt ? "external" : "student");
-    setMode(payment.mode || "Bank");
-    setReceiptTime(receiptTimeForForm(payment.time));
-    setNarration(parsed.note);
-    setPayerAddress(payment.payerAddress ?? "");
-    setPayerPhone(payment.payerPhone ?? "");
-    setAttachments(payment.attachments ? [...payment.attachments] : []);
-    setBankAccountId(
+    const nextMode = payment.mode || "Bank";
+    const nextReceiptTime = receiptTimeForForm(payment.time);
+    const nextNarration = parsed.note;
+    let nextAddress = payment.payerAddress ?? "";
+    let nextPhone = payment.payerPhone ?? "";
+    const nextAttachments = payment.attachments ? [...payment.attachments] : [];
+    const nextBankAccountId =
       payment.bankAccountId ||
-        (paymentModeNeedsBank(payment.mode || "Bank") ? bankAccounts[0]?.id ?? "" : ""),
-    );
-    setBankSplitAmount(payment.mode === "Both" ? parsed.bankSplit : "");
-    setCashSplitAmount(payment.mode === "Both" ? parsed.cashSplit : "");
-    setExternalPayer(payment.name);
-    setExternalAmount(String(payment.amount));
-    setLedgerCategory(payment.cat || ledgerDefault);
+      (paymentModeNeedsBank(nextMode) ? bankAccounts[0]?.id ?? "" : "");
+    const nextBankSplit = payment.mode === "Both" ? parsed.bankSplit : "";
+    const nextCashSplit = payment.mode === "Both" ? parsed.cashSplit : "";
+    const nextExternalPayer = payment.name;
+    const nextExternalAmount = String(payment.amount);
+    const nextLedgerCategory = payment.cat || ledgerDefault;
+    let nextCls = cls;
+    let nextStu = stu;
+    let nextFeeItems = feeItems;
 
     if (!isExt) {
-      const className =
+      nextCls =
         payment.className ||
         students.find((s) => s.name.trim().toLowerCase() === payment.name.trim().toLowerCase())
           ?.cls ||
         cls;
-      setCls(className);
-      setStu(payment.name);
+      nextStu = payment.name;
       const matchedStudent =
         students.find(
           (s) =>
             s.name.trim().toLowerCase() === payment.name.trim().toLowerCase() &&
-            (!className || s.cls === className),
+            (!nextCls || s.cls === nextCls),
         ) ||
         students.find((s) => s.name.trim().toLowerCase() === payment.name.trim().toLowerCase());
       if (!payment.payerAddress && matchedStudent?.address) {
-        setPayerAddress(matchedStudent.address);
+        nextAddress = matchedStudent.address;
       }
       if (!payment.payerPhone && matchedStudent?.phone) {
-        setPayerPhone(matchedStudent.phone);
+        nextPhone = matchedStudent.phone;
       }
       const storedLines = resolvePaymentFeeLines(payment);
       const lines = storedLines.length
@@ -13157,18 +13380,56 @@ function ReceivePayment() {
                 defaultCategory,
               ),
             ];
-      setFeeItems(
-        lines.length
-          ? lines
-          : [
-              createFeeLineItem({
-                description: defaultCategory,
-                ...defaultFeePeriod(feeTerms, defaultCategory),
-                amount: String(payment.amount),
-              }),
-            ],
-      );
+      nextFeeItems = lines.length
+        ? lines
+        : [
+            createFeeLineItem({
+              description: defaultCategory,
+              ...defaultFeePeriod(feeTerms, defaultCategory),
+              amount: String(payment.amount),
+            }),
+          ];
     }
+
+    setPayerSource(isExt ? "external" : "student");
+    setMode(nextMode);
+    setReceiptTime(nextReceiptTime);
+    setNarration(nextNarration);
+    setPayerAddress(nextAddress);
+    setPayerPhone(nextPhone);
+    setPayerPhoneError(receiveContactNumberError(nextPhone));
+    setAttachments(nextAttachments);
+    setBankAccountId(nextBankAccountId);
+    setBankSplitAmount(nextBankSplit);
+    setCashSplitAmount(nextCashSplit);
+    setExternalPayer(nextExternalPayer);
+    setExternalAmount(nextExternalAmount);
+    setLedgerCategory(nextLedgerCategory);
+    if (!isExt) {
+      setCls(nextCls);
+      setStu(nextStu);
+      setFeeItems(nextFeeItems);
+    }
+    setEditBaseline(
+      serializeReceiveEditForm({
+        payerSource: isExt ? "external" : "student",
+        externalPayer: nextExternalPayer,
+        externalAmount: nextExternalAmount,
+        ledgerCategory: nextLedgerCategory,
+        cls: nextCls,
+        stu: nextStu,
+        payerAddress: nextAddress,
+        payerPhone: nextPhone,
+        narration: nextNarration,
+        mode: nextMode,
+        bankAccountId: nextBankAccountId,
+        bankSplitAmount: nextBankSplit,
+        cashSplitAmount: nextCashSplit,
+        receiptTime: nextReceiptTime,
+        feeItems: nextFeeItems,
+        attachments: nextAttachments,
+      }),
+    );
 
     requestAnimationFrame(() => {
       recordCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -13190,8 +13451,29 @@ function ReceivePayment() {
     openEditHistoryPaymentRef.current(payment);
   }, [search.paymentId, payments, editingPayment, navigate]);
 
+  const receiveEditSnapshot = serializeReceiveEditForm({
+    payerSource,
+    externalPayer,
+    externalAmount,
+    ledgerCategory,
+    cls,
+    stu,
+    payerAddress,
+    payerPhone,
+    narration,
+    mode,
+    bankAccountId,
+    bankSplitAmount,
+    cashSplitAmount,
+    receiptTime,
+    feeItems,
+    attachments,
+  });
+  const editDirty = Boolean(editingPayment && editBaseline && receiveEditSnapshot !== editBaseline);
+
   const saveEditedHistoryPayment = () => {
     if (!editingPayment) return;
+    if (!editDirty) return;
     const value = recordTotal;
     if (!value || value <= 0) {
       toast.error("Enter a valid amount");
@@ -13206,6 +13488,12 @@ function ReceivePayment() {
       return;
     }
     if (!requireBankAccountSelection()) return;
+    const nextPhoneError = receiveContactNumberError(payerPhone);
+    setPayerPhoneError(nextPhoneError);
+    if (nextPhoneError) {
+      toast.error(nextPhoneError);
+      return;
+    }
 
     const stamp = toSqlDateTime(receiptTime.trim());
     const extras: string[] = [];
@@ -13287,11 +13575,27 @@ function ReceivePayment() {
     }
 
     setPayments((prev) => prev.map((p) => (p.id === editingPayment.id ? nextPayment : p)));
-    void apiUpdatePayment(nextPayment).catch((err) =>
-      toast.error("Could not update receipt on server", {
-        description: err instanceof Error ? err.message : "Save failed",
-      }),
-    );
+    void apiUpdatePayment(nextPayment)
+      .then((saved) => {
+        setPayments((prev) =>
+          prev.map((p) =>
+            p.id === editingPayment.id
+              ? {
+                  ...nextPayment,
+                  ...saved,
+                  amount: nextPayment.amount,
+                  feeLines: nextPayment.feeLines ?? saved.feeLines,
+                  narration: nextPayment.narration ?? saved.narration,
+                }
+              : p,
+          ),
+        );
+      })
+      .catch((err) =>
+        toast.error("Could not update receipt on server", {
+          description: err instanceof Error ? err.message : "Save failed",
+        }),
+      );
     toast.success(`Receipt ${editingPayment.id} updated`);
     resetRecordForm();
   };
@@ -13305,7 +13609,7 @@ function ReceivePayment() {
         description: err instanceof Error ? err.message : "Delete failed",
       }),
     );
-    toast.error(`Receipt ${pendingDeletePayment.id} deleted`);
+    toast.success(`Receipt ${pendingDeletePayment.id} deleted`);
     if (editingPayment?.id === pendingDeletePayment.id) {
       resetRecordForm();
     }
@@ -13328,6 +13632,12 @@ function ReceivePayment() {
       return;
     }
     if (!requireBankAccountSelection()) return;
+    const nextPhoneError = receiveContactNumberError(payerPhone);
+    setPayerPhoneError(nextPhoneError);
+    if (nextPhoneError) {
+      toast.error(nextPhoneError);
+      return;
+    }
     if (mode === "Online") {
       if (isExternal) {
         toast.error("Online payment is for students only");
@@ -13393,6 +13703,7 @@ function ReceivePayment() {
       try {
         const saved = await apiCreatePayment(draft);
         setPayments((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+        setHistoryPage(1);
         toast.success(`Receipt ${saved.id} · ${formatMoney(value)} captured`, {
           description: `External · ${payer} · ${primaryCategory} · ${periodLabel}${
             receiptAttachments
@@ -13406,6 +13717,7 @@ function ReceivePayment() {
         setNarration("");
         setPayerAddress("");
         setPayerPhone("");
+        setPayerPhoneError(null);
         setReceiptTime(formatReceiptDateTimeNow());
         setAttachments([]);
         setBankSplitAmount("");
@@ -13487,6 +13799,7 @@ function ReceivePayment() {
         feeBreaks: studentFeeBreaks,
       }).totalDue;
       setPayments(paymentsAfter);
+      setHistoryPage(1);
       setStudents((prev) => prev.map((s) => (s.id === selected.id ? { ...s, due: liveDue } : s)));
       toast.success(`Receipt ${saved.id} · ${formatMoney(value)} captured`, {
         description:
@@ -13495,32 +13808,11 @@ function ReceivePayment() {
             : `${selected.name} · ${periodLabel} · balance ${formatMoney(liveDue)}`,
       });
       maybeRequestStoreReview();
-      const resetPeriod = defaultFeePeriod(
-        feeTerms,
-        defaultCategory,
-        matchedClass?.billingCycle,
-        periodOpts,
-        matchedClass,
-        undefined,
-        defaultFeePeriodOptsFromReceiveForm(
-          {
-            payments,
-            studentName: selected.name,
-            className: selected.cls,
-            academicYear,
-            feeItems: [],
-          },
-          [],
-          tuitionFee,
-          vehicleFee,
-          collectionStartMonth,
-          transportShift,
-        ),
-      );
-      setFeeItems([createFeeLineItem({ description: defaultCategory, ...resetPeriod })]);
+      setFeeItems([createFeeLineItem()]);
       setNarration("");
       setPayerAddress(selected.address?.trim() || "");
       setPayerPhone(selected.phone?.trim() || "");
+      setPayerPhoneError(receiveContactNumberError(selected.phone));
       setReceiptTime(formatReceiptDateTimeNow());
       setAttachments([]);
       setBankSplitAmount("");
@@ -13584,6 +13876,24 @@ function ReceivePayment() {
     });
   }, [payments, historyQuery, studentsByName]);
 
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historyQuery]);
+
+  const historyTotalPages = Math.max(
+    1,
+    Math.ceil(filteredPayments.length / PAYMENT_HISTORY_PAGE_SIZE),
+  );
+  const safeHistoryPage = Math.min(historyPage, historyTotalPages);
+  const pagedPayments = useMemo(() => {
+    const start = (safeHistoryPage - 1) * PAYMENT_HISTORY_PAGE_SIZE;
+    return filteredPayments.slice(start, start + PAYMENT_HISTORY_PAGE_SIZE);
+  }, [filteredPayments, safeHistoryPage]);
+
+  useEffect(() => {
+    if (historyPage !== safeHistoryPage) setHistoryPage(safeHistoryPage);
+  }, [historyPage, safeHistoryPage]);
+
   const summaryName = isExternal ? externalPayer.trim() || "External payer" : stu;
   const studentLinesValid =
     filledFeeItems.length > 0 &&
@@ -13594,6 +13904,7 @@ function ReceivePayment() {
     recordTotal > 0 &&
     splitOk &&
     receiptTime.trim().length > 0 &&
+    !receiveContactNumberError(payerPhone) &&
     (isExternal
       ? externalPayer.trim().length > 0 && primaryCategory.length > 0
       : (Boolean(selected) || Boolean(editingPayment && stu.trim())) && studentLinesValid);
@@ -13740,6 +14051,7 @@ function ReceivePayment() {
         invalidSkipped ? `${invalidSkipped} invalid skipped` : null,
       ].filter(Boolean);
       if (ok) {
+        setHistoryPage(1);
         toast.success(`${ok} receipt${ok === 1 ? "" : "s"} imported`, {
           description: parts.join(" · ") || "Saved to payment history",
         });
@@ -13936,7 +14248,7 @@ function ReceivePayment() {
                     <button
                       key={option.key}
                       type="button"
-                      onClick={() => setPayerSource(option.key)}
+                      onClick={() => handlePayerSourceChange(option.key)}
                       className={cn(
                         "flex h-full flex-1 items-center justify-center rounded-full px-3 text-[12px] font-medium transition-colors",
                         active
@@ -13973,13 +14285,11 @@ function ReceivePayment() {
                     />
                   </div>
                   <div className="col-span-12">
-                    <FieldLabel>Contact Number</FieldLabel>
-                    <Input
+                    <ReceiveContactNumberField
                       value={payerPhone}
-                      onChange={(e) => setPayerPhone(e.target.value)}
-                      placeholder="Phone number"
-                      inputMode="tel"
-                      className="h-11 sm:h-10"
+                      onChange={setPayerPhone}
+                      error={payerPhoneError}
+                      onErrorChange={setPayerPhoneError}
                     />
                   </div>
                   <div className="col-span-12">
@@ -14116,14 +14426,10 @@ function ReceivePayment() {
                     onValueChange={(next) => {
                       setCls(next);
                       if (editingPayment) return;
-                      const first = students
-                        .filter((s) => studentBelongsToClass(s.cls, next))
-                        .sort((a, b) =>
-                          a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
-                        )[0];
-                      setStu(first?.name ?? "");
-                      setPayerAddress(first?.address?.trim() || "");
-                      setPayerPhone(first?.phone?.trim() || "");
+                      setStu("");
+                      setPayerAddress("");
+                      setPayerPhone("");
+                      setPayerPhoneError(null);
                     }}
                     options={classOptions.map((c) => ({ value: c, label: c }))}
                     placeholder="Select class"
@@ -14147,6 +14453,7 @@ function ReceivePayment() {
                       );
                       setPayerAddress(match?.address?.trim() || "");
                       setPayerPhone(match?.phone?.trim() || "");
+                      setPayerPhoneError(receiveContactNumberError(match?.phone));
                     }}
                     options={studentOptions}
                     placeholder={
@@ -14173,13 +14480,11 @@ function ReceivePayment() {
                   />
                 </div>
                 <div className="col-span-12 sm:col-span-6">
-                  <FieldLabel>Contact Number</FieldLabel>
-                  <Input
+                  <ReceiveContactNumberField
                     value={payerPhone}
-                    onChange={(e) => setPayerPhone(e.target.value)}
-                    placeholder="Phone number"
-                    inputMode="tel"
-                    className="h-11 sm:h-10"
+                    onChange={setPayerPhone}
+                    error={payerPhoneError}
+                    onErrorChange={setPayerPhoneError}
                   />
                 </div>
 
@@ -14189,11 +14494,9 @@ function ReceivePayment() {
                     {" — "}
                     This student has a fee concession. Amounts below use their concession rates,
                     and fully waived fees stay at zero.
-                    {selected.concessionReason ? (
-                      <span className="mt-1 block text-amber-800/90 dark:text-amber-200/80">
-                        Reason: {selected.concessionReason}
-                      </span>
-                    ) : null}
+                    <span className="mt-1 block text-amber-800/90 dark:text-amber-200/80">
+                      Reason: {selected.concessionReason?.trim() || "Missing reason"}
+                    </span>
                   </div>
                 ) : null}
 
@@ -14315,11 +14618,13 @@ function ReceivePayment() {
                                   disabled={periodChoices.length === 0}
                                 />
                                 <p className="mt-1 min-h-[1rem] text-[10.5px] text-black/45 dark:text-zinc-500">
-                                  {periodChoices.length === 0
-                                    ? selected
-                                      ? "All periods for this fee are on break — manage breaks on the student Payments tab"
-                                      : "No fee periods available"
-                                    : "Select one or more · creates a line for each"}
+                                  {!item.description.trim()
+                                    ? "Select a fee first"
+                                    : periodChoices.length === 0
+                                      ? selected
+                                        ? "All periods for this fee are on break — manage breaks on the student Payments tab"
+                                        : "No fee periods available"
+                                      : "Select one or more · creates a line for each"}
                                 </p>
                               </>
                             ) : isClassOneTime ? (
@@ -14371,6 +14676,14 @@ function ReceivePayment() {
                               ) : balanceSummary && balanceSummary.scheduled > 0 ? (
                                 <p className="text-[11px] text-black/45 dark:text-zinc-500">
                                   Scheduled fee {formatMoney(balanceSummary.scheduled)}
+                                </p>
+                              ) : selected &&
+                                categoryFeeTermKind(item.description) === "tuition" &&
+                                item.feePeriod.trim() ? (
+                                <p className="text-[11px] leading-snug text-[#B45309] dark:text-amber-300">
+                                  {!matchedClass
+                                    ? `No class tier matched for ${selected.cls || cls || "this student"}. Set fees in Settings → Class Tier.`
+                                    : "No tuition amount on this class tier. Set the fee in Settings → Class Tier."}
                                 </p>
                               ) : null}
                             </div>
@@ -14529,7 +14842,7 @@ function ReceivePayment() {
               <button
                 type="button"
                 onClick={editingPayment ? saveEditedHistoryPayment : () => void handleRecord()}
-                disabled={!canSubmit || savingReceipt}
+                disabled={!canSubmit || savingReceipt || Boolean(editingPayment && !editDirty)}
                 className="inline-flex h-12 min-w-[140px] flex-1 items-center justify-center rounded-full bg-[#0F766E] px-8 text-[14px] font-semibold tracking-tight text-white shadow-[0_8px_24px_-10px_rgba(15,118,110,0.45)] transition-all hover:bg-[#0D9488] hover:shadow-[0_10px_28px_-10px_rgba(15,118,110,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]/30 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none sm:flex-none"
               >
                 {savingReceipt ? (
@@ -14589,6 +14902,7 @@ function ReceivePayment() {
               },
               ...prev.filter((p) => p.id !== receiptId),
             ]);
+            setHistoryPage(1);
           }}
         />
       ) : null}
@@ -14648,7 +14962,7 @@ function ReceivePayment() {
               {payments.length === 0 ? "No receipts recorded yet" : "No receipts match your search"}
             </div>
           )}
-          {filteredPayments.map((p) => (
+          {pagedPayments.map((p) => (
             <div
               key={p.id}
               className={cn(
@@ -14701,9 +15015,9 @@ function ReceivePayment() {
                 )}
               </div>
 
-              {p.narration && (
+              {formatPaymentHistoryNarration(p) && (
                 <p className="mt-2 line-clamp-2 text-[11.5px] leading-snug text-black/55 dark:text-zinc-400">
-                  {p.narration}
+                  {formatPaymentHistoryNarration(p)}
                 </p>
               )}
 
@@ -14724,7 +15038,8 @@ function ReceivePayment() {
                   <button
                     type="button"
                     aria-label={`Download receipt ${p.id}`}
-                    onClick={() => downloadHistoryReceipt(p)}
+                    title="Download"
+                    onClick={() => void downloadHistoryReceipt(p)}
                     className="inline-grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] text-black/55 dark:text-zinc-400 transition-colors hover:border-black hover:bg-[#F4F4F5] hover:text-black"
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -14733,7 +15048,7 @@ function ReceivePayment() {
                     type="button"
                     aria-label={`Print receipt ${p.id}`}
                     title="Print"
-                    onClick={() => printHistoryReceipt(p)}
+                    onClick={() => void printHistoryReceipt(p)}
                     className="inline-grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] text-black/55 dark:text-zinc-400 transition-colors hover:border-black hover:bg-[#F4F4F5] hover:text-black"
                   >
                     <Printer className="h-3.5 w-3.5" />
@@ -14804,7 +15119,7 @@ function ReceivePayment() {
                   </td>
                 </tr>
               )}
-              {filteredPayments.map((p) => (
+              {pagedPayments.map((p) => (
                 <tr
                   key={p.id}
                   className={cn(
@@ -14821,9 +15136,9 @@ function ReceivePayment() {
                           ? p.className
                           : "Student"}
                     </div>
-                    {p.narration && (
+                    {formatPaymentHistoryNarration(p) && (
                       <div className="mt-0.5 line-clamp-1 text-[11px] text-black/40">
-                        {parseStoredReceiptNarration(p.narration).note || p.narration}
+                        {formatPaymentHistoryNarration(p)}
                       </div>
                     )}
                     {(p.attachments?.length ?? 0) > 0 && (
@@ -14859,7 +15174,7 @@ function ReceivePayment() {
                         type="button"
                         aria-label={`Download receipt ${p.id}`}
                         title="Download"
-                        onClick={() => downloadHistoryReceipt(p)}
+                        onClick={() => void downloadHistoryReceipt(p)}
                         className="inline-grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] text-black/55 dark:text-zinc-400 transition-colors hover:border-black hover:bg-[#F4F4F5] hover:text-black"
                       >
                         <Download className="h-3.5 w-3.5" />
@@ -14868,7 +15183,7 @@ function ReceivePayment() {
                         type="button"
                         aria-label={`Print receipt ${p.id}`}
                         title="Print"
-                        onClick={() => printHistoryReceipt(p)}
+                        onClick={() => void printHistoryReceipt(p)}
                         className="inline-grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] text-black/55 dark:text-zinc-400 transition-colors hover:border-black hover:bg-[#F4F4F5] hover:text-black"
                       >
                         <Printer className="h-3.5 w-3.5" />
@@ -14909,14 +15224,24 @@ function ReceivePayment() {
             </tbody>
           </table>
         </div>
+        {filteredPayments.length > 0 ? (
+          <div className="mt-4">
+            <DirectoryListPagination
+              page={safeHistoryPage}
+              pageSize={PAYMENT_HISTORY_PAGE_SIZE}
+              total={filteredPayments.length}
+              onPageChange={setHistoryPage}
+              noun="receipt"
+              ariaLabel="Payment history pagination"
+            />
+          </div>
+        ) : null}
       </OrganicCard>
 
       <ReceiptDetailsDialog
         payment={viewingPayment}
         academicYear={academicYear}
         onClose={() => setViewingPayment(null)}
-        onPrint={printHistoryReceipt}
-        onDownload={downloadHistoryReceipt}
         onPreviewAttachment={setPreviewAttachment}
       />
 
@@ -15538,6 +15863,60 @@ function LedgerStatementWithVouchers({ view = "ledger" }: { view?: "ledger" | "j
   );
 }
 
+function payrollDayInput(raw: string): string {
+  return raw.replace(/[^0-9]/g, "").slice(0, 2);
+}
+
+function isPayrollWorkingDays(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 31;
+}
+
+function salaryMonthWithinAcademicYear(month: string, academicYear: string): boolean {
+  if (!academicYear.trim() || !month.trim()) return true;
+  return clampMonthKeyToAcademicYear(month, academicYear) === month;
+}
+
+function defaultSalaryMonthForAcademicYear(academicYear: string, month?: string): string {
+  const fallback = defaultMonthKeyForAcademicYear(academicYear);
+  const next = (month || currentPayrollMonth()).trim() || fallback;
+  return clampMonthKeyToAcademicYear(next, academicYear);
+}
+
+type MakePaymentEditForm = {
+  payee: string;
+  desc: string;
+  amount: string;
+  mode: string;
+  bankAccountId: string;
+  payeeType: PayeeType;
+  ledgerId: string;
+  status: "Queued" | "Cleared";
+  date: string;
+  clock: string;
+};
+
+function serializeMakePaymentEditForm(
+  form: MakePaymentEditForm,
+  bankSplitAmount: string,
+  cashSplitAmount: string,
+): string {
+  const mode = form.mode.trim();
+  return JSON.stringify({
+    payee: form.payee.trim(),
+    desc: form.desc.trim(),
+    amount: String(Number(form.amount) || 0),
+    mode,
+    bankAccountId: form.bankAccountId.trim(),
+    payeeType: form.payeeType,
+    ledgerId: form.ledgerId.trim(),
+    status: form.status,
+    date: form.date.trim(),
+    clock: form.clock.trim(),
+    bankSplitAmount: mode === "Both" ? String(Number(bankSplitAmount) || 0) : "",
+    cashSplitAmount: mode === "Both" ? String(Number(cashSplitAmount) || 0) : "",
+  });
+}
+
 function MakePayment() {
   const { staff, setStaff, schoolDetails, academicYear, activeBranchId } = useTenantStore();
   const schoolName = schoolDetails.name || "School";
@@ -15547,7 +15926,9 @@ function MakePayment() {
   const [expensesReady, setExpensesReady] = useState(false);
   const [payeeType, setPayeeType] = useState<PayeeType>(search.staffId ? "Salary" : "Salary");
   const [selectedStaffId, setSelectedStaffId] = useState<string>(search.staffId ?? "");
-  const [salaryMonth, setSalaryMonth] = useState(() => search.month ?? currentPayrollMonth());
+  const [salaryMonth, setSalaryMonth] = useState(() =>
+    defaultSalaryMonthForAcademicYear(academicYear, search.month),
+  );
   const [daysPresent, setDaysPresent] = useState("");
   const [workingDays, setWorkingDays] = useState("");
   const [paidLeaveDays, setPaidLeaveDays] = useState("");
@@ -15573,16 +15954,17 @@ function MakePayment() {
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const [previewAttachment, setPreviewAttachment] = useState<PaymentAttachment | null>(null);
   const [editingDisbursal, setEditingDisbursal] = useState<MadePayment | null>(null);
+  const [editBaseline, setEditBaseline] = useState<string | null>(null);
   const [pendingDeleteDisbursal, setPendingDeleteDisbursal] = useState<MadePayment | null>(null);
-  const [disbursalEditForm, setDisbursalEditForm] = useState({
+  const [disbursalEditForm, setDisbursalEditForm] = useState<MakePaymentEditForm>({
     payee: "",
     desc: "",
     amount: "",
     mode: "UPI Business",
-    bankAccountId: "" as string,
-    payeeType: "Other Expense" as PayeeType,
-    ledgerId: "" as string,
-    status: "Queued" as "Queued" | "Cleared",
+    bankAccountId: "",
+    payeeType: "Other Expense",
+    ledgerId: "",
+    status: "Queued",
     date: toIsoDate(new Date()),
     clock: toClockLocal(new Date()),
   });
@@ -15596,6 +15978,13 @@ function MakePayment() {
   const [expenseListQuery, setExpenseListQuery] = useState("");
   const paymentTotal = Number(amount.replace(/[^0-9]/g, "")) || 0;
   const splitOk = splitMatchesTotal(mode, bankSplitAmount, cashSplitAmount, paymentTotal);
+  const ayBounds = useMemo(() => parseAcademicYearBounds(academicYear), [academicYear]);
+  const ayMonthMin = ayBounds?.startDate.slice(0, 7);
+  const ayMonthMax = ayBounds?.endDate.slice(0, 7);
+  const ayCoverage = academicYearCoverageCaption(academicYear);
+  const calendarMonthOutsideAy =
+    Boolean(academicYear.trim()) &&
+    !isoDateWithinAcademicYear(`${currentPayrollMonth()}-01`, academicYear);
 
   const handleModeChange = (next: string) => {
     setMode(next);
@@ -15623,6 +16012,26 @@ function MakePayment() {
         setBankAccountId((prev) => {
           if (prev && banks.some((bank) => bank.id === prev)) return prev;
           return banks[0]?.id ?? "";
+        });
+        setDisbursalEditForm((prev) => {
+          if (!paymentModeNeedsBank(prev.mode)) return prev;
+          if (prev.bankAccountId && banks.some((bank) => bank.id === prev.bankAccountId)) return prev;
+          const fallback = banks[0]?.id ?? "";
+          if (!fallback || prev.bankAccountId === fallback) return prev;
+          return { ...prev, bankAccountId: fallback };
+        });
+        setEditBaseline((baseline) => {
+          if (!baseline) return baseline;
+          try {
+            const parsed = JSON.parse(baseline) as { bankAccountId?: string; mode?: string };
+            if ((parsed.bankAccountId ?? "").trim()) return baseline;
+            if (!paymentModeNeedsBank(parsed.mode || "")) return baseline;
+            const fallback = banks[0]?.id ?? "";
+            if (!fallback) return baseline;
+            return JSON.stringify({ ...parsed, bankAccountId: fallback });
+          } catch {
+            return baseline;
+          }
         });
       })
       .catch(() => {
@@ -15798,29 +16207,45 @@ function MakePayment() {
     const member = activeStaff.find((s) => s.id === memberId);
     if (!member) {
       setSelectedStaffId("");
+      setDaysPresent("");
+      setWorkingDays("");
+      setPaidLeaveDays("");
+      setUnpaidLeaveDays("");
       return;
     }
-    const month = opts?.month ?? salaryMonth;
+    const month = clampMonthKeyToAcademicYear(opts?.month ?? salaryMonth, academicYear);
     setSelectedStaffId(member.id);
     setBeneficiary(member.name);
     setSalaryMonth(month);
     const { payable, gross, attendance, payableDays } = staffPayableSalary(member, month);
-    const present = opts?.daysPresent ?? attendance?.daysPresent ?? 0;
-    const working = opts?.workingDays ?? attendance?.workingDays ?? 26;
-    const paidLeave = opts?.paidLeaveDays ?? attendance?.paidLeaveDays ?? 0;
-    const unpaidLeave = opts?.unpaidLeaveDays ?? attendance?.unpaidLeaveDays ?? 0;
+    const normalizedAttendance =
+      attendance ||
+      opts?.daysPresent !== undefined ||
+      opts?.workingDays !== undefined ||
+      opts?.paidLeaveDays !== undefined ||
+      opts?.unpaidLeaveDays !== undefined
+        ? normalizeStaffAttendanceMonth({
+            month,
+            daysPresent: opts?.daysPresent ?? attendance?.daysPresent ?? 0,
+            workingDays: opts?.workingDays ?? attendance?.workingDays ?? 26,
+            paidLeaveDays: opts?.paidLeaveDays ?? attendance?.paidLeaveDays ?? 0,
+            unpaidLeaveDays: opts?.unpaidLeaveDays ?? attendance?.unpaidLeaveDays ?? 0,
+          })
+        : null;
+    const present = normalizedAttendance?.daysPresent ?? 0;
+    const working = normalizedAttendance?.workingDays ?? 26;
+    const paidLeave = normalizedAttendance?.paidLeaveDays ?? 0;
+    const unpaidLeave = normalizedAttendance?.unpaidLeaveDays ?? 0;
     // Keep zeros as empty + placeholder so typing doesn't require clearing first
     const dayField = (n: number) => (n > 0 ? String(n) : "");
     setDaysPresent(dayField(present));
-    setWorkingDays(working > 0 ? String(working) : "");
+    setWorkingDays(isPayrollWorkingDays(working) ? String(working) : "26");
     setPaidLeaveDays(dayField(paidLeave));
     setUnpaidLeaveDays(dayField(unpaidLeave));
     const payDays = working > 0 ? Math.max(0, Math.min(present + paidLeave, working)) : 0;
     const computed = working > 0 ? Math.round(gross * (payDays / working)) : gross;
-    const nextAmount = opts?.amount ?? (attendance ? computed : payable);
-    if (nextAmount > 0) {
-      setAmount(String(nextAmount));
-    }
+    const nextAmount = opts?.amount ?? (normalizedAttendance && attendance ? computed : payable);
+    setAmount(String(Math.max(0, nextAmount)));
     const attendanceNote =
       working > 0 && (present > 0 || paidLeave > 0)
         ? ` · ${payDays}/${working} payable days · ${formatPayrollMonthLabel(month)}`
@@ -15856,12 +16281,12 @@ function MakePayment() {
     const working = Number(workingRaw);
     const present = Number(presentRaw);
     const paidLeave = Number(paidLeaveRaw || 0);
-    if (!Number.isFinite(working) || working <= 0) {
+    if (!isPayrollWorkingDays(working)) {
       setAmount(String(gross));
       return;
     }
-    const safePresent = Math.max(0, Number.isFinite(present) ? present : 0);
-    const safePaid = Math.max(0, Number.isFinite(paidLeave) ? paidLeave : 0);
+    const safePresent = Math.max(0, Number.isFinite(present) ? Math.min(31, present) : 0);
+    const safePaid = Math.max(0, Number.isFinite(paidLeave) ? Math.min(31, paidLeave) : 0);
     const payableDays = Math.max(0, Math.min(safePresent + safePaid, working));
     setAmount(String(Math.round(gross * (payableDays / working))));
     if (!description.trim() || /salary|payroll|staff/i.test(description)) {
@@ -15880,7 +16305,7 @@ function MakePayment() {
     const member = activeStaff.find((s) => s.id === search.staffId);
     if (!member) return;
     prefillAppliedRef.current = true;
-    const month = search.month ?? currentPayrollMonth();
+    const month = defaultSalaryMonthForAcademicYear(academicYear, search.month);
     const parsedAmount = search.amount ? Number(search.amount) : undefined;
     applyStaff(member.id, {
       month,
@@ -15916,19 +16341,35 @@ function MakePayment() {
   }, [madePayments, expenseListQuery]);
 
   const applySalaryMonth = (month: string) => {
-    const next = month || currentPayrollMonth();
+    const next = defaultSalaryMonthForAcademicYear(academicYear, month);
     setSalaryMonth(next);
     if (payeeType === "Salary" && selectedStaffId) {
       applyStaff(selectedStaffId, { month: next, skipToast: true });
     }
   };
 
+  useEffect(() => {
+    const next = clampMonthKeyToAcademicYear(
+      salaryMonth || defaultSalaryMonthForAcademicYear(academicYear),
+      academicYear,
+    );
+    if (next === salaryMonth) return;
+    setSalaryMonth(next);
+    if (payeeType === "Salary" && selectedStaffId) {
+      applyStaff(selectedStaffId, { month: next, skipToast: true });
+    }
+    // Re-clamp when the campus switches academic year.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [academicYear]);
+
   const resetForm = () => {
     setPayeeType("Salary");
     setSelectedStaffId("");
-    setSalaryMonth(currentPayrollMonth());
+    setSalaryMonth(defaultSalaryMonthForAcademicYear(academicYear));
     setDaysPresent("");
     setWorkingDays("");
+    setPaidLeaveDays("");
+    setUnpaidLeaveDays("");
     setBeneficiary("");
     setSelectedLedgerId("");
     setDescription("");
@@ -15945,6 +16386,10 @@ function MakePayment() {
     setPayeeType(next);
     if (next === "Other Expense") {
       setSelectedStaffId("");
+      setDaysPresent("");
+      setWorkingDays("");
+      setPaidLeaveDays("");
+      setUnpaidLeaveDays("");
       if (selectedStaffId) {
         setBeneficiary("");
         setSelectedLedgerId("");
@@ -16009,15 +16454,21 @@ function MakePayment() {
       toast.error("Select the salary month");
       return;
     }
+    if (payeeType === "Salary" && !salaryMonthWithinAcademicYear(salaryMonth, academicYear)) {
+      toast.error("Salary month must fall within the academic year", {
+        description: ayCoverage ? `Active year: ${ayCoverage}` : undefined,
+      });
+      return;
+    }
     if (payeeType === "Salary") {
       const working = Number(workingDays);
       const present = Number(daysPresent);
-      if (!Number.isFinite(working) || working <= 0) {
-        toast.error("Enter working days for this salary month");
+      if (!isPayrollWorkingDays(working)) {
+        toast.error("Enter working days from 1 to 31");
         return;
       }
-      if (!Number.isFinite(present) || present < 0) {
-        toast.error("Enter days present for this salary month");
+      if (!Number.isFinite(present) || present < 0 || present > 31) {
+        toast.error("Enter days present from 0 to 31");
         return;
       }
     }
@@ -16075,6 +16526,13 @@ function MakePayment() {
     }
     if (!paymentTime.trim()) {
       toast.error("Date / time is required");
+      setPendingPayAction(null);
+      return;
+    }
+    if (payeeType === "Salary" && !salaryMonthWithinAcademicYear(salaryMonth, academicYear)) {
+      toast.error("Salary month must fall within the academic year", {
+        description: ayCoverage ? `Active year: ${ayCoverage}` : undefined,
+      });
       setPendingPayAction(null);
       return;
     }
@@ -16175,20 +16633,19 @@ function MakePayment() {
 
     if (payeeType === "Salary" && selectedStaffId) {
       const paidAt = paidStamp.slice(0, 10);
-      const working = Math.max(0, Math.round(Number(workingDays) || 0));
-      const present = Math.max(0, Math.round(Number(daysPresent) || 0));
-      const paidLeave = Math.max(0, Math.round(Number(paidLeaveDays) || 0));
-      const unpaidLeave = Math.max(0, Math.round(Number(unpaidLeaveDays) || 0));
-      const attendanceRow =
-        working > 0
-          ? normalizeStaffAttendanceMonth({
-              month: salaryMonth,
-              daysPresent: present,
-              workingDays: working,
-              paidLeaveDays: paidLeave,
-              unpaidLeaveDays: unpaidLeave,
-            })
-          : null;
+      const working = Math.round(Number(workingDays) || 0);
+      const present = Math.round(Number(daysPresent) || 0);
+      const paidLeave = Math.round(Number(paidLeaveDays) || 0);
+      const unpaidLeave = Math.round(Number(unpaidLeaveDays) || 0);
+      const attendanceRow = isPayrollWorkingDays(working)
+        ? normalizeStaffAttendanceMonth({
+            month: salaryMonth,
+            daysPresent: present,
+            workingDays: working,
+            paidLeaveDays: paidLeave,
+            unpaidLeaveDays: unpaidLeave,
+          })
+        : null;
       const monthLabel = formatPayrollMonthLabel(salaryMonth);
       const historyDesc =
         desc.includes(salaryMonth) || desc.toLowerCase().includes(monthLabel.toLowerCase())
@@ -16617,7 +17074,7 @@ function MakePayment() {
       payment.ledgerId ||
       expenseLedgers.find((l) => l.name.toLowerCase() === payment.payee.trim().toLowerCase())?.id ||
       "";
-    setDisbursalEditForm({
+    const nextForm: MakePaymentEditForm = {
       payee: payment.payee,
       desc: parsed.note || payment.desc,
       amount: String(payment.amount),
@@ -16632,15 +17089,30 @@ function MakePayment() {
       status: payment.status,
       date: parts.date,
       clock: parts.clock,
-    });
-    if (payment.mode === "Both") {
-      setBankSplitAmount(parsed.bankSplit);
-      setCashSplitAmount(parsed.cashSplit);
-    } else {
-      setBankSplitAmount("");
-      setCashSplitAmount("");
-    }
+    };
+    const nextBankSplit = payment.mode === "Both" ? parsed.bankSplit : "";
+    const nextCashSplit = payment.mode === "Both" ? parsed.cashSplit : "";
+    setDisbursalEditForm(nextForm);
+    setBankSplitAmount(nextBankSplit);
+    setCashSplitAmount(nextCashSplit);
+    setEditBaseline(serializeMakePaymentEditForm(nextForm, nextBankSplit, nextCashSplit));
   };
+
+  const closeEditDisbursal = () => {
+    setEditingDisbursal(null);
+    setEditBaseline(null);
+    setBankSplitAmount("");
+    setCashSplitAmount("");
+  };
+
+  const makeEditSnapshot = serializeMakePaymentEditForm(
+    disbursalEditForm,
+    bankSplitAmount,
+    cashSplitAmount,
+  );
+  const editDirty = Boolean(
+    editingDisbursal && editBaseline && makeEditSnapshot !== editBaseline,
+  );
 
   const openEditDisbursalRef = useRef(openEditDisbursal);
   openEditDisbursalRef.current = openEditDisbursal;
@@ -16663,6 +17135,7 @@ function MakePayment() {
   const saveEditedDisbursal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDisbursal) return;
+    if (!editDirty) return;
     const payee = disbursalEditForm.payee.trim();
     const desc = disbursalEditForm.desc.trim();
     const nextAmount = Number(disbursalEditForm.amount);
@@ -16769,7 +17242,7 @@ function MakePayment() {
     }
 
     toast.success(`Payment ${editingDisbursal.id} updated`);
-    setEditingDisbursal(null);
+    closeEditDisbursal();
   };
 
   const confirmDeleteDisbursal = () => {
@@ -16931,6 +17404,15 @@ function MakePayment() {
               </p>
             ) : null}
           </div>
+          {payeeType === "Salary" && calendarMonthOutsideAy ? (
+            <p
+              role="status"
+              className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900"
+            >
+              The calendar month is outside the active academic year
+              {ayCoverage ? ` (${ayCoverage})` : ""}. Salary months are limited to that range.
+            </p>
+          ) : null}
           {payeeType === "Salary" && (
             <div className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-5">
               <div className="min-w-0">
@@ -16938,73 +17420,82 @@ function MakePayment() {
                 <MonthPicker
                   value={salaryMonth}
                   onChange={applySalaryMonth}
+                  min={ayMonthMin}
+                  max={ayMonthMax}
                   allowClear={false}
                   placeholder="Select payroll month"
                 />
                 <p className="mt-1.5 text-[11px] text-black/45">
                   Which month this salary payment covers
+                  {ayCoverage ? ` · ${ayCoverage}` : ""}
                 </p>
               </div>
-              <div className="min-w-0">
-                <FieldLabel>Days Present</FieldLabel>
-                <Input
-                  inputMode="numeric"
-                  value={daysPresent}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/[^0-9]/g, "");
-                    setDaysPresent(next);
-                    recalcSalaryFromAttendance(next, workingDays, paidLeaveDays, unpaidLeaveDays);
-                  }}
-                  placeholder="0"
-                  className="font-mono"
-                  disabled={!selectedStaffId}
-                />
-              </div>
-              <div className="min-w-0">
-                <FieldLabel>Paid Leave</FieldLabel>
-                <Input
-                  inputMode="numeric"
-                  value={paidLeaveDays}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/[^0-9]/g, "");
-                    setPaidLeaveDays(next);
-                    recalcSalaryFromAttendance(daysPresent, workingDays, next, unpaidLeaveDays);
-                  }}
-                  placeholder="0"
-                  className="font-mono"
-                  disabled={!selectedStaffId}
-                />
-              </div>
-              <div className="min-w-0">
-                <FieldLabel>Unpaid Leave</FieldLabel>
-                <Input
-                  inputMode="numeric"
-                  value={unpaidLeaveDays}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/[^0-9]/g, "");
-                    setUnpaidLeaveDays(next);
-                    recalcSalaryFromAttendance(daysPresent, workingDays, paidLeaveDays, next);
-                  }}
-                  placeholder="0"
-                  className="font-mono"
-                  disabled={!selectedStaffId}
-                />
-              </div>
-              <div className="min-w-0">
-                <FieldLabel>Working Days</FieldLabel>
-                <Input
-                  inputMode="numeric"
-                  value={workingDays}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/[^0-9]/g, "");
-                    setWorkingDays(next);
-                    recalcSalaryFromAttendance(daysPresent, next, paidLeaveDays, unpaidLeaveDays);
-                  }}
-                  placeholder="26"
-                  className="font-mono"
-                  disabled={!selectedStaffId}
-                />
-              </div>
+              {selectedStaffId ? (
+                <>
+                  <div className="min-w-0">
+                    <FieldLabel>Days Present</FieldLabel>
+                    <Input
+                      inputMode="numeric"
+                      value={daysPresent}
+                      onChange={(e) => {
+                        const next = payrollDayInput(e.target.value);
+                        setDaysPresent(next);
+                        recalcSalaryFromAttendance(next, workingDays, paidLeaveDays, unpaidLeaveDays);
+                      }}
+                      placeholder="Enter days"
+                      className={dayCountInputClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <FieldLabel>Paid Leave</FieldLabel>
+                    <Input
+                      inputMode="numeric"
+                      value={paidLeaveDays}
+                      onChange={(e) => {
+                        const next = payrollDayInput(e.target.value);
+                        setPaidLeaveDays(next);
+                        recalcSalaryFromAttendance(daysPresent, workingDays, next, unpaidLeaveDays);
+                      }}
+                      placeholder="If any"
+                      className={dayCountInputClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <FieldLabel>Unpaid Leave</FieldLabel>
+                    <Input
+                      inputMode="numeric"
+                      value={unpaidLeaveDays}
+                      onChange={(e) => {
+                        const next = payrollDayInput(e.target.value);
+                        setUnpaidLeaveDays(next);
+                        recalcSalaryFromAttendance(daysPresent, workingDays, paidLeaveDays, next);
+                      }}
+                      placeholder="If any"
+                      className={dayCountInputClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <FieldLabel>Working Days</FieldLabel>
+                    <Input
+                      inputMode="numeric"
+                      value={workingDays}
+                      onChange={(e) => {
+                        const next = payrollDayInput(e.target.value);
+                        setWorkingDays(next);
+                        recalcSalaryFromAttendance(daysPresent, next, paidLeaveDays, unpaidLeaveDays);
+                      }}
+                      placeholder={workingDaysPlaceholder(salaryMonth)}
+                      className={dayCountInputClass}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="flex min-w-0 items-end sm:col-span-1 lg:col-span-4">
+                  <p className="pb-2 text-[12px] leading-relaxed text-black/45">
+                    Choose staff to load attendance for this month.
+                  </p>
+                </div>
+              )}
             </div>
           )}
           <div className="sm:col-span-2">
@@ -17363,11 +17854,7 @@ function MakePayment() {
       <Dialog
         open={Boolean(editingDisbursal)}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditingDisbursal(null);
-            setBankSplitAmount("");
-            setCashSplitAmount("");
-          }
+          if (!open) closeEditDisbursal();
         }}
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
@@ -17585,11 +18072,12 @@ function MakePayment() {
               </span>
             </p>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditingDisbursal(null)}>
+              <Button type="button" variant="outline" onClick={closeEditDisbursal}>
                 Cancel
               </Button>
               <Button
                 type="submit"
+                disabled={!editDirty}
                 className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
               >
                 Save changes
@@ -18710,7 +19198,7 @@ function RolesCard({
           prev.map((s) => (s.role === previous.title ? { ...s, role: title } : s)),
         );
       }
-      void apiUpsertRole(updated).catch((err) =>
+      void apiUpsertRole(updated, { method: "PUT" }).catch((err) =>
         toast.error(err instanceof Error ? err.message : "Could not sync role"),
       );
       toast.success(`Role updated · ${title}`);
@@ -18718,7 +19206,7 @@ function RolesCard({
       const nextId = `ROL-${(roles.length + 1).toString().padStart(3, "0")}`;
       const created = { id: nextId, title, departmentId: form.departmentId };
       setRoles((prev) => [...prev, created]);
-      void apiUpsertRole(created).catch((err) =>
+      void apiUpsertRole(created, { method: "POST" }).catch((err) =>
         toast.error(err instanceof Error ? err.message : "Could not sync role"),
       );
       toast.success(`Role added · ${title}`);
@@ -19585,10 +20073,19 @@ function ClassesCard({
     });
   };
 
-  const startCreate = () => {
+  const resetClassTierDraft = () => {
     setEditingId(null);
     setCopyFromId("");
     setForm(emptyForm());
+  };
+
+  const handleClassTierDialogOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) resetClassTierDraft();
+  };
+
+  const startCreate = () => {
+    resetClassTierDraft();
     setOpen(true);
   };
 
@@ -20402,7 +20899,7 @@ function ClassesCard({
         confirmDisabled={pendingDelete ? blockingCount(pendingDelete) > 0 : false}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleClassTierDialogOpenChange}>
         <DialogContent
           className="flex max-h-[min(92dvh,calc(100dvh-1.25rem))] w-[calc(100%-1.25rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white p-0 dark:border-white/10 dark:bg-zinc-950 sm:max-w-xl"
           onPointerDownOutside={(e) => {
@@ -21131,19 +21628,13 @@ function ClassesCard({
   );
 }
 
-function vehicleDocAlertLabel(alert: "expired" | "soon"): string {
-  return alert === "expired" ? "Document expired" : "Document expiring soon";
-}
-
 /** Fleet warning icon with hover tooltip + accessible name (card, detail, table). */
 function VehicleDocAlertIcon({
-  alert,
   className,
 }: {
-  alert: "expired" | "soon";
   className?: string;
 }) {
-  const label = vehicleDocAlertLabel(alert);
+  const label = "Document expired";
   return (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
@@ -21158,11 +21649,7 @@ function VehicleDocAlertIcon({
             onKeyDown={(e) => e.stopPropagation()}
           >
             <AlertTriangle
-              className={cn(
-                "shrink-0",
-                alert === "expired" ? "text-[#EF4444]" : "text-[#D97706]",
-                className,
-              )}
+              className={cn("shrink-0 text-[#EF4444]", className)}
               aria-hidden
             />
           </span>
@@ -21594,19 +22081,6 @@ function VehicleCard({
 
   const activeCount = transportVehicles.filter((v) => v.active).length;
 
-  const docAlert = (v: TransportVehicle): "expired" | "soon" | null => {
-    let worst: "expired" | "soon" | null = null;
-    for (const doc of v.documents ?? []) {
-      if (!doc.validUntil) continue;
-      const days = daysUntilDate(doc.validUntil);
-      if (days === null) continue;
-      const warn = doc.notifyDaysBefore ?? DEFAULT_VEHICLE_NOTIFY_DAYS;
-      if (days < 0) return "expired";
-      if (days <= warn) worst = "soon";
-    }
-    return worst;
-  };
-
   const formatValidUntil = (iso?: string) => {
     if (!iso) return null;
     const match = iso.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -21631,7 +22105,7 @@ function VehicleCard({
   const detailMeta = useMemo(() => {
     if (!detailVehicle) return null;
     const v = detailVehicle;
-    const alert = docAlert(v);
+    const alert = vehicleFleetDocumentAlert(v);
     const docs = VEHICLE_DOCUMENT_KINDS.map((kind) => {
       const existing = (v.documents ?? []).find((d) => d.kind === kind);
       return (
@@ -21704,7 +22178,7 @@ function VehicleCard({
                         {detailMeta.v.name}
                       </h2>
                       {detailMeta.alert ? (
-                        <VehicleDocAlertIcon alert={detailMeta.alert} className="h-4 w-4" />
+                        <VehicleDocAlertIcon className="h-4 w-4" />
                       ) : null}
                     </div>
                     <p className="mt-0.5 font-mono text-[12px] text-black/50">
@@ -21920,7 +22394,7 @@ function VehicleCard({
             <div className="mt-4 space-y-2.5">
               {transportVehicles.length === 0 && <EmptyRow label="No vehicles in fleet yet" />}
               {transportVehicles.map((v) => {
-                const alert = docAlert(v);
+                const alert = vehicleFleetDocumentAlert(v);
                 return (
                   <div
                     key={v.id}
@@ -21947,7 +22421,7 @@ function VehicleCard({
                               {v.name}
                             </span>
                             {alert ? (
-                              <VehicleDocAlertIcon alert={alert} className="h-3.5 w-3.5" />
+                              <VehicleDocAlertIcon className="h-3.5 w-3.5" />
                             ) : null}
                           </div>
                           <div className="mt-0.5 truncate text-[12px] text-black/50">
@@ -22044,7 +22518,7 @@ function VehicleCard({
                     </tr>
                   ) : (
                     transportVehicles.map((v) => {
-                      const alert = docAlert(v);
+                      const alert = vehicleFleetDocumentAlert(v);
                       return (
                         <tr
                           key={v.id}
@@ -22066,7 +22540,7 @@ function VehicleCard({
                                 <Bus className="h-3.5 w-3.5 shrink-0 text-black/40" />
                                 {v.name}
                                 {alert ? (
-                                  <VehicleDocAlertIcon alert={alert} className="h-3.5 w-3.5" />
+                                  <VehicleDocAlertIcon className="h-3.5 w-3.5" />
                                 ) : null}
                               </div>
                               <div className="mt-0.5 truncate text-[10.5px] text-black/45">
@@ -22540,6 +23014,28 @@ function TransportCard({
   listLayout?: "cards" | "table";
 }) {
   type RouteFeeDraftRow = { id: string; label: string; amount: string; dueDate: string };
+  type RouteFieldKey = "mapFrom" | "mapTo" | "morningFee" | "eveningFee" | "bothFee";
+  type RouteFormErrors = Partial<Record<RouteFieldKey, string>>;
+  type RouteFormState = {
+    mapFrom: string;
+    mapTo: string;
+    fromLat: number | null;
+    fromLng: number | null;
+    toLat: number | null;
+    toLng: number | null;
+    morningFee: string;
+    eveningFee: string;
+    bothFee: string;
+    billingCycle: Extract<ClassBillingCycle, "Monthly" | "Term">;
+    feeAmountMode: ClassFeeAmountMode;
+    feeCollectionStartMonth: string;
+    installmentCount: string;
+    installments: RouteFeeDraftRow[];
+    vehicleIds: string[];
+  };
+
+  const routeFieldInvalidClass =
+    "border-[#FECACA] focus-visible:border-[#EF4444] focus-visible:ring-[#EF4444]/20";
 
   const { students, schoolDetails, academicYear } = useTenantStore();
   const schoolName = schoolDetails.name || "School";
@@ -22567,23 +23063,63 @@ function TransportCard({
   const [routeImportReady, setRouteImportReady] = useState<ResolvedTransportRouteImport[]>([]);
   const [routeImportIssues, setRouteImportIssues] = useState<CsvImportIssue[]>([]);
   const [routeImportProgress, setRouteImportProgress] = useState({ current: 0, total: 0 });
-  const [form, setForm] = useState({
+  const [routeFormErrors, setRouteFormErrors] = useState<RouteFormErrors>({});
+  const [routeNoVehicleConfirmOpen, setRouteNoVehicleConfirmOpen] = useState(false);
+  const [routeEditBaseline, setRouteEditBaseline] = useState<string | null>(null);
+  const clearRouteFieldError = (key: RouteFieldKey) => {
+    setRouteFormErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+  const [form, setForm] = useState<RouteFormState>({
     mapFrom: "",
     mapTo: "",
-    fromLat: null as number | null,
-    fromLng: null as number | null,
-    toLat: null as number | null,
-    toLng: null as number | null,
+    fromLat: null,
+    fromLng: null,
+    toLat: null,
+    toLng: null,
     morningFee: "",
     eveningFee: "",
     bothFee: "",
-    billingCycle: "Monthly" as Extract<ClassBillingCycle, "Monthly" | "Term">,
-    feeAmountMode: "fixed" as ClassFeeAmountMode,
+    billingCycle: "Monthly",
+    feeAmountMode: "fixed",
     feeCollectionStartMonth: defaultFeeCollectionStartMonth(feeTerms),
     installmentCount: "10",
-    installments: [] as RouteFeeDraftRow[],
-    vehicleIds: [] as string[],
+    installments: [],
+    vehicleIds: [],
   });
+
+  const routeFormFingerprint = (value: RouteFormState) =>
+    JSON.stringify({
+      mapFrom: value.mapFrom.trim(),
+      mapTo: value.mapTo.trim(),
+      fromLat: value.fromLat,
+      fromLng: value.fromLng,
+      toLat: value.toLat,
+      toLng: value.toLng,
+      morningFee: String(Math.max(0, Math.round(Number(value.morningFee) || 0))),
+      eveningFee: String(Math.max(0, Math.round(Number(value.eveningFee) || 0))),
+      bothFee: String(Math.max(0, Math.round(Number(value.bothFee) || 0))),
+      billingCycle: value.billingCycle,
+      feeAmountMode: value.feeAmountMode,
+      feeCollectionStartMonth: value.feeCollectionStartMonth.trim(),
+      installmentCount: String(Math.max(1, Math.floor(Number(value.installmentCount) || 0))),
+      installments: value.installments.map((row) => ({
+        id: row.id,
+        label: row.label.trim(),
+        amount: String(Math.max(0, Math.round(Number(row.amount) || 0))),
+        dueDate: row.dueDate.trim(),
+      })),
+      vehicleIds: [...value.vehicleIds].sort(),
+    });
+
+  const routeFormDirty = useMemo(() => {
+    if (!editingId || !routeEditBaseline) return true;
+    return routeFormFingerprint(form) !== routeEditBaseline;
+  }, [editingId, routeEditBaseline, form]);
 
   const defaultInstallmentCount = (cycle: Extract<ClassBillingCycle, "Monthly" | "Term">) =>
     String(cappedInstallmentCount(cycle, feeTerms, "vehicle"));
@@ -22594,12 +23130,21 @@ function TransportCard({
     [transportRoutes, feeTerms],
   );
 
+  const routeInstallmentDueDateDefaults = (
+    rows: RouteFeeDraftRow[],
+    billingCycle: typeof form.billingCycle,
+    feeCollectionStartMonth: string,
+  ) =>
+    applyDefaultInstallmentDueDates(rows, billingCycle, feeTerms, "vehicle", {
+      startMonth: billingCycle === "Monthly" ? feeCollectionStartMonth : undefined,
+    });
+
   const ensureInstallmentRows = (
     prev: typeof form,
     count: number,
     mode: ClassFeeAmountMode = prev.feeAmountMode,
-  ): RouteFeeDraftRow[] =>
-    Array.from({ length: Math.max(1, count) }, (_, index) => {
+  ): RouteFeeDraftRow[] => {
+    const rows = Array.from({ length: Math.max(1, count) }, (_, index) => {
       const existing = prev.installments[index];
       return {
         id: existing?.id || `fl-i-${index + 1}`,
@@ -22608,6 +23153,40 @@ function TransportCard({
         dueDate: existing?.dueDate || "",
       };
     });
+    return routeInstallmentDueDateDefaults(rows, prev.billingCycle, prev.feeCollectionStartMonth);
+  };
+
+  const resolveRouteBothShiftSchedule = (source = form) => {
+    const count = Math.max(1, Math.floor(Number(source.installmentCount) || 0));
+    const rows = routeInstallmentDueDateDefaults(
+      ensureInstallmentRows(source, count),
+      source.billingCycle,
+      source.feeCollectionStartMonth,
+    );
+    const bothAmount = Math.max(0, Math.round(Number(source.bothFee) || 0));
+    const bothLines =
+      source.feeAmountMode === "fixed"
+        ? rows.map((row, index) => ({
+            id: row.id || `fl-i-${index + 1}`,
+            kind: "installment" as const,
+            label: row.label.trim() || installmentLabel(index, source.billingCycle),
+            amount: bothAmount,
+            dueDate: row.dueDate.trim(),
+          }))
+        : rows
+            .map((row, index) => ({
+              id: row.id || `fl-i-${index + 1}`,
+              kind: "installment" as const,
+              label: row.label.trim() || installmentLabel(index, source.billingCycle),
+              amount: Math.max(0, Math.round(Number(row.amount) || 0)),
+              dueDate: row.dueDate.trim(),
+            }))
+            .filter((line) => line.amount > 0);
+    return {
+      rows,
+      bothLines: bothLines.filter((line) => line.amount > 0),
+    };
+  };
 
   const schedulePreview = useMemo(() => {
     const count = Math.max(1, Math.floor(Number(form.installmentCount) || 0));
@@ -22648,7 +23227,7 @@ function TransportCard({
 
   const termScheduleRows = useMemo(() => {
     const count = Math.max(1, Math.floor(Number(form.installmentCount) || 0));
-    return Array.from({ length: count }, (_, index) => {
+    const base = Array.from({ length: count }, (_, index) => {
       const existing = form.installments[index];
       return {
         id: existing?.id || `fl-i-${index + 1}`,
@@ -22657,7 +23236,8 @@ function TransportCard({
         dueDate: existing?.dueDate || "",
       };
     });
-  }, [form]);
+    return routeInstallmentDueDateDefaults(base, form.billingCycle, form.feeCollectionStartMonth);
+  }, [form, feeTerms]);
 
   const patchInstallmentRow = (index: number, patch: Partial<RouteFeeDraftRow>) => {
     setForm((prev) => {
@@ -22766,36 +23346,40 @@ function TransportCard({
     );
   };
 
-  const emptyForm = () => ({
+  const emptyForm = (): RouteFormState => ({
     mapFrom: "",
     mapTo: "",
-    fromLat: null as number | null,
-    fromLng: null as number | null,
-    toLat: null as number | null,
-    toLng: null as number | null,
+    fromLat: null,
+    fromLng: null,
+    toLat: null,
+    toLng: null,
     morningFee: "",
     eveningFee: "",
     bothFee: "",
-    billingCycle: "Monthly" as Extract<ClassBillingCycle, "Monthly" | "Term">,
-    feeAmountMode: "fixed" as ClassFeeAmountMode,
+    billingCycle: "Monthly",
+    feeAmountMode: "fixed",
     feeCollectionStartMonth: defaultFeeCollectionStartMonth(feeTerms),
     installmentCount: defaultInstallmentCount("Monthly"),
-    installments: [] as RouteFeeDraftRow[],
-    vehicleIds: [] as string[],
+    installments: [],
+    vehicleIds: [],
   });
 
   const startCreate = () => {
     setEditingId(null);
+    setRouteEditBaseline(null);
     setCopyFromId("");
     setVehicleQuery("");
+    setRouteFormErrors({});
     setForm(emptyForm());
     setOpen(true);
   };
 
   const startDuplicate = (r: TransportRoute) => {
     setEditingId(null);
+    setRouteEditBaseline(null);
     setCopyFromId(r.id);
     setVehicleQuery("");
+    setRouteFormErrors({});
     setForm({
       ...emptyForm(),
       ...scheduleFieldsFromRoute(r),
@@ -22861,7 +23445,8 @@ function TransportCard({
     setEditingId(r.id);
     setCopyFromId("");
     setVehicleQuery("");
-    setForm({
+    setRouteFormErrors({});
+    const nextForm: RouteFormState = {
       ...emptyForm(),
       ...scheduleFieldsFromRoute(normalized),
       mapFrom: normalized.mapFrom,
@@ -22871,37 +23456,62 @@ function TransportCard({
       toLat: normalized.toLat ?? null,
       toLng: normalized.toLng ?? null,
       vehicleIds: vehiclesForRoute(r.id).map((v) => v.id),
-    });
+    };
+    setForm(nextForm);
+    setRouteEditBaseline(routeFormFingerprint(nextForm));
     setOpen(true);
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const mapFrom = form.mapFrom.trim();
-    const mapTo = form.mapTo.trim();
-    const morningFee = Number(form.morningFee);
-    const eveningFee = Number(form.eveningFee);
-    const bothFee = Number(form.bothFee);
-    if (!mapFrom || !mapTo) {
-      toast.error("Pickup hub and destination are required");
-      return;
-    }
-    if (
-      !morningFee ||
-      morningFee <= 0 ||
-      !eveningFee ||
-      eveningFee <= 0 ||
-      !bothFee ||
-      bothFee <= 0
-    ) {
-      toast.error("Morning, evening, and both-shift fees must be positive amounts");
-      return;
-    }
-    if (schedulePreview.bothLines.length === 0) {
-      toast.error("Add at least one installment amount for both shifts");
-      return;
-    }
-    const bothFeeSchedule = schedulePreview.bothLines;
+  const validateRouteMapPoints = (
+    mapFrom: string,
+    mapTo: string,
+    fromLat: number | null,
+    fromLng: number | null,
+    toLat: number | null,
+    toLng: number | null,
+  ): RouteFormErrors =>
+    transportMapPointErrors(mapFrom, mapTo, fromLat, fromLng, toLat, toLng);
+
+  const toastRouteMapPointErrors = (mapFrom: string, mapTo: string) => {
+    const missingLabels = !mapFrom || !mapTo;
+    const missingCoords =
+      (mapFrom && !hasLocationCoords(form.fromLat, form.fromLng)) ||
+      (mapTo && !hasLocationCoords(form.toLat, form.toLng));
+    toast.error(
+      missingLabels && !missingCoords
+        ? "Pickup hub and destination are required"
+        : "Select pickup and drop locations from search or the map",
+    );
+  };
+
+  const rejectInvalidRouteMapPoints = (mapFrom: string, mapTo: string) => {
+    const mapErrors = validateRouteMapPoints(
+      mapFrom,
+      mapTo,
+      form.fromLat,
+      form.fromLng,
+      form.toLat,
+      form.toLng,
+    );
+    if (Object.keys(mapErrors).length === 0) return false;
+    setRouteFormErrors((prev) => ({ ...prev, ...mapErrors }));
+    toastRouteMapPointErrors(mapFrom, mapTo);
+    return true;
+  };
+
+  const persistRoute = (
+    mapFrom: string,
+    mapTo: string,
+    morningFee: number,
+    eveningFee: number,
+    bothFee: number,
+    bothLines: ReturnType<typeof resolveRouteBothShiftSchedule>["bothLines"],
+  ) => {
+    if (rejectInvalidRouteMapPoints(mapFrom, mapTo)) return;
+    const bothFeeSchedule = bothLines.map((line) => ({
+      ...line,
+      dueDate: line.dueDate!,
+    }));
     const morningFeeSchedule = bothFeeSchedule.map((line, index) => ({
       ...line,
       id: `fl-m-${index + 1}`,
@@ -22993,6 +23603,87 @@ function TransportCard({
         });
     }
     setOpen(false);
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId && !routeFormDirty) {
+      toast.message("No changes to save");
+      return;
+    }
+    const mapFrom = form.mapFrom.trim();
+    const mapTo = form.mapTo.trim();
+    const morningFee = Number(form.morningFee);
+    const eveningFee = Number(form.eveningFee);
+    const bothFee = Number(form.bothFee);
+    const nextErrors: RouteFormErrors = {
+      ...validateRouteMapPoints(
+        mapFrom,
+        mapTo,
+        form.fromLat,
+        form.fromLng,
+        form.toLat,
+        form.toLng,
+      ),
+    };
+    if (!morningFee || morningFee <= 0) {
+      nextErrors.morningFee = "Enter a positive morning fee";
+    }
+    if (!eveningFee || eveningFee <= 0) {
+      nextErrors.eveningFee = "Enter a positive evening fee";
+    }
+    if (!bothFee || bothFee <= 0) {
+      nextErrors.bothFee = "Enter a positive both-shift fee";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setRouteFormErrors(nextErrors);
+      if (nextErrors.mapFrom || nextErrors.mapTo) {
+        toastRouteMapPointErrors(mapFrom, mapTo);
+      } else {
+        toast.error("Morning, evening, and both-shift fees must be positive amounts");
+      }
+      return;
+    }
+    setRouteFormErrors({});
+    const { rows: resolvedInstallmentRows, bothLines } = resolveRouteBothShiftSchedule();
+    if (bothLines.length === 0) {
+      toast.error("Add at least one installment amount for both shifts");
+      return;
+    }
+    const missingDueDates = countInstallmentLinesMissingDueDates(bothLines);
+    if (missingDueDates > 0) {
+      setForm((prev) => ({
+        ...prev,
+        installments: resolvedInstallmentRows,
+        installmentCount: String(resolvedInstallmentRows.length),
+      }));
+      toast.error(
+        form.billingCycle === "Term"
+          ? "Enter a due date for each term"
+          : "Enter a due date for each installment",
+        {
+          description: `${missingDueDates} period${missingDueDates === 1 ? "" : "s"} still need a valid date`,
+        },
+      );
+      return;
+    }
+    if (form.vehicleIds.length === 0) {
+      setRouteNoVehicleConfirmOpen(true);
+      return;
+    }
+    persistRoute(mapFrom, mapTo, morningFee, eveningFee, bothFee, bothLines);
+  };
+
+  const confirmSaveRouteWithoutVehicle = () => {
+    setRouteNoVehicleConfirmOpen(false);
+    const mapFrom = form.mapFrom.trim();
+    const mapTo = form.mapTo.trim();
+    const morningFee = Number(form.morningFee);
+    const eveningFee = Number(form.eveningFee);
+    const bothFee = Number(form.bothFee);
+    const { bothLines } = resolveRouteBothShiftSchedule();
+    if (bothLines.length === 0) return;
+    persistRoute(mapFrom, mapTo, morningFee, eveningFee, bothFee, bothLines);
   };
 
   const remove = (r: TransportRoute) => {
@@ -23599,6 +24290,34 @@ function TransportCard({
         duplicateStatLabel="Updates"
       />
 
+      <AlertDialog open={routeNoVehicleConfirmOpen} onOpenChange={setRouteNoVehicleConfirmOpen}>
+        <AlertDialogContent className="max-w-md rounded-2xl border border-[#FDE68A] bg-white p-6 dark:border-amber-500/30 dark:bg-zinc-900">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-[18px] font-semibold text-[#78350F] dark:text-amber-100">
+              <TriangleAlert className="h-5 w-5 shrink-0 text-[#B45309] dark:text-amber-300" />
+              No vehicle assigned
+            </AlertDialogTitle>
+            <AlertDialogDescription className="mt-2 text-[13px] leading-relaxed text-[#92400E]/90 dark:text-amber-200/80">
+              {selectableVehicles.length === 0
+                ? "You have not added any vehicles yet. This route will be saved without a bus until you add one in Vehicle Management and assign it here."
+                : "No bus is selected for this route. Students may not be linked to transport until you assign at least one vehicle."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-5 flex-row justify-end gap-2 sm:space-x-0">
+            <AlertDialogCancel className="mt-0 rounded-full">Go back</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-full bg-[#B45309] text-white hover:bg-[#92400E] dark:bg-amber-600 dark:hover:bg-amber-500"
+              onClick={(e) => {
+                e.preventDefault();
+                confirmSaveRouteWithoutVehicle();
+              }}
+            >
+              Save without vehicle
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <DeleteConfirmDialog
         open={Boolean(pendingDelete)}
         onOpenChange={(next) => {
@@ -23613,7 +24332,13 @@ function TransportCard({
         onConfirm={confirmDelete}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setRouteFormErrors({});
+        }}
+      >
         <DialogContent
           className="flex max-h-[min(85vh,720px)] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
           onPointerDownOutside={(e) => {
@@ -23685,14 +24410,27 @@ function TransportCard({
                   lng={form.fromLng}
                   autoFocus
                   placeholder="Search pickup location…"
-                  onChange={({ label, lat, lng }) =>
+                  error={routeFormErrors.mapFrom}
+                  onChange={({ label, lat, lng }) => {
+                    clearRouteFieldError("mapFrom");
                     setForm((prev) => ({
                       ...prev,
                       mapFrom: label,
                       fromLat: lat,
                       fromLng: lng,
-                    }))
-                  }
+                    }));
+                  }}
+                  onBlurField={() => {
+                    const err = validateRouteMapPoints(
+                      form.mapFrom,
+                      form.mapTo,
+                      form.fromLat,
+                      form.fromLng,
+                      form.toLat,
+                      form.toLng,
+                    ).mapFrom;
+                    if (err) setRouteFormErrors((prev) => ({ ...prev, mapFrom: err }));
+                  }}
                 />
                 <LocationPicker
                   label="Map To · Bus Point 2 (drop)"
@@ -23700,14 +24438,27 @@ function TransportCard({
                   lat={form.toLat}
                   lng={form.toLng}
                   placeholder="Search destination…"
-                  onChange={({ label, lat, lng }) =>
+                  error={routeFormErrors.mapTo}
+                  onChange={({ label, lat, lng }) => {
+                    clearRouteFieldError("mapTo");
                     setForm((prev) => ({
                       ...prev,
                       mapTo: label,
                       toLat: lat,
                       toLng: lng,
-                    }))
-                  }
+                    }));
+                  }}
+                  onBlurField={() => {
+                    const err = validateRouteMapPoints(
+                      form.mapFrom,
+                      form.mapTo,
+                      form.fromLat,
+                      form.fromLng,
+                      form.toLat,
+                      form.toLng,
+                    ).mapTo;
+                    if (err) setRouteFormErrors((prev) => ({ ...prev, mapTo: err }));
+                  }}
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -23719,12 +24470,19 @@ function TransportCard({
                   <Input
                     inputMode="numeric"
                     value={form.morningFee}
-                    onChange={(e) =>
-                      setForm({ ...form, morningFee: e.target.value.replace(/[^0-9]/g, "") })
-                    }
+                    onChange={(e) => {
+                      clearRouteFieldError("morningFee");
+                      setForm({ ...form, morningFee: e.target.value.replace(/[^0-9]/g, "") });
+                    }}
                     placeholder="0"
-                    className="font-mono"
+                    aria-invalid={Boolean(routeFormErrors.morningFee)}
+                    className={cn("font-mono", routeFormErrors.morningFee && routeFieldInvalidClass)}
                   />
+                  {routeFormErrors.morningFee ? (
+                    <p className="text-[11px] font-medium text-[#EF4444]">
+                      {routeFormErrors.morningFee}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
@@ -23733,12 +24491,19 @@ function TransportCard({
                   <Input
                     inputMode="numeric"
                     value={form.eveningFee}
-                    onChange={(e) =>
-                      setForm({ ...form, eveningFee: e.target.value.replace(/[^0-9]/g, "") })
-                    }
+                    onChange={(e) => {
+                      clearRouteFieldError("eveningFee");
+                      setForm({ ...form, eveningFee: e.target.value.replace(/[^0-9]/g, "") });
+                    }}
                     placeholder="0"
-                    className="font-mono"
+                    aria-invalid={Boolean(routeFormErrors.eveningFee)}
+                    className={cn("font-mono", routeFormErrors.eveningFee && routeFieldInvalidClass)}
                   />
+                  {routeFormErrors.eveningFee ? (
+                    <p className="text-[11px] font-medium text-[#EF4444]">
+                      {routeFormErrors.eveningFee}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
@@ -23747,12 +24512,19 @@ function TransportCard({
                   <Input
                     inputMode="numeric"
                     value={form.bothFee}
-                    onChange={(e) =>
-                      setForm({ ...form, bothFee: e.target.value.replace(/[^0-9]/g, "") })
-                    }
+                    onChange={(e) => {
+                      clearRouteFieldError("bothFee");
+                      setForm({ ...form, bothFee: e.target.value.replace(/[^0-9]/g, "") });
+                    }}
                     placeholder="0"
-                    className="font-mono"
+                    aria-invalid={Boolean(routeFormErrors.bothFee)}
+                    className={cn("font-mono", routeFormErrors.bothFee && routeFieldInvalidClass)}
                   />
+                  {routeFormErrors.bothFee ? (
+                    <p className="text-[11px] font-medium text-[#EF4444]">
+                      {routeFormErrors.bothFee}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -23761,8 +24533,26 @@ function TransportCard({
                   Assigned vehicles
                   <InfoTip content={ROUTE_VEHICLES_TIP} className="-my-1" />
                 </Label>
+                {form.vehicleIds.length === 0 ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 dark:border-amber-500/30 dark:bg-amber-500/10"
+                  >
+                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] dark:text-amber-300" />
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-[#78350F] dark:text-amber-100">
+                        No vehicle assigned to this route
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#92400E]/85 dark:text-amber-200/80">
+                        {selectableVehicles.length === 0
+                          ? "Add a vehicle in Vehicle Management above, then assign it here before saving."
+                          : "Select at least one vehicle below. Saving without a bus requires confirmation."}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
                 {selectableVehicles.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-[#E5E5E5] px-3 py-4 text-center text-[12px] text-black/45">
+                  <p className="rounded-lg border border-dashed border-[#FDE68A] bg-[#FFFBEB]/60 px-3 py-4 text-center text-[12px] text-[#92400E]/90 dark:border-amber-500/25 dark:bg-amber-500/5 dark:text-amber-200/80">
                     No vehicles yet — add one in Vehicle Management above, then assign it here.
                   </p>
                 ) : (
@@ -23816,11 +24606,11 @@ function TransportCard({
                     </div>
                   </div>
                 )}
-                <p className="text-[10.5px] text-black/45">
-                  {form.vehicleIds.length === 0
-                    ? "No vehicles assigned to this route"
-                    : `${form.vehicleIds.length} vehicle${form.vehicleIds.length === 1 ? "" : "s"} selected`}
-                </p>
+                {form.vehicleIds.length > 0 ? (
+                  <p className="text-[10.5px] text-black/45 dark:text-zinc-400">
+                    {form.vehicleIds.length} vehicle{form.vehicleIds.length === 1 ? "" : "s"} selected
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-3 rounded-xl border border-[#E8E8E8] bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-zinc-900/60">
@@ -24182,7 +24972,25 @@ function TransportCard({
                     <FieldSelect
                       value={form.feeCollectionStartMonth}
                       onValueChange={(month) =>
-                        setForm({ ...form, feeCollectionStartMonth: month })
+                        setForm((prev) => {
+                          const count = Math.max(
+                            1,
+                            Math.floor(Number(prev.installmentCount) || 0),
+                          );
+                          const rows = routeInstallmentDueDateDefaults(
+                            ensureInstallmentRows(
+                              { ...prev, feeCollectionStartMonth: month },
+                              count,
+                            ),
+                            prev.billingCycle,
+                            month,
+                          );
+                          return {
+                            ...prev,
+                            feeCollectionStartMonth: month,
+                            installments: rows,
+                          };
+                        })
                       }
                       options={FEE_MONTHS.map((month) => ({ value: month, label: month }))}
                       placeholder="Select month"
@@ -24206,7 +25014,8 @@ function TransportCard({
               </Button>
               <Button
                 type="submit"
-                className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+                disabled={Boolean(editingId) && !routeFormDirty}
+                className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488] disabled:opacity-50"
               >
                 {editingId ? "Save" : "Add Route"}
               </Button>

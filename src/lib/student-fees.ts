@@ -1,6 +1,7 @@
 import { filterByAcademicYear, parseAcademicYearBounds } from "@/lib/academic-year";
 import { formatEventDate, parseEventDate, parseFlexibleDate, toIsoDate } from "@/lib/dates";
 import { resolveClassConfigForStudent } from "@/lib/student-csv";
+import { sanitizeStoredStudentDue } from "@/lib/student-due";
 import {
   isVehicleFeeCategory,
   resolvePaymentFeeLines,
@@ -920,9 +921,12 @@ export function buildStudentFeeStatement(input: {
 
   // student.due may still include amounts covered by breaks until adjusted — prefer ledger.
   const combined = mergeSections(mergeSections(tuition, vehicle, 0), otherBase, 0);
+  const storedDue = sanitizeStoredStudentDue(student.due);
 
+  // Fall back to the stored due cache only when there is no real fee schedule.
+  // Corrupt INT-max dues must not become an Overdue ledger row.
   if (
-    student.due > combined.totalDue &&
+    storedDue > combined.totalDue &&
     combined.ledger.filter((r) => r.status !== "On Break" && isScheduledFeeLedgerRow(r)).length ===
       0
   ) {
@@ -930,9 +934,9 @@ export function buildStudentFeeStatement(input: {
       date: "—",
       desc: "Outstanding Balance",
       due: "—",
-      charge: student.due,
+      charge: storedDue,
       paid: 0,
-      balance: student.due,
+      balance: storedDue,
       status: "Overdue",
       origin: "schedule",
     });
@@ -1104,7 +1108,7 @@ function emptyStudentFeeRosterTotals(): StudentFeeRosterTotals {
 export function rosterTotalsFromStoredDues(students: Student[]): StudentFeeRosterTotals {
   const totals = emptyStudentFeeRosterTotals();
   for (const student of students) {
-    const due = Math.max(0, Math.round(Number(student.due) || 0));
+    const due = sanitizeStoredStudentDue(student.due);
     totals.dueByStudentId[student.id] = due;
     totals.pendingByStudentId[student.id] = due;
     totals.overdueByStudentId[student.id] = 0;

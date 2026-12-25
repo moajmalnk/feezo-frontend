@@ -53,15 +53,22 @@ const sheetVariants = cva(
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /** Raise above Dialog overlays (z-[80]) when opened from a modal surface. */
+  stacked?: boolean;
+}
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", className, children, stacked, ...props }, ref) => (
   <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetOverlay className={stacked ? "z-[90]" : undefined} />
+    <SheetPrimitive.Content
+      ref={ref}
+      className={cn(sheetVariants({ side }), stacked && "z-[90]", className)}
+      {...props}
+    >
       {/* Radix requires a Description; keep it screen-reader only so callers aren't forced to add one. */}
       <SheetPrimitive.Description className="sr-only">
         Panel dialog

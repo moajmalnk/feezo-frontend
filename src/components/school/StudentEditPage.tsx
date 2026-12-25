@@ -173,6 +173,12 @@ function studentEmailError(raw: string): string | null {
   return null;
 }
 
+function sameFeePeriodSets(a: string[], b: string[]): boolean {
+  const norm = (periods: string[]) =>
+    [...periods].map((p) => p.trim().toLowerCase()).sort().join("|");
+  return norm(a) === norm(b);
+}
+
 function studentProfileFingerprint(
   draft: StudentDraft,
   concession: StudentConcessionState,
@@ -308,8 +314,19 @@ export function StudentEditPage() {
   const [newClassGrade, setNewClassGrade] = useState("");
   const [newClassSection, setNewClassSection] = useState("");
   const [savingClass, setSavingClass] = useState(false);
+
+  const resetAddClassFields = () => {
+    setNewClassGrade("");
+    setNewClassSection("");
+  };
+
+  const openAddClassDialog = () => {
+    resetAddClassFields();
+    setAddClassOpen(true);
+  };
   const [saving, setSaving] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [concessionReasonError, setConcessionReasonError] = useState(false);
   /** Periods that remain billable for vehicle fees (unchecked = on break). */
   const [billableVehiclePeriods, setBillableVehiclePeriods] = useState<string[]>([]);
   const [vehiclePeriodsSynced, setVehiclePeriodsSynced] = useState(false);
@@ -422,15 +439,9 @@ export function StudentEditPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- schedule + student identity only
   }, [student?.id, draft.needsBus, academicYear, vehicleScheduleKey]);
 
-  const profileDirty = useMemo(() => {
-    if (!student) return false;
+  const vehiclePeriodsDirty = useMemo(() => {
+    if (!student || !vehiclePeriodsSynced) return false;
     const baseDraft = draftFromStudent(student);
-    const baseConcession = concessionStateFromStudent(student);
-    const draftDirty =
-      studentProfileFingerprint(draft, concession, []) !==
-      studentProfileFingerprint(baseDraft, baseConcession, []);
-    if (!vehiclePeriodsSynced) return draftDirty;
-
     const baseBillable = vehiclePeriodOptions
       .map((option) => option.label)
       .filter(
@@ -439,19 +450,34 @@ export function StudentEditPage() {
       );
     const currentPeriods = draft.needsBus ? billableVehiclePeriods : [];
     const baselinePeriods = baseDraft.needsBus ? baseBillable : [];
-    const periodsDirty =
-      [...currentPeriods].sort().join("|") !== [...baselinePeriods].sort().join("|");
-    return draftDirty || periodsDirty;
+    return (
+      [...currentPeriods].sort().join("|") !== [...baselinePeriods].sort().join("|")
+    );
   }, [
     student,
-    draft,
-    concession,
+    draft.needsBus,
     billableVehiclePeriods,
     vehiclePeriodOptions,
     studentFeeBreaks,
     academicYear,
     vehiclePeriodsSynced,
   ]);
+
+  const draftProfileDirty = useMemo(() => {
+    if (!student) return false;
+    const baseDraft = draftFromStudent(student);
+    const baseConcession = concessionStateFromStudent(student);
+    return (
+      studentProfileFingerprint(draft, concession, []) !==
+      studentProfileFingerprint(baseDraft, baseConcession, [])
+    );
+  }, [student, draft, concession]);
+
+  const profileDirty = useMemo(() => {
+    if (!student) return false;
+    if (!vehiclePeriodsSynced) return draftProfileDirty;
+    return draftProfileDirty || vehiclePeriodsDirty;
+  }, [student, draftProfileDirty, vehiclePeriodsDirty, vehiclePeriodsSynced]);
 
   const patchDraft = <K extends keyof StudentDraft>(key: K, value: StudentDraft[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -492,6 +518,14 @@ export function StudentEditPage() {
       target.id,
       academicYear,
     ).filter((b) => b.appliesTo === "vehicle");
+
+    const existingBreakPeriods = existingVehicleBreaks.flatMap((b) => b.periods);
+    if (
+      existingVehicleBreaks.length <= 1 &&
+      sameFeePeriodSets(existingBreakPeriods, breakPeriods)
+    ) {
+      return;
+    }
 
     let workingBreaks = studentFeeBreaks;
     let workingDue = target.due;
@@ -653,6 +687,24 @@ export function StudentEditPage() {
     }
   };
 
+  /** Run only the API writes that match unsaved edits (profile vs vehicle periods). */
+  const persistPendingEdits = async (updated: Student): Promise<Student> => {
+    const needsProfileSave = draftProfileDirty;
+    const needsBreakSync = updated.needsBus && vehiclePeriodsDirty;
+    if (!needsProfileSave && !needsBreakSync) return updated;
+
+    if (needsProfileSave && needsBreakSync) {
+      const [merged] = await Promise.all([
+        persistStudent(updated),
+        syncVehicleFeeBreaks(updated),
+      ]);
+      return merged;
+    }
+    if (needsProfileSave) return persistStudent(updated);
+    await syncVehicleFeeBreaks(updated);
+    return updated;
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!student) return;
@@ -682,18 +734,38 @@ export function StudentEditPage() {
     const concessionError = validateConcessionFees(
       concession.hasConcession,
       concession.concessionFees,
+      {
+        student: {
+          cls: draft.cls,
+          needsBus: draft.needsBus,
+          vehicleId: draft.vehicleId || undefined,
+          transportShift:
+            draft.transportShift === "morning" ||
+            draft.transportShift === "evening" ||
+            draft.transportShift === "both"
+              ? draft.transportShift
+              : undefined,
+          busPoint1: draft.busPoint1,
+          busPoint2: draft.busPoint2,
+        },
+        classes,
+        feeTerms: activeFeeTerms,
+        transportRoutes,
+      },
+      concession.concessionReason,
     );
     if (concessionError) {
+      setConcessionReasonError(
+        concession.hasConcession && !concession.concessionReason.trim(),
+      );
       toast.error(concessionError);
       return;
     }
+    setConcessionReasonError(false);
     setSaving(true);
     try {
       const updated = applyDraftToStudent(student, draft, concession);
-      await persistStudent(updated);
-      if (updated.needsBus) {
-        await syncVehicleFeeBreaks(updated);
-      }
+      await persistPendingEdits(updated);
       const fee = resolveTransportFeeForStudent(
         updated,
         transportRoutes,
@@ -742,18 +814,36 @@ export function StudentEditPage() {
     const concessionError = validateConcessionFees(
       concession.hasConcession,
       concession.concessionFees,
+      {
+        student: {
+          cls: draft.cls,
+          needsBus: draft.needsBus,
+          vehicleId: draft.vehicleId || undefined,
+          transportShift:
+            draft.transportShift === "morning" ||
+            draft.transportShift === "evening" ||
+            draft.transportShift === "both"
+              ? draft.transportShift
+              : undefined,
+          busPoint1: draft.busPoint1,
+          busPoint2: draft.busPoint2,
+        },
+        classes,
+        feeTerms: activeFeeTerms,
+        transportRoutes,
+      },
+      concession.concessionReason,
     );
     if (concessionError) {
+      setConcessionReasonError(
+        concession.hasConcession && !concession.concessionReason.trim(),
+      );
       toast.error(concessionError);
       return;
     }
-    setSaving(true);
-    try {
-      const updated = applyDraftToStudent(student, draft, concession);
-      await persistStudent(updated);
-      if (updated.needsBus) {
-        await syncVehicleFeeBreaks(updated);
-      }
+    setConcessionReasonError(false);
+    const updated = applyDraftToStudent(student, draft, concession);
+    const openCollectDialog = () => {
       setPendingCollectStudent(updated);
       setCollectPeriods(
         billableVehiclePeriods.length
@@ -761,6 +851,15 @@ export function StudentEditPage() {
           : vehiclePeriodOptions.map((o) => o.label),
       );
       setCollectDialogOpen(true);
+    };
+    if (!profileDirty) {
+      openCollectDialog();
+      return;
+    }
+    setSaving(true);
+    try {
+      await persistPendingEdits(updated);
+      openCollectDialog();
     } catch {
       /* toast already shown */
     } finally {
@@ -821,11 +920,7 @@ export function StudentEditPage() {
                 onValueChange={(cls) => patchDraft("cls", cls)}
                 options={classSelectOptions(classes, draft.cls)}
                 placeholder="Select class"
-                onAddNew={() => {
-                  setNewClassGrade("");
-                  setNewClassSection("");
-                  setAddClassOpen(true);
-                }}
+                onAddNew={openAddClassDialog}
                 addNewLabel="Add new class"
               />
             </FormField>
@@ -1263,13 +1358,17 @@ export function StudentEditPage() {
             </div>
             <StudentConcessionSection
               value={concession}
-              onChange={setConcession}
+              onChange={(next) => {
+                setConcession(next);
+                if (next.concessionReason.trim()) setConcessionReasonError(false);
+              }}
               matchedClass={matchedClass}
               feeTerms={activeFeeTerms}
               transportRoutes={transportRoutes}
               needsBus={draft.needsBus}
               busPoint1={draft.busPoint1}
               busPoint2={draft.busPoint2}
+              reasonError={concessionReasonError}
             />
           </div>
 
@@ -1359,8 +1458,7 @@ export function StudentEditPage() {
         open={addClassOpen}
         onOpenChange={(open) => {
           setAddClassOpen(open);
-          setNewClassGrade("");
-          setNewClassSection("");
+          resetAddClassFields();
         }}
       >
         <DialogContent className="max-w-sm rounded-xl">

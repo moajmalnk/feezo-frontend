@@ -21,3 +21,12 @@ export function passwordHintLabel(): string {
 export function passwordUseMinMessage(): string {
   return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
 }
+
+export function setupPasswordTooShortMessage(): string {
+  return `Setup password must be at least ${PASSWORD_MIN_LENGTH} characters`;
+}
+
+/** Placeholder for team-user password fields (optional default from linked staff). */
+export function teamUserPasswordPlaceholder(): string {
+  return `${passwordHintLabel()} · or link staff for the default`;
+}

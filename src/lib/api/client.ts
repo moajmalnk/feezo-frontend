@@ -417,6 +417,8 @@ type RequestOptions = {
    * Safe: only retries when the first attempt never got an HTTP response.
    */
   networkRetries?: number;
+  /** When true, always start a new GET instead of joining an in-flight duplicate URL. */
+  skipInflightDedupe?: boolean;
 };
 
 function linkAbortSignals(...signals: AbortSignal[]): AbortSignal {
@@ -436,7 +438,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const method = (options.method ?? "GET").toUpperCase();
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   // Safe to share: GET/HEAD have no body; remount storms (overview + support) collapse.
-  if ((method === "GET" || method === "HEAD") && !options.retried) {
+  if (
+    (method === "GET" || method === "HEAD") &&
+    !options.retried &&
+    !options.skipInflightDedupe
+  ) {
     const dedupeKey = `${method}:${apiRequestOrigin()}${normalizedPath}`;
     return dedupeInflightGet(dedupeKey, () => apiRequestOnce<T>(path, options));
   }

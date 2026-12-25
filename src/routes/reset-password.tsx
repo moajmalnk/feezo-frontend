@@ -9,6 +9,9 @@ import { ApiError } from "@/lib/api/client";
 import { apiResetPassword } from "@/lib/api/auth";
 import {
   isPasswordLongEnough,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  passwordHintLabel,
   passwordTooShortMessage,
   passwordUseMinMessage,
 } from "@/lib/password-policy";
@@ -98,7 +101,10 @@ function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title="Choose a new password" subtitle="Enter a new password for your account.">
+    <AuthShell
+      title="Choose a new password"
+      subtitle={`Enter a new password for your account (${passwordHintLabel().toLowerCase()}).`}
+    >
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label
@@ -114,10 +120,12 @@ function ResetPasswordPage() {
               autoComplete="new-password"
               value={password}
               onChange={(e) => {
-                setPassword(e.target.value);
+                setPassword(e.target.value.slice(0, PASSWORD_MAX_LENGTH));
                 if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }));
               }}
-              placeholder="••••••••"
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_LENGTH}
+              placeholder={passwordHintLabel()}
               aria-invalid={!!fieldErrors.password}
               className={`h-12 w-full rounded-2xl border bg-white px-4 pr-11 text-[14px] outline-none transition-colors placeholder:text-black/35 focus:border-black focus:ring-2 focus:ring-black/5 ${
                 fieldErrors.password ? "border-[#EF4444]/40" : "border-[#E5E5E5]"
@@ -151,10 +159,11 @@ function ResetPasswordPage() {
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => {
-                setConfirm(e.target.value);
+                setConfirm(e.target.value.slice(0, PASSWORD_MAX_LENGTH));
                 if (fieldErrors.confirm) setFieldErrors((f) => ({ ...f, confirm: undefined }));
               }}
-              placeholder="••••••••"
+              maxLength={PASSWORD_MAX_LENGTH}
+              placeholder="Confirm password"
               aria-invalid={!!fieldErrors.confirm}
               className={`h-12 w-full rounded-2xl border bg-white px-4 pr-11 text-[14px] outline-none transition-colors placeholder:text-black/35 focus:border-black focus:ring-2 focus:ring-black/5 ${
                 fieldErrors.confirm ? "border-[#EF4444]/40" : "border-[#E5E5E5]"

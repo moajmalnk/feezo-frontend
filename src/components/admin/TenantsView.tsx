@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Plus,
@@ -29,6 +29,7 @@ import {
   Check,
   Landmark,
   RotateCcw,
+  RefreshCw,
   Copy,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -94,7 +95,14 @@ import { formatMoney } from "@/lib/money";
 import { saveFile } from "@/lib/native-download";
 import { gstinFieldError, normalizeGstin } from "@/lib/gstin";
 import { phoneFieldError } from "@/lib/phone";
-import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
+import { EMAIL_RE } from "@/lib/signup-content";
+import {
+  isPasswordLongEnough,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  passwordHintLabel,
+  setupPasswordTooShortMessage,
+} from "@/lib/password-policy";
 import { PhoneInput } from "@/components/ui/phone-input";
 
 const TIER_STYLE: Record<Tier, { bg: string; fg: string }> = {
@@ -371,7 +379,9 @@ export function TenantsView({
     setActivityWindow("all");
   };
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [billingMap, setBillingMap] = useState<Record<string, BillingRule>>({});
   const [editTarget, setEditTarget] = useState<Tenant | null>(null);
   const [billingTarget, setBillingTarget] = useState<Tenant | null>(null);
@@ -417,32 +427,38 @@ export function TenantsView({
     syncDetailSearch(null);
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        if (!getApiToken()) {
-          throw new ApiError("Not authenticated to API — log in again", 401);
-        }
-        const list = await fetchSuperAdminTenants();
-        if (!cancelled) setTenants(list);
-      } catch (err) {
-        if (!cancelled) {
-          setTenants([]);
-          const msg = err instanceof ApiError ? err.message : "Failed to load tenants";
-          toast.error("Could not load tenants", {
-            description: msg,
-          });
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+  const loadTenants = useCallback(async () => {
+    const isRefresh = reloadToken > 0;
+    if (isRefresh) setRefreshing(true);
+    else setListLoading(true);
+    try {
+      if (!getApiToken()) {
+        throw new ApiError("Not authenticated to API — log in again", 401);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      const list = await fetchSuperAdminTenants({
+        bustCache: isRefresh ? reloadToken : undefined,
+      });
+      setTenants(list);
+      setDetailTarget((prev) => {
+        if (!prev) return prev;
+        const match = list.find((t) => tenantIdsMatch(t.id, prev.id));
+        return match ?? prev;
+      });
+    } catch (err) {
+      if (!isRefresh) setTenants([]);
+      const msg = err instanceof ApiError ? err.message : "Failed to load tenants";
+      toast.error("Could not load tenants", {
+        description: msg,
+      });
+    } finally {
+      setListLoading(false);
+      setRefreshing(false);
+    }
+  }, [reloadToken]);
+
+  useEffect(() => {
+    void loadTenants();
+  }, [loadTenants]);
 
   // Open detail whenever ?tenant=… is present (Ctrl+K, deep links) — including when
   // already on /super-admin/tenants with the registry loaded.
@@ -620,7 +636,7 @@ export function TenantsView({
     }
   };
 
-  if (loading) {
+  if (listLoading && tenants.length === 0) {
     return <TenantsViewSkeleton />;
   }
 
@@ -786,22 +802,36 @@ export function TenantsView({
             <SelectItem value="Suspended">Suspended</SelectItem>
           </SelectContent>
         </Select>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!filtersActive}
-          onClick={resetFilters}
-          className={cn(
-            "h-11 w-full rounded-lg border-[#E5E5E5] px-3 text-[12px] font-semibold sm:h-10 sm:w-auto",
-            filtersActive
-              ? "bg-white text-black hover:border-black/25 hover:bg-[#FAFAFA]"
-              : "bg-[#F4F4F5] text-black/35",
-          )}
-          aria-label="Reset filters"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Reset
-        </Button>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={refreshing || listLoading}
+            onClick={() => setReloadToken((n) => n + 1)}
+            className="h-11 flex-1 rounded-lg border-[#E5E5E5] bg-white px-3 text-[12px] font-semibold text-black hover:border-black/25 hover:bg-[#FAFAFA] sm:h-10 sm:flex-none"
+            aria-label="Refresh tenants"
+            title="Refresh"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+            <span className="ml-1.5 hidden sm:inline">Refresh</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!filtersActive}
+            onClick={resetFilters}
+            className={cn(
+              "h-11 flex-1 rounded-lg border-[#E5E5E5] px-3 text-[12px] font-semibold sm:h-10 sm:flex-none",
+              filtersActive
+                ? "bg-white text-black hover:border-black/25 hover:bg-[#FAFAFA]"
+                : "bg-[#F4F4F5] text-black/35",
+            )}
+            aria-label="Reset filters"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </Button>
+        </div>
 
         <div className="flex w-full flex-wrap items-center gap-1.5 sm:basis-full">
           <span className="mr-0.5 text-[11px] font-semibold uppercase tracking-wider text-black/40">
@@ -915,7 +945,12 @@ export function TenantsView({
       </OrganicCard>
 
       {/* Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 transition-opacity sm:gap-4 md:grid-cols-2 xl:grid-cols-3",
+          refreshing && "opacity-60",
+        )}
+      >
         {filtered.map((t, i) => {
           const capacity = Math.max(t.capacity, 0);
           const pct =
@@ -1421,6 +1456,13 @@ function TenantAction({
   );
 }
 
+function setupUsernameEmailError(value: string): string | null {
+  const email = value.trim();
+  if (!email) return "Setup username is required";
+  if (!EMAIL_RE.test(email)) return "Enter a valid email address";
+  return null;
+}
+
 function TenantFormDrawer({
   open,
   onOpenChange,
@@ -1434,6 +1476,7 @@ function TenantFormDrawer({
   const [slug, setSlug] = useState("");
   const [adminName, setAdminName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
+  const [adminEmailError, setAdminEmailError] = useState<string | null>(null);
   const [setupPassword, setSetupPassword] = useState("school2026");
   const [contact, setContact] = useState("");
   const [contactError, setContactError] = useState<string | null>(null);
@@ -1452,6 +1495,7 @@ function TenantFormDrawer({
     setSlug("");
     setAdminName("");
     setAdminEmail("");
+    setAdminEmailError(null);
     setSetupPassword("school2026");
     setContact("");
     setContactError(null);
@@ -1469,12 +1513,17 @@ function TenantFormDrawer({
       toast.error("Legal name and subdomain are required");
       return;
     }
-    if (!adminEmail.trim()) {
-      toast.error("Administrator email is required");
+    const adminEmailErr = setupUsernameEmailError(adminEmail);
+    setAdminEmailError(adminEmailErr);
+    if (adminEmailErr) {
+      toast.error(
+        adminEmailErr === "Enter a valid email address" ? "Invalid email" : adminEmailErr,
+        adminEmailErr === "Enter a valid email address" ? { description: adminEmailErr } : undefined,
+      );
       return;
     }
-    if (setupPassword.trim().length < PASSWORD_MIN_LENGTH) {
-      toast.error(`Setup password must be at least ${PASSWORD_MIN_LENGTH} characters`);
+    if (!isPasswordLongEnough(setupPassword.trim())) {
+      toast.error(setupPasswordTooShortMessage());
       return;
     }
     if (customDomain && !apex.trim()) {
@@ -1594,11 +1643,31 @@ function TenantFormDrawer({
             <Field label="Setup Username">
               <Input
                 value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAdminEmail(next);
+                  setAdminEmailError((prev) =>
+                    prev ? setupUsernameEmailError(next) : null,
+                  );
+                }}
+                onBlur={() => setAdminEmailError(setupUsernameEmailError(adminEmail))}
                 placeholder="admin@school.in"
                 type="email"
                 autoComplete="username"
+                aria-invalid={Boolean(adminEmailError)}
+                className={cn(
+                  adminEmailError && "border-[#EF4444]/55 focus-visible:ring-[#EF4444]/20",
+                )}
               />
+              <p
+                className={cn(
+                  "mt-1 text-[11px] leading-snug",
+                  adminEmailError ? "font-medium text-[#B91C1C]" : "text-black/45",
+                )}
+                role={adminEmailError ? "alert" : undefined}
+              >
+                {adminEmailError ?? "School admin login email"}
+              </p>
             </Field>
           </div>
 
@@ -1608,6 +1677,7 @@ function TenantFormDrawer({
               onChange={setSetupPassword}
               placeholder="Initial school admin password"
             />
+            <p className="mt-1 text-[11px] leading-snug text-black/45">{passwordHintLabel()}</p>
           </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2896,8 +2966,8 @@ function EditTenantDrawer({
         return;
       }
     }
-    if (passwordDirty && setupPassword.trim().length < PASSWORD_MIN_LENGTH) {
-      toast.error(`Setup password must be at least ${PASSWORD_MIN_LENGTH} characters`);
+    if (passwordDirty && !isPasswordLongEnough(setupPassword.trim())) {
+      toast.error(setupPasswordTooShortMessage());
       return;
     }
     setBusy(true);
@@ -2934,7 +3004,10 @@ function EditTenantDrawer({
 
   return (
     <Sheet open={!!tenant} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[520px]">
+      <SheetContent
+        stacked
+        className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[520px]"
+      >
         <SheetHeader className="border-b border-[#E5E5E5] bg-[#F4F4F5] px-6 py-5">
           <SheetTitle className="text-[18px] font-semibold text-black">Edit Tenant Meta</SheetTitle>
           <SheetDescription className="text-[12px] text-black/55">
@@ -3046,6 +3119,9 @@ function EditTenantDrawer({
                 onChange={setSetupPassword}
                 placeholder="Leave blank to keep current"
               />
+              <p className="mt-1 text-[11px] leading-snug text-black/45">
+                {passwordHintLabel()} when setting a new password
+              </p>
             </Field>
           </div>
 
@@ -3132,7 +3208,10 @@ function BillingRulesDrawer({
 
   return (
     <Sheet open={!!tenant} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[560px]">
+      <SheetContent
+        stacked
+        className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[560px]"
+      >
         <SheetHeader className="border-b border-[#E5E5E5] bg-[#F4F4F5] px-6 py-5">
           <SheetTitle className="text-[18px] font-semibold text-black">
             Alter Billing Rules
@@ -3425,9 +3504,10 @@ function PasswordInput({
         type={visible ? "text" : "password"}
         autoComplete="new-password"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value.slice(0, PASSWORD_MAX_LENGTH))}
         placeholder={placeholder}
         minLength={PASSWORD_MIN_LENGTH}
+        maxLength={PASSWORD_MAX_LENGTH}
         className="pr-10"
       />
       <button

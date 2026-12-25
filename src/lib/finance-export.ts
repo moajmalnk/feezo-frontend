@@ -1,5 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 import { apiBaseUrl, getApiToken } from "@/lib/api/client";
 import { formatInAppZone, formatNow, isBlankDate, parseAppInstant } from "@/lib/dates";
@@ -15,7 +17,13 @@ import {
   type Student,
 } from "@/lib/tenant-store";
 import { refreshSessionPdfCredit, sessionPdfCreditEnabled } from "@/lib/auth";
-import { getActiveBrandPalette, pdfFontName } from "@/lib/brand-theme";
+import {
+  DEFAULT_BRAND_PRIMARY,
+  DEFAULT_BRAND_SECONDARY,
+  getActiveBrandPalette,
+  lookFromInput,
+  pdfFontName,
+} from "@/lib/brand-theme";
 import { defaultSealToPng, defaultSignatureSvg, svgMarkupToPng } from "@/lib/school-marks";
 import { amountInWords } from "@/lib/amount-words";
 import { isEmbeddedWebView, saveFile } from "@/lib/native-download";
@@ -25,6 +33,7 @@ import {
   type ReceiptPrintLayout,
 } from "@/lib/receipt-layout";
 import { formatDownloadFilename, slugYear, todayStamp } from "@/lib/download-names";
+import { payrollSafeSalaryAmount } from "@/lib/staff-salary";
 import {
   feeStatementHeadline,
   isScheduledFeeLedgerRow,
@@ -51,37 +60,231 @@ export function downloadBlobFile(blob: Blob, filename: string) {
 
 export type PdfEmitAction = "download" | "print" | "preview";
 
-export function printJsPdf(doc: jsPDF, filename = "document.pdf") {
+function waitForPrintStart(frameWindow: Window): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let fallback = 0;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(fallback);
+      frameWindow.removeEventListener("beforeprint", finish);
+      window.removeEventListener("beforeprint", finish);
+      media?.removeEventListener("change", onMedia);
+      resolve();
+    };
+    const onMedia = () => {
+      if (media?.matches) finish();
+    };
+    const media = window.matchMedia?.("print");
+    frameWindow.addEventListener("beforeprint", finish);
+    window.addEventListener("beforeprint", finish);
+    media?.addEventListener("change", onMedia);
+    // Chrome PDF iframes sometimes skip beforeprint; treat print() as started shortly after.
+    fallback = window.setTimeout(finish, 400);
+  });
+}
+
+const PRINT_ROOT_CLASS = "feezo-printing";
+const PDF_PRINT_SCALE = 2;
+
+type PrintPageImage = {
+  src: string;
+  widthMm: number;
+  heightMm: number;
+};
+
+function ensurePdfWorker() {
+  if (!GlobalWorkerOptions.workerSrc) {
+    GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  }
+}
+
+function pdfPointsToMm(points: number) {
+  return (points * 25.4) / 72;
+}
+
+function setPrintRootActive(active: boolean) {
+  document.documentElement.classList.toggle(PRINT_ROOT_CLASS, active);
+}
+
+async function rasterizePdfBlob(blob: Blob): Promise<PrintPageImage[]> {
+  ensurePdfWorker();
+  const data = new Uint8Array(await blob.arrayBuffer());
+  const loadingTask = getDocument({ data });
+  const pdf = await loadingTask.promise;
+  const pages: PrintPageImage[] = [];
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: PDF_PRINT_SCALE });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.ceil(viewport.width));
+      canvas.height = Math.max(1, Math.ceil(viewport.height));
+      const canvasContext = canvas.getContext("2d");
+      if (!canvasContext) {
+        throw new Error("Could not prepare the print page");
+      }
+      await page.render({ canvas, canvasContext, viewport }).promise;
+      pages.push({
+        src: canvas.toDataURL("image/png"),
+        widthMm: pdfPointsToMm(baseViewport.width),
+        heightMm: pdfPointsToMm(baseViewport.height),
+      });
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } finally {
+    await pdf.cleanup();
+    await loadingTask.destroy();
+  }
+  if (!pages.length) {
+    throw new Error("Could not prepare the print page");
+  }
+  return pages;
+}
+
+function buildPrintHtml(pages: PrintPageImage[]) {
+  const first = pages[0];
+  const pageRules = pages
+    .map(
+      (page, index) =>
+        `@page page${index + 1} { size: ${page.widthMm.toFixed(2)}mm ${page.heightMm.toFixed(2)}mm; margin: 0; }`,
+    )
+    .join("\n");
+  const sheets = pages
+    .map(
+      (page, index) =>
+        `<img class="sheet" style="page: page${index + 1}; width: ${page.widthMm.toFixed(2)}mm; height: ${page.heightMm.toFixed(2)}mm;" src="${page.src}" alt="" />`,
+    )
+    .join("");
+  return `<!doctype html><html><head><meta charset="utf-8" /><title>Print</title>
+    <style>
+      ${pageRules}
+      @page { size: ${first.widthMm.toFixed(2)}mm ${first.heightMm.toFixed(2)}mm; margin: 0; }
+      html, body { margin: 0; padding: 0; background: #fff; }
+      .sheet { display: block; break-after: page; page-break-after: always; }
+      .sheet:last-child { break-after: auto; page-break-after: auto; }
+    </style></head><body>${sheets}</body></html>`;
+}
+
+function waitForPrintImages(frameDoc: Document): Promise<void> {
+  const images = Array.from(frameDoc.images);
+  if (!images.length) return Promise.resolve();
+  return Promise.all(
+    images.map((image) =>
+      image.complete
+        ? Promise.resolve()
+        : new Promise<void>((resolve, reject) => {
+            image.addEventListener("load", () => resolve(), { once: true });
+            image.addEventListener(
+              "error",
+              () => reject(new Error("Could not load the print page")),
+              {
+                once: true,
+              },
+            );
+          }),
+    ),
+  ).then(() => undefined);
+}
+
+function printHtmlDocument(html: string, pageWidthMm: number, pageHeightMm: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.left = "0";
+    iframe.style.top = "0";
+    iframe.style.width = `${pageWidthMm}mm`;
+    iframe.style.height = `${pageHeightMm}mm`;
+    iframe.style.opacity = "0";
+    iframe.style.pointerEvents = "none";
+    iframe.style.border = "none";
+    iframe.style.zIndex = "-1";
+
+    let cleaned = false;
+    let settled = false;
+    let printStarted = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      setPrintRootActive(false);
+      if (iframe.parentNode) document.body.removeChild(iframe);
+    };
+
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error instanceof Error ? error : new Error("Could not open the print dialog"));
+    };
+
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+
+    const startPrint = () => {
+      if (printStarted || settled) return;
+      printStarted = true;
+      const frameWindow = iframe.contentWindow;
+      const frameDoc = iframe.contentDocument;
+      if (!frameWindow || !frameDoc) {
+        fail(new Error("Could not open the print dialog"));
+        return;
+      }
+      void waitForPrintImages(frameDoc)
+        .then(() => {
+          if (settled) return;
+          frameWindow.addEventListener("afterprint", cleanup, { once: true });
+          window.addEventListener("afterprint", cleanup, { once: true });
+          window.requestAnimationFrame(() => {
+            if (settled) return;
+            const started = waitForPrintStart(frameWindow);
+            try {
+              frameWindow.focus();
+              frameWindow.print();
+            } catch (error) {
+              fail(error);
+              return;
+            }
+            void started.then(succeed);
+          });
+        })
+        .catch(fail);
+    };
+
+    iframe.onload = () => startPrint();
+    window.setTimeout(cleanup, 60_000);
+    setPrintRootActive(true);
+    document.body.appendChild(iframe);
+    const frameDoc = iframe.contentDocument;
+    if (!frameDoc) {
+      fail(new Error("Could not open the print dialog"));
+      return;
+    }
+    frameDoc.open();
+    frameDoc.write(html);
+    frameDoc.close();
+    if (frameDoc.readyState === "complete") startPrint();
+  });
+}
+
+export async function printJsPdf(doc: jsPDF, filename = "document.pdf"): Promise<void> {
   const blob = doc.output("blob");
   if (isEmbeddedWebView()) {
-    void saveFile(blob, filename, "print");
+    const result = await saveFile(blob, filename, "print");
+    if (result === "failed" || result === "aborted") {
+      throw new Error("Could not open the print dialog");
+    }
     return;
   }
-  const url = URL.createObjectURL(blob);
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "none";
-  iframe.src = url;
-  document.body.appendChild(iframe);
 
-  const cleanup = () => {
-    if (iframe.parentNode) document.body.removeChild(iframe);
-    URL.revokeObjectURL(url);
-  };
-
-  iframe.onload = () => {
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    }, 250);
-  };
-
-  iframe.contentWindow?.addEventListener("afterprint", cleanup, { once: true });
-  setTimeout(cleanup, 60_000);
+  const pages = await rasterizePdfBlob(blob);
+  await printHtmlDocument(buildPrintHtml(pages), pages[0].widthMm, pages[0].heightMm);
 }
 
 export function previewJsPdf(doc: jsPDF, filename = "document.pdf") {
@@ -123,13 +326,17 @@ function repeatPdfForPrint(doc: jsPDF, copies: number) {
   }
 }
 
-export function emitPdf(doc: jsPDF, filename: string, action: PdfEmitAction = "download") {
+export async function emitPdf(
+  doc: jsPDF,
+  filename: string,
+  action: PdfEmitAction = "download",
+): Promise<void> {
   if (action === "print") {
-    printJsPdf(doc, filename);
+    await printJsPdf(doc, filename);
   } else if (action === "preview") {
     previewJsPdf(doc, filename);
   } else {
-    void saveFile(doc.output("blob"), filename);
+    await saveFile(doc.output("blob"), filename);
   }
 }
 
@@ -141,11 +348,26 @@ function escapeCsvCell(value: string | number) {
   return text;
 }
 
+export type CsvSection = {
+  title?: string;
+  headers: string[];
+  rows: (string | number)[][];
+};
+
 export function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
-  const lines = [
-    headers.map(escapeCsvCell).join(","),
-    ...rows.map((row) => row.map(escapeCsvCell).join(",")),
-  ];
+  downloadCsvSections(filename, [{ headers, rows }]);
+}
+
+export function downloadCsvSections(filename: string, sections: CsvSection[]) {
+  const lines: string[] = [];
+  sections.forEach((section, index) => {
+    if (index > 0) lines.push("");
+    if (section.title) lines.push(escapeCsvCell(section.title));
+    lines.push(section.headers.map(escapeCsvCell).join(","));
+    for (const row of section.rows) {
+      lines.push(row.map(escapeCsvCell).join(","));
+    }
+  });
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   triggerDownload(blob, filename);
 }
@@ -377,9 +599,7 @@ function buildDefaultTableColumnStyles(
   });
 
   const fixedTotal = Object.values(fixedWidths).reduce((sum, width) => sum + width, 0);
-  const openIndexes = labels
-    .map((_, index) => index)
-    .filter((index) => fixedWidths[index] == null);
+  const openIndexes = labels.map((_, index) => index).filter((index) => fixedWidths[index] == null);
   const growIndexes = openIndexes.filter((index) => {
     const label = labels[index] ?? "";
     return (
@@ -654,14 +874,17 @@ function stampTablePdfPages(
   brand: ReturnType<typeof getActiveBrandPalette>,
   title: string,
   footerLeft?: string,
+  opts?: { skipFirstPageBar?: boolean },
 ) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page += 1) {
     doc.setPage(page);
-    doc.setFillColor(...brand.primaryRgb);
-    doc.rect(0, 0, pageWidth, 3, "F");
+    if (!(opts?.skipFirstPageBar && page === 1)) {
+      doc.setFillColor(...brand.primaryRgb);
+      doc.rect(0, 0, pageWidth, 3, "F");
+    }
     if (page > 1) {
       doc.setFont(pdfFontName(), "bold");
       doc.setFontSize(9);
@@ -704,7 +927,199 @@ type TablePdfOptions = {
   striped?: boolean;
   columnStyles?: Record<number, TablePdfColumnStyle>;
   footerPlacement?: "after-main" | "end";
+  /** Keep report PDFs on Feezo teal when a school brand colour would read as blue. */
+  palette?: ReturnType<typeof getActiveBrandPalette>;
+  /** School letterhead, logo, seal and signature for official report prints. */
+  branding?: ReceiptBranding;
+  schoolName?: string;
 };
+
+type ActiveReportBranding = {
+  schoolName: string;
+  branding: ReceiptBranding;
+};
+
+let activeReportBranding: ActiveReportBranding | null = null;
+
+/** Keep printed reports in sync with Settings → School Details. */
+export function setActiveReportBranding(next: ActiveReportBranding | null) {
+  activeReportBranding = next;
+}
+
+function resolveTablePdfBranding(options: TablePdfOptions): {
+  branding?: ReceiptBranding;
+  schoolName: string;
+} {
+  const branding = options.branding ?? activeReportBranding?.branding;
+  const schoolName = (options.schoolName || activeReportBranding?.schoolName || "").trim();
+  return { branding, schoolName };
+}
+
+type ReportBrandAssets = {
+  logo: PdfLogo | null;
+  letterhead: PdfLogo | null;
+  seal: PdfLogo | null;
+  signature: PdfLogo | null;
+};
+
+async function loadReportBrandAssets(
+  schoolName: string,
+  branding?: ReceiptBranding,
+): Promise<ReportBrandAssets> {
+  const [logo, letterhead, seal, signature] = await Promise.all([
+    loadLogoForPdf(branding?.logoUrl),
+    loadLetterheadForPdf(branding?.letterheadUrl),
+    loadReceiptSealPng(schoolName, branding),
+    loadSchoolMarkPng(
+      branding?.signatureUrl,
+      defaultSignatureSvg(branding?.principalName || "", "#1E293B"),
+      480,
+      160,
+    ),
+  ]);
+  return { logo, letterhead, seal, signature };
+}
+
+function drawReportLetterheadBanner(
+  doc: jsPDF,
+  pageWidth: number,
+  letterhead: PdfLogo,
+  landscape: boolean,
+): number {
+  const aspect = letterhead.width / Math.max(1, letterhead.height);
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const maxH = landscape ? 46 : 58;
+  let drawW = pageWidth;
+  let drawH = drawW / Math.max(0.2, aspect);
+  if (drawH > maxH) {
+    drawH = maxH;
+    drawW = Math.min(pageWidth, drawH * aspect);
+  }
+  const x = (pageWidth - drawW) / 2;
+  try {
+    doc.addImage(letterhead.dataUrl, "PNG", x, 0, drawW, drawH);
+  } catch {
+    /* skip unreadable letterhead */
+  }
+  const bottom = drawH + 2.5;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.28);
+  doc.line(0, bottom, pageWidth, bottom);
+  return bottom + 5;
+}
+
+function drawReportSchoolHeader(
+  doc: jsPDF,
+  pageWidth: number,
+  margin: number,
+  schoolName: string,
+  branding: ReceiptBranding | undefined,
+  logo: PdfLogo | null,
+  brand: ReturnType<typeof getActiveBrandPalette>,
+): number {
+  const displayName = pdfSafe(schoolName || "School");
+  const initials = schoolInitials(displayName) || "SC";
+  const logoSize = 18;
+  const textX = margin + logoSize + 4;
+  const textWidth = pageWidth - margin - textX;
+  drawLogoPlate(doc, margin, 7, logo, initials, logoSize, logoSize);
+
+  doc.setFont(pdfFontName(), "bold");
+  doc.setFontSize(displayName.length > 36 ? 11 : 13);
+  doc.setTextColor(...brand.primaryRgb);
+  const nameLines = doc.splitTextToSize(displayName, textWidth) as string[];
+  doc.text(nameLines, textX, 12.5);
+
+  let textY = 12.5 + nameLines.length * 4.6;
+  const address = pdfSafe(branding?.address || "").trim();
+  const contactLine = [branding?.phone, branding?.email]
+    .map((value) => pdfSafe(value || "").trim())
+    .filter(Boolean)
+    .join("  |  ");
+  doc.setFont(pdfFontName(), "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  if (address) {
+    const addressLines = (doc.splitTextToSize(address, textWidth) as string[]).slice(0, 2);
+    doc.text(addressLines, textX, textY);
+    textY += addressLines.length * 3.4;
+  }
+  if (contactLine) {
+    doc.text(contactLine, textX, textY);
+    textY += 3.6;
+  }
+
+  const bottom = Math.max(7 + logoSize, textY) + 3;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.28);
+  doc.line(margin, bottom, pageWidth - margin, bottom);
+  return bottom + 6;
+}
+
+function drawReportSealBlock(
+  doc: jsPDF,
+  startY: number,
+  margin: number,
+  schoolName: string,
+  branding: ReceiptBranding | undefined,
+  assets: ReportBrandAssets,
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const sealSize = 26;
+  const signW = 42;
+  const signH = 14;
+  const needed = sealSize + 12;
+  let y = startY + 4;
+  if (y + needed > pageHeight - 18) {
+    doc.addPage();
+    y = margin + 10;
+  }
+
+  if (assets.seal) {
+    try {
+      doc.addImage(assets.seal.dataUrl, "PNG", margin, y, sealSize, sealSize);
+    } catch {
+      /* skip unreadable seal */
+    }
+  }
+  if (assets.signature) {
+    try {
+      doc.addImage(
+        assets.signature.dataUrl,
+        "PNG",
+        pageWidth - margin - signW,
+        y + (sealSize - signH) / 2,
+        signW,
+        signH,
+      );
+    } catch {
+      /* skip unreadable signature */
+    }
+  }
+
+  const labelY = y + sealSize + 4.2;
+  doc.setFont(pdfFontName(), "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  const signatory = branding?.principalName?.trim();
+  doc.text(
+    signatory ? pdfSafe(signatory) : "Authorized Signatory",
+    pageWidth - margin - signW / 2,
+    labelY,
+    { align: "center" },
+  );
+  if (schoolName) {
+    doc.setFontSize(7.5);
+    doc.text(pdfSafe(schoolName), margin, labelY);
+  }
+  return labelY + 4;
+}
+
+const FEEZO_REPORT_PALETTE = lookFromInput({
+  primary: DEFAULT_BRAND_PRIMARY,
+  secondary: DEFAULT_BRAND_SECONDARY,
+});
 
 /** Name, class, and division stay on every band of a wide sheet. */
 function leadingStickyCount(headers: string[]): number {
@@ -807,9 +1222,24 @@ export async function downloadTablePdf({
   striped,
   columnStyles,
   footerPlacement = "end",
+  palette,
+  branding: brandingOption,
+  schoolName: schoolNameOption,
 }: TablePdfOptions) {
   await refreshSessionPdfCredit();
-  const brand = getActiveBrandPalette();
+  const { branding, schoolName } = resolveTablePdfBranding({
+    filename,
+    title,
+    headers,
+    rows,
+    branding: brandingOption,
+    schoolName: schoolNameOption,
+  });
+  const branded = Boolean(branding || schoolName);
+  const brandAssets = branded
+    ? await loadReportBrandAssets(schoolName || "School", branding)
+    : null;
+  const brand = palette ?? getActiveBrandPalette();
   const colCount = headers.length;
   const useLandscape = landscape ?? colCount > 5;
   const doc = new jsPDF({
@@ -822,30 +1252,66 @@ export async function downloadTablePdf({
   const contentWidth = pageWidth - margin * 2;
   const fontSize = colCount > 7 ? 7.5 : 8.5;
 
-  doc.setFillColor(...brand.primaryRgb);
-  doc.rect(0, 0, pageWidth, 3, "F");
-  doc.setFont(pdfFontName(), "bold");
-  doc.setFontSize(16);
-  doc.setTextColor(...brand.primaryRgb);
-  doc.text(pdfSafe(title), margin, 16);
-  if (meta) {
-    doc.setFont(pdfFontName(), "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(pdfSafe(meta), pageWidth - margin, 16, { align: "right" });
-  }
-
   let cursorY = 16;
-  if (subtitle) {
-    cursorY = 23;
-    doc.setFont(pdfFontName(), "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(100, 116, 139);
-    const subtitleLines = doc.splitTextToSize(pdfSafe(subtitle), contentWidth);
-    doc.text(subtitleLines, margin, cursorY);
-    cursorY += subtitleLines.length * 4.5;
+  if (brandAssets) {
+    cursorY = brandAssets.letterhead
+      ? drawReportLetterheadBanner(doc, pageWidth, brandAssets.letterhead, useLandscape)
+      : drawReportSchoolHeader(
+          doc,
+          pageWidth,
+          margin,
+          schoolName || "School",
+          branding,
+          brandAssets.logo,
+          brand,
+        );
+    doc.setFont(pdfFontName(), "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(...brand.primaryRgb);
+    doc.text(pdfSafe(title), margin, cursorY);
+    if (meta) {
+      doc.setFont(pdfFontName(), "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(pdfSafe(meta), pageWidth - margin, cursorY, { align: "right" });
+    }
+    if (subtitle) {
+      cursorY += 7;
+      doc.setFont(pdfFontName(), "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(100, 116, 139);
+      const subtitleLines = doc.splitTextToSize(pdfSafe(subtitle), contentWidth);
+      doc.text(subtitleLines, margin, cursorY);
+      cursorY += subtitleLines.length * 4.5;
+    } else {
+      cursorY += 3;
+    }
+  } else {
+    doc.setFillColor(...brand.primaryRgb);
+    doc.rect(0, 0, pageWidth, 3, "F");
+    doc.setFont(pdfFontName(), "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(...brand.primaryRgb);
+    doc.text(pdfSafe(title), margin, 16);
+    if (meta) {
+      doc.setFont(pdfFontName(), "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(pdfSafe(meta), pageWidth - margin, 16, { align: "right" });
+    }
+
+    cursorY = 16;
+    if (subtitle) {
+      cursorY = 23;
+      doc.setFont(pdfFontName(), "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(100, 116, 139);
+      const subtitleLines = doc.splitTextToSize(pdfSafe(subtitle), contentWidth);
+      doc.text(subtitleLines, margin, cursorY);
+      cursorY += subtitleLines.length * 4.5;
+    }
+    cursorY += 3;
   }
-  cursorY += 3;
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.35);
   doc.line(margin, cursorY, pageWidth - margin, cursorY);
@@ -921,15 +1387,22 @@ export async function downloadTablePdf({
     cursorY = drawPdfAppendTable(doc, cursorY, margin, contentWidth, table, brand) + 6;
   }
   if (footer && footerPlacement !== "after-main") {
-    drawFooterNote(cursorY);
+    cursorY = drawFooterNote(cursorY);
   }
-  stampTablePdfPages(doc, margin, brand, title, subtitle);
-  emitPdf(doc, filename, action);
+  if (brandAssets) {
+    drawReportSealBlock(doc, cursorY, margin, schoolName, branding, brandAssets);
+  }
+  stampTablePdfPages(doc, margin, brand, title, subtitle, {
+    skipFirstPageBar: Boolean(brandAssets),
+  });
+  await emitPdf(doc, filename, action);
 }
 
 export function printTablePdf(options: Omit<TablePdfOptions, "action">) {
   return downloadTablePdf({ ...options, action: "print" });
 }
+
+export { FEEZO_REPORT_PALETTE };
 
 function formatReceiptIssuedAt(raw: string | undefined, fallback: string): string {
   const v = (raw ?? "").trim();
@@ -1364,10 +1837,7 @@ function receiptNarrationNote(payment: Payment): string {
     .trim();
 }
 
-function receiptPayerMetaRows(
-  payment: Payment,
-  branding?: ReceiptBranding,
-): [string, string][] {
+function receiptPayerMetaRows(payment: Payment, branding?: ReceiptBranding): [string, string][] {
   const isExternal = payment.payerType === "external";
   const address =
     pdfSafe(payment.payerAddress || "") || pdfSafe(branding?.studentPlace || "") || "—";
@@ -1800,14 +2270,17 @@ export async function buildReceiptPdfBlob(
   return { blob: doc.output("blob"), filename };
 }
 
-/** Print / download / preview using this device's receipt layout unless one is passed. */
+/**
+ * Print uses this device's paper layout. Download and preview always emit a
+ * full-page A4 receipt so the saved PDF is not a half-blank landscape sheet.
+ */
 export async function downloadReceiptPdf(
   payment: Payment,
   schoolName: string,
   academicYear: string,
   branding?: ReceiptBranding,
   action: PdfEmitAction = "download",
-  layout: ReceiptPrintLayout = getReceiptPrintLayout(),
+  layout: ReceiptPrintLayout = action === "print" ? getReceiptPrintLayout() : "a4-portrait",
 ) {
   await refreshSessionPdfCredit();
   const { doc, filename } = await createReceiptPdfForLayout(
@@ -1818,7 +2291,7 @@ export async function downloadReceiptPdf(
     layout,
   );
   if (action === "print") repeatPdfForPrint(doc, getReceiptPrintCopies());
-  emitPdf(doc, filename, action);
+  await emitPdf(doc, filename, action);
 }
 
 export async function printReceiptPdf(
@@ -2351,7 +2824,7 @@ async function drawSealFooter(
   const contentWidth = pageWidth - margin * 2;
   const bottomLimit = pageHeight - margin - 4;
 
-  let layout =
+  const layout =
     pickFooterLayout(startY, bottomLimit, attestation, compact) ??
     (() => {
       doc.addPage();
@@ -2455,8 +2928,8 @@ export type SalarySlipStaff = {
 };
 
 function buildSalaryComponents(staff: SalarySlipStaff | null | undefined, netPaid: number) {
-  const basic = Math.max(0, Math.round(staff?.basicSalary || 0));
-  const allowances = Math.max(0, Math.round(staff?.additionalAllowances || 0));
+  const basic = payrollSafeSalaryAmount(staff?.basicSalary || 0);
+  const allowances = payrollSafeSalaryAmount(staff?.additionalAllowances || 0);
   const earnings: { label: string; amount: number }[] = [];
   if (basic > 0) earnings.push({ label: "Basic", amount: basic });
   if (allowances > 0) earnings.push({ label: "Allowances", amount: allowances });
@@ -3425,10 +3898,8 @@ export async function downloadStaffPayrollReportPdf(
 ) {
   await refreshSessionPdfCredit();
   const { staff, schoolName, payrollMonthLabel, statement, branding } = input;
-  const [logo, letterhead] = await Promise.all([
-    loadLogoForPdf(branding?.logoUrl),
-    loadLetterheadForPdf(branding?.letterheadUrl),
-  ]);
+  const payrollTitle = "Staff Payroll Statement";
+  const logo = await loadLogoForPdf(branding?.logoUrl);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -3440,26 +3911,22 @@ export async function downloadStaffPayrollReportPdf(
   doc.setFillColor(...receiptInk().white);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
 
-  const headerBottom = letterhead
-    ? drawUploadedLetterheadBanner(doc, pageWidth, letterhead, margin)
-    : drawReceiptLetterheadHeader(doc, pageWidth, displayName, branding, logo);
-
-  const barY =
-    drawDocumentTitleBar(
-      doc,
-      pageWidth,
-      contentWidth,
-      "Staff Payroll Statement",
-      headerBottom + 2,
-    ) + 6;
+  const periodTop = drawOfficialDocHeader(
+    doc,
+    pageWidth,
+    displayName,
+    branding,
+    logo,
+    payrollTitle,
+  );
   doc.setFont(pdfFontName(), "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(...receiptInk().muted);
-  doc.text(`Payroll period: ${pdfSafe(payrollMonthLabel)}`, pageWidth / 2, barY, {
+  doc.text(`Payroll period: ${pdfSafe(payrollMonthLabel)}`, pageWidth / 2, periodTop, {
     align: "center",
   });
 
-  const metaTop = barY + 8;
+  const metaTop = periodTop + 8;
   const leftRows: [string, string][] = [
     ["Employee Name", pdfSafe(staff.name)],
     ["Employee ID", pdfSafe(staff.id)],

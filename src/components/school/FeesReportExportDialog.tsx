@@ -42,6 +42,12 @@ const FORMAT_LABEL: Record<FeesExportFormat, string> = {
   print: "Print PDF",
 };
 
+const FORMAT_OPTIONS: { id: FeesExportFormat; title: string; hint: string }[] = [
+  { id: "csv", title: "CSV", hint: "Spreadsheet file" },
+  { id: "pdf", title: "PDF", hint: "Download the sheet" },
+  { id: "print", title: "Print", hint: "Open the print dialog" },
+];
+
 export function FeesReportExportDialog({
   open,
   format,
@@ -52,27 +58,29 @@ export function FeesReportExportDialog({
   onConfirm,
 }: {
   open: boolean;
-  format: FeesExportFormat | null;
+  format?: FeesExportFormat | null;
   classes: FeesExportClassOption[];
   catalogFor: (classNames: string[]) => { terms: FeeSheetColumn[]; heads: FeeSheetColumn[] };
   paymentCounts: (columns: FeeSheetColumn[], classNames: string[]) => FeeSheetPaymentCounts;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (choice: FeesExportChoice) => void;
+  onConfirm: (choice: FeesExportChoice, format: FeesExportFormat) => void;
 }) {
   const [mode, setMode] = useState<"full" | "selected">("full");
   const [paymentStatus, setPaymentStatus] = useState<FeeSheetPaymentFilter>("all");
   const [orientation, setOrientation] = useState<PdfPageOrientation>("landscape");
+  const [selectedFormat, setSelectedFormat] = useState<FeesExportFormat>(format ?? "pdf");
   const [pickedClasses, setPickedClasses] = useState<Set<string>>(() => new Set());
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const needsOrientation = format === "pdf" || format === "print";
+  const needsOrientation = selectedFormat === "pdf" || selectedFormat === "print";
 
   useEffect(() => {
     if (!open) return;
     setMode("full");
     setPaymentStatus("all");
     setOrientation("landscape");
+    setSelectedFormat(format ?? "pdf");
     setPickedClasses(new Set(classes.map((item) => item.name)));
-  }, [open, classes]);
+  }, [open, classes, format]);
 
   const selectedClassNames = useMemo(
     () => classes.map((item) => item.name).filter((name) => pickedClasses.has(name)),
@@ -136,7 +144,7 @@ export function FeesReportExportDialog({
     selectedClassNames.length > 0 &&
     (mode === "full" || selectedColumns.length > 0) &&
     matchedStudents > 0;
-  const action = format ? FORMAT_LABEL[format] : "Export";
+  const action = FORMAT_LABEL[selectedFormat];
 
   const selectAllClasses = () => {
     setPickedClasses(new Set(classes.map((item) => item.name)));
@@ -170,6 +178,35 @@ export function FeesReportExportDialog({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div>
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-black/45">
+              File format
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {FORMAT_OPTIONS.map((option) => {
+                const selected = selectedFormat === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setSelectedFormat(option.id)}
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-left transition",
+                      selected
+                        ? "border-transparent bg-teal-700 text-white shadow-sm"
+                        : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
+                    )}
+                  >
+                    <div className="text-[13px] font-semibold">{option.title}</div>
+                    <div className={cn("mt-0.5 text-[11px]", selected ? "text-white/80" : "text-black/45")}>
+                      {option.hint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-black/45">
               Payment status
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -184,7 +221,7 @@ export function FeesReportExportDialog({
                     className={cn(
                       "rounded-xl border px-3 py-2.5 text-left transition",
                       selected
-                        ? "border-transparent bg-[#0F766E] text-white shadow-sm"
+                        ? "border-transparent bg-teal-700 text-white shadow-sm"
                         : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
                     )}
                   >
@@ -216,7 +253,7 @@ export function FeesReportExportDialog({
               {classes.length > 1 ? (
                 <button
                   type="button"
-                  className="text-[11px] font-semibold text-[#0F766E] hover:underline"
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
                   onClick={selectAllClasses}
                 >
                   {allClassesOn ? "All selected" : "Select all"}
@@ -230,7 +267,7 @@ export function FeesReportExportDialog({
                 className={cn(
                   "rounded-xl border px-3 py-2.5 text-left transition",
                   allClassesOn
-                    ? "border-transparent bg-[#0F766E] text-white shadow-sm"
+                    ? "border-transparent bg-teal-700 text-white shadow-sm"
                     : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
                 )}
               >
@@ -259,7 +296,7 @@ export function FeesReportExportDialog({
                     className={cn(
                       "rounded-xl border px-3 py-2.5 text-left transition",
                       selected
-                        ? "border-transparent bg-[#0F766E] text-white shadow-sm"
+                        ? "border-transparent bg-teal-700 text-white shadow-sm"
                         : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
                     )}
                   >
@@ -299,7 +336,7 @@ export function FeesReportExportDialog({
                   className={cn(
                     "rounded-xl border px-3 py-2.5 text-left transition",
                     selected
-                      ? "border-transparent bg-[#0F766E] text-white shadow-sm"
+                      ? "border-transparent bg-teal-700 text-white shadow-sm"
                       : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
                   )}
                 >
@@ -341,7 +378,7 @@ export function FeesReportExportDialog({
                       className={cn(
                         "rounded-xl border px-3 py-2.5 text-left transition",
                         selected
-                          ? "border-transparent bg-[#0F766E] text-white shadow-sm"
+                          ? "border-transparent bg-teal-700 text-white shadow-sm"
                           : "border-[#E5E5E5] bg-white text-black/70 hover:border-black/30",
                       )}
                     >
@@ -359,7 +396,7 @@ export function FeesReportExportDialog({
                               option.id === "portrait" ? "h-8 w-6" : "h-6 w-10",
                               selected
                                 ? "border-white/80 bg-white/25"
-                                : "border-[#0F766E]/35 bg-white",
+                                : "border-teal-700/35 bg-white",
                             )}
                           />
                         </div>
@@ -434,16 +471,19 @@ export function FeesReportExportDialog({
           </Button>
           <Button
             type="button"
-            disabled={!canExport || !format}
-            className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+            disabled={!canExport}
+            className="rounded-full bg-teal-700 text-white hover:bg-teal-600"
             onClick={() =>
-              onConfirm({
-                mode,
-                columns: selectedColumns,
-                paymentStatus,
-                classes: selectedClassNames,
-                landscape: needsOrientation ? orientation === "landscape" : undefined,
-              })
+              onConfirm(
+                {
+                  mode,
+                  columns: selectedColumns,
+                  paymentStatus,
+                  classes: selectedClassNames,
+                  landscape: needsOrientation ? orientation === "landscape" : undefined,
+                },
+                selectedFormat,
+              )
             }
           >
             {action}
@@ -477,7 +517,7 @@ function ColumnGroup({
         {columns.length > 0 ? (
           <button
             type="button"
-            className="text-[11px] font-semibold text-[#0F766E] hover:underline"
+            className="text-[11px] font-semibold text-teal-700 hover:underline"
             onClick={() => onSetAll(!allOn)}
           >
             {allOn ? "Clear" : "Select all"}

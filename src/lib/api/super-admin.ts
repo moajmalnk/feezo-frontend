@@ -176,11 +176,14 @@ export async function fetchSuperAdminTenants(params?: {
   q?: string;
   tier?: string;
   status?: string;
+  /** Bust in-flight GET dedupe and HTTP caches on manual refresh. */
+  bustCache?: number;
 }): Promise<Tenant[]> {
   const qs = new URLSearchParams();
   if (params?.q) qs.set("q", params.q);
   if (params?.tier && params.tier !== "all") qs.set("tier", params.tier);
   if (params?.status && params.status !== "all") qs.set("status", params.status);
+  if (params?.bustCache) qs.set("_", String(params.bustCache));
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return apiRequest<Tenant[]>(`/api/super-admin/tenants.php${suffix}`);
 }
@@ -358,12 +361,19 @@ export type TenantActivity = {
 
 export async function fetchSuperAdminTenantActivity(
   tenantId: string,
-  opts: { days?: number; user?: string; event?: TenantActivityEventFilter; limit?: number } = {},
+  opts: {
+    days?: number;
+    user?: string;
+    event?: TenantActivityEventFilter;
+    limit?: number;
+    bustCache?: number;
+  } = {},
 ): Promise<TenantActivity> {
   const params = new URLSearchParams({ id: tenantId, days: String(opts.days ?? 30) });
   if (opts.user) params.set("user", opts.user);
   if (opts.event && opts.event !== "all") params.set("event", opts.event);
   if (opts.limit) params.set("limit", String(opts.limit));
+  if (opts.bustCache) params.set("_", String(opts.bustCache));
   return apiRequest<TenantActivity>(`/api/super-admin/tenants/activity.php?${params.toString()}`);
 }
 
@@ -563,8 +573,11 @@ export async function fetchTenantPlatformInvoices(): Promise<PlatformInvoice[]> 
   return apiRequest<PlatformInvoice[]>("/api/tenant/invoices.php");
 }
 
-export async function fetchSuperAdminOverview(): Promise<SuperAdminOverview> {
-  return apiRequest<SuperAdminOverview>("/api/super-admin/overview.php");
+export async function fetchSuperAdminOverview(opts?: {
+  bustCache?: number;
+}): Promise<SuperAdminOverview> {
+  const suffix = opts?.bustCache ? `?_=${opts.bustCache}` : "";
+  return apiRequest<SuperAdminOverview>(`/api/super-admin/overview.php${suffix}`);
 }
 
 export async function fetchSuperAdminPlans(): Promise<SuperAdminPlan[]> {

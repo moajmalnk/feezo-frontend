@@ -62,7 +62,11 @@ import {
   type StudentLedgerStatus as LedgerStatus,
   type StudentReceipt as Receipt,
 } from "@/lib/student-fees";
-import { concessionSummaryLines } from "@/lib/student-concession-fees";
+import {
+  concessionReasonText,
+  concessionSummaryLines,
+  isMissingConcessionReason,
+} from "@/lib/student-concession-fees";
 import { financeViewNav } from "@/lib/finance-tabs";
 import { FeePeriodChecklist } from "@/components/school/FeePeriodChecklist";
 import { ShareParentLinkDialog } from "@/components/school/ShareParentLinkDialog";
@@ -95,7 +99,7 @@ import {
   apiUpsertStudent,
 } from "@/lib/api/records";
 import { getApiToken } from "@/lib/api/client";
-import { sessionHasAnyFinance, useAuth } from "@/lib/auth";
+import { sessionCanAccessSettingsTab, sessionHasAnyFinance, useAuth } from "@/lib/auth";
 import {
   createStudentShareToken,
   DEFAULT_STUDENT_DOCUMENTS,
@@ -135,14 +139,30 @@ import { StudentAttendanceTab } from "@/components/school/attendance/StudentAtte
 import { StudentYearPlacement } from "@/components/school/StudentYearPlacement";
 import { StudentParentsAppPanel } from "@/components/school/StudentParentsAppPanel";
 import { ApiError } from "@/lib/api/client";
-import { schoolParentAction, schoolParents, type SchoolParent } from "@/lib/api/school-family";
+import {
+  schoolParentAction,
+  schoolParentPay,
+  schoolParents,
+  type SchoolParent,
+} from "@/lib/api/school-family";
 import { clearFamilyPreviewHandoff, stageFamilyPreview } from "@/lib/api/family";
 import { isEmbeddedWebView } from "@/lib/native-download";
 import { planAllowsStudentAttendance } from "@/lib/permissions";
+import {
+  aadhaarForStorage,
+  aadhaarValidationMessage,
+  isValidAadhaar,
+  normalizeAadhaar,
+} from "@/lib/aadhaar";
 import { cn, glassCardClass } from "@/lib/utils";
 import { formatDobDisplay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { formatPhoneDisplay, toWhatsAppDigits } from "@/lib/phone";
+import {
+  formatPhoneDisplay,
+  openExternalHref,
+  telHrefFromPhone,
+  toWhatsAppDigits,
+} from "@/lib/phone";
 
 function emptyToUndefined(value: string): string | undefined {
   const trimmed = value.trim();
@@ -252,7 +272,11 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 function isDocumentComplete(doc: StaffDocument) {
-  return doc.number.trim().length > 0 || (doc.attachments?.length ?? 0) > 0;
+  if ((doc.attachments?.length ?? 0) > 0) return true;
+  const num = doc.number.trim();
+  if (!num) return false;
+  if (doc.id === "doc-aadhaar") return isValidAadhaar(num);
+  return true;
 }
 
 function ensureStudentDocuments(student: Student): StaffDocument[] {
@@ -501,6 +525,30 @@ export function StudentProfileDetail({
     });
   };
   const [feeBreaksOpen, setFeeBreaksOpen] = useState(false);
+  const [parentPayStatus, setParentPayStatus] = useState<ParentPayCheckoutStatus>("loading");
+  const canOpenParentPaySettings = sessionCanAccessSettingsTab(session, "fees");
+  const payLinkBlocked = parentPayBlocksLinks(parentPayStatus);
+  const payLinkBlockedReason = parentPayBlockedReason(parentPayStatus);
+
+  useEffect(() => {
+    if (activeTab !== "payments") return;
+    let cancelled = false;
+    setParentPayStatus("loading");
+    schoolParentPay()
+      .then((data) => {
+        if (cancelled) return;
+        const configured = data.configured !== false;
+        if (!configured) setParentPayStatus("unconfigured");
+        else if (!data.enabled) setParentPayStatus("off");
+        else setParentPayStatus("available");
+      })
+      .catch(() => {
+        if (!cancelled) setParentPayStatus("unknown");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, student.id]);
 
   const activeVehicles = useMemo(
     () => transportVehicles.filter((v) => v.active !== false),
@@ -732,10 +780,9 @@ export function StudentProfileDetail({
 
   const persistDocuments = (nextDocs: StaffDocument[], aadhaarOverride?: string) => {
     const aadhaarDoc = nextDocs.find((d) => d.id === "doc-aadhaar");
-    const nextAadhaar =
-      aadhaarOverride !== undefined
-        ? aadhaarOverride.trim() || undefined
-        : aadhaarDoc?.number.trim() || student.aadhaar;
+    const rawAadhaar =
+      aadhaarOverride !== undefined ? aadhaarOverride : (aadhaarDoc?.number ?? "");
+    const nextAadhaar = aadhaarForStorage(rawAadhaar, student.aadhaar);
     const updated: Student = {
       ...student,
       aadhaar: nextAadhaar,
@@ -825,6 +872,7 @@ export function StudentProfileDetail({
         status: row.status,
         charge: row.charge,
         paid: row.paid,
+        kind: "academic" as const,
       }));
     const fromVehicle = vehicleFees.applicable
       ? vehicleFees.ledger
@@ -836,10 +884,48 @@ export function StudentProfileDetail({
             status: row.status,
             charge: row.charge,
             paid: row.paid,
+            kind: "transport" as const,
           }))
       : [];
     return [...fromTuition, ...fromVehicle];
   }, [ledger, vehicleFees]);
+
+  const whatsAppDueSplit = useMemo(() => {
+    const academic = openBalanceLines.filter((line) => line.kind === "academic");
+    const transport = openBalanceLines.filter((line) => line.kind === "transport");
+    const academicCount = academic.length;
+    const transportCount = transport.length;
+    const academicDue = academic.reduce((sum, line) => sum + line.balance, 0);
+    const transportDue = transport.reduce((sum, line) => sum + line.balance, 0);
+    const totalDue = academicDue + transportDue;
+    const showTransport = vehicleFees.applicable || transportCount > 0;
+    const academicPart = `${academicCount} academic${
+      academicCount === 0 ? " (cleared)" : ` · ${formatMoney(academicDue)}`
+    }`;
+    const transportPart = `${transportCount} transport${
+      transportCount === 0 ? " (cleared)" : ` · ${formatMoney(transportDue)}`
+    }`;
+    const split = showTransport ? `${academicPart} · ${transportPart}` : academicPart;
+    const caption = showTransport
+      ? `WhatsApp all due: ${academicCount} Academic · ${transportCount} Transport`
+      : `WhatsApp all due: ${academicCount} Academic`;
+    const title =
+      openBalanceLines.length === 0
+        ? "No open fee lines to remind"
+        : `Remind ${openBalanceLines.length} open line${
+            openBalanceLines.length === 1 ? "" : "s"
+          }: ${split} · total ${formatMoney(totalDue)}`;
+    return {
+      academicCount,
+      transportCount,
+      academicDue,
+      transportDue,
+      totalDue,
+      showTransport,
+      caption,
+      title,
+    };
+  }, [openBalanceLines, vehicleFees.applicable]);
 
   const openCollectAll = () => {
     navigate(financeViewNav("receive", { search: { studentId: student.id } }));
@@ -939,9 +1025,9 @@ export function StudentProfileDetail({
       return;
     }
     toast.success("Opening WhatsApp", {
-      description: `${openBalanceLines.length} open fee line${
-        openBalanceLines.length === 1 ? "" : "s"
-      } · ${formatMoney(openBalanceLines.reduce((sum, line) => sum + line.balance, 0))}`,
+      description: `${whatsAppDueSplit.caption.replace("WhatsApp all due: ", "")} · ${formatMoney(
+        whatsAppDueSplit.totalDue,
+      )}`,
     });
   };
 
@@ -1129,12 +1215,16 @@ export function StudentProfileDetail({
                       <span>{formatPhone(student.phone)}</span>
                       {phoneDigits.length > 0 && (
                         <span className="inline-flex flex-wrap items-center gap-1.5">
-                          <a
-                            href={`tel:${phoneDigits}`}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const href = telHrefFromPhone(student.phone);
+                              if (href) openExternalHref(href);
+                            }}
                             className="inline-flex items-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-sm transition-colors hover:border-[#0F766E]/40 hover:bg-[#CCFBF1] hover:text-[#0F766E] dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
                           >
                             <Phone className="h-3 w-3" /> Call
-                          </a>
+                          </button>
                           {waHref && (
                             <a
                               href={waHref}
@@ -1458,6 +1548,39 @@ export function StudentProfileDetail({
         </ProfileTabPanel>
 
         <ProfileTabPanel value="payments" className="space-y-4 sm:space-y-6">
+          {parentPayStatus === "off" || parentPayStatus === "unconfigured" ? (
+            <div
+              role="status"
+              className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-950/40"
+            >
+              <div className="flex min-w-0 items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-200" />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-amber-950 dark:text-amber-50">
+                    {parentPayStatus === "unconfigured"
+                      ? "Online payment is not configured"
+                      : "Parent Pay is off"}
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-amber-900 dark:text-amber-100">
+                    {parentPayStatus === "unconfigured"
+                      ? "Pay links stay unavailable until Feezo connects Cashfree for this school."
+                      : "Turn on Parent Pay now in Settings → Fee Category to share Pay links."}
+                  </p>
+                </div>
+              </div>
+              {parentPayStatus === "off" && canOpenParentPaySettings ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8 shrink-0 rounded-full border-amber-300 bg-white px-3 text-[12px] font-semibold text-amber-950 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-zinc-900 dark:text-amber-50"
+                  onClick={() => navigate({ to: "/tenant/settings", search: { tab: "fees" } })}
+                >
+                  Open Settings
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
           <section className={CARD_FRAME}>
             <div>
               <h2 className="text-base font-semibold text-black">Fees Overview</h2>
@@ -1471,9 +1594,15 @@ export function StudentProfileDetail({
                       {concessionSummary.join(" · ")}
                     </p>
                   ) : null}
-                  {student.concessionReason ? (
-                    <p className="text-[12px] text-slate-500">{student.concessionReason}</p>
-                  ) : null}
+                  <p
+                    className={
+                      isMissingConcessionReason(student.concessionReason)
+                        ? "text-[12px] font-semibold text-amber-700"
+                        : "text-[12px] text-slate-500"
+                    }
+                  >
+                    {concessionReasonText(student.concessionReason)}
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -1509,23 +1638,29 @@ export function StudentProfileDetail({
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Download report</span>
               </Button>
-              <button
-                type="button"
-                disabled={openBalanceLines.length === 0}
-                onClick={openBulkWhatsApp}
+              <span
+                title={whatsAppDueSplit.title}
                 className={cn(
-                  "inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-2.5 text-[12px] font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/18 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[13px]",
+                  "inline-flex w-full min-w-0",
                   canCollectFees ? "sm:col-span-3" : "sm:col-span-4",
                 )}
               >
-                <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">WhatsApp all due</span>
-                {openBalanceLines.length > 0 ? (
-                  <span className="shrink-0 rounded-full bg-[#128C7E]/12 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums">
-                    {openBalanceLines.length}
-                  </span>
-                ) : null}
-              </button>
+                <button
+                  type="button"
+                  disabled={openBalanceLines.length === 0}
+                  onClick={openBulkWhatsApp}
+                  aria-label={whatsAppDueSplit.title}
+                  className="inline-flex h-10 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-2.5 text-[12px] font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/18 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[13px]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">WhatsApp all due</span>
+                  {openBalanceLines.length > 0 ? (
+                    <span className="shrink-0 rounded-full bg-[#128C7E]/12 px-1.5 py-px font-mono text-[10px] font-bold tabular-nums">
+                      {openBalanceLines.length}
+                    </span>
+                  ) : null}
+                </button>
+              </span>
               {canCollectFees ? (
                 <Button
                   type="button"
@@ -1537,6 +1672,18 @@ export function StudentProfileDetail({
                 </Button>
               ) : null}
             </div>
+            {openBalanceLines.length > 0 ? (
+              <p
+                className="mt-2 text-[11px] leading-snug text-black/55"
+                title={whatsAppDueSplit.title}
+              >
+                {whatsAppDueSplit.caption}
+                {whatsAppDueSplit.showTransport && whatsAppDueSplit.academicCount === 0
+                  ? " · Academic fees are cleared"
+                  : ""}
+                {` · ${formatMoney(whatsAppDueSplit.totalDue)}`}
+              </p>
+            ) : null}
 
             <div className="mt-4 grid w-full min-w-0 grid-cols-4 items-stretch gap-1.5 sm:mt-5 sm:gap-3">
               <FeeStatBox
@@ -1621,6 +1768,8 @@ export function StudentProfileDetail({
               schoolName={schoolName}
               academicYear={academicYear}
               canCollectFees={canCollectFees}
+              payLinkBlocked={payLinkBlocked}
+              payLinkBlockedReason={payLinkBlockedReason}
             />
           </section>
 
@@ -1641,6 +1790,8 @@ export function StudentProfileDetail({
                 schoolName={schoolName}
                 academicYear={academicYear}
                 canCollectFees={canCollectFees}
+                payLinkBlocked={payLinkBlocked}
+                payLinkBlockedReason={payLinkBlockedReason}
               />
             </section>
           ) : null}
@@ -2352,35 +2503,60 @@ function OverdueWhatsAppButton({
   );
 }
 
+type ParentPayCheckoutStatus = "loading" | "available" | "off" | "unconfigured" | "unknown";
+
+function parentPayBlocksLinks(status: ParentPayCheckoutStatus): boolean {
+  return status === "loading" || status === "off" || status === "unconfigured";
+}
+
+function parentPayBlockedReason(status: ParentPayCheckoutStatus): string {
+  if (status === "loading") return "Checking online payment…";
+  if (status === "unconfigured") {
+    return "Online payment is not configured. Ask Feezo support to connect Cashfree.";
+  }
+  if (status === "off") {
+    return "Parent Pay is off. Turn it on in Settings → Fee Category to share Pay links.";
+  }
+  return "";
+}
+
 function FeePayLinkButton({
   busy,
   compact,
+  disabled,
+  title,
   onClick,
 }: {
   busy?: boolean;
   compact?: boolean;
+  disabled?: boolean;
+  title?: string;
   onClick: () => void;
 }) {
+  const blocked = Boolean(disabled) && !busy;
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-[#F0FDFA] font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1] disabled:cursor-not-allowed disabled:opacity-50",
-        compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
-      )}
-    >
-      {busy ? (
-        <Loader2 className={cn("animate-spin", compact ? "h-3 w-3" : "h-3.5 w-3.5")} />
-      ) : (
-        <Link2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
-      )}
-      Pay link
-    </button>
+    <span title={blocked ? title : undefined} className="inline-flex">
+      <button
+        type="button"
+        disabled={busy || disabled}
+        title={!blocked ? title : undefined}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-[#F0FDFA] font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1] disabled:cursor-not-allowed disabled:opacity-50",
+          compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+        )}
+      >
+        {busy ? (
+          <Loader2 className={cn("animate-spin", compact ? "h-3 w-3" : "h-3.5 w-3.5")} />
+        ) : (
+          <Link2 className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+        )}
+        Pay link
+      </button>
+    </span>
   );
 }
 
@@ -2399,6 +2575,8 @@ function FeesTable({
   title = "Fees Details",
   subtitle,
   canCollectFees = true,
+  payLinkBlocked = false,
+  payLinkBlockedReason = "",
 }: {
   ledger: LedgerRow[];
   student: Student;
@@ -2411,6 +2589,9 @@ function FeesTable({
   subtitle?: string;
   /** False for teachers / staff without Finance — hide Collect actions. */
   canCollectFees?: boolean;
+  /** True while checkout status is loading, or Parent Pay / Cashfree is unavailable. */
+  payLinkBlocked?: boolean;
+  payLinkBlockedReason?: string;
 }) {
   const navigate = useNavigate();
   const [selectedRow, setSelectedRow] = useState<LedgerRow | null>(null);
@@ -2561,6 +2742,10 @@ function FeesTable({
 
   const sharePayLink = async (rows: LedgerRow[], busyKey: string, label?: string) => {
     if (payLinkBusyKey) return;
+    if (payLinkBlocked) {
+      toast.error(payLinkBlockedReason || "Online payment is unavailable");
+      return;
+    }
     const lines = rows
       .filter((row) => row.balance > 0)
       .map((row) => ({
@@ -2690,20 +2875,28 @@ function FeesTable({
                   <MessageCircle className="h-3.5 w-3.5" />
                   Remind {actionSuffix}
                 </button>
-                <button
-                  type="button"
-                  disabled={actionRows.length === 0 || Boolean(payLinkBusyKey)}
-                  onClick={() => void sharePayLink(actionRows, "bulk", actionLabel)}
-                  title={`Share Cashfree payment link for ${formatMoney(actionTotal)}`}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 text-[11px] font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1] disabled:cursor-not-allowed disabled:opacity-40"
+                <span
+                  title={
+                    payLinkBlocked && payLinkBlockedReason
+                      ? payLinkBlockedReason
+                      : `Share Cashfree payment link for ${formatMoney(actionTotal)}`
+                  }
+                  className="inline-flex"
                 >
-                  {bulkBusy ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Link2 className="h-3.5 w-3.5" />
-                  )}
-                  Pay link {actionSuffix}
-                </button>
+                  <button
+                    type="button"
+                    disabled={actionRows.length === 0 || Boolean(payLinkBusyKey) || payLinkBlocked}
+                    onClick={() => void sharePayLink(actionRows, "bulk", actionLabel)}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2.5 text-[11px] font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {bulkBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" />
+                    )}
+                    Pay link {actionSuffix}
+                  </button>
+                </span>
                 {canCollectFees ? (
                   <Button
                     type="button"
@@ -2772,6 +2965,8 @@ function FeesTable({
                           <FeePayLinkButton
                             compact
                             busy={payLinkBusyKey === key}
+                            disabled={payLinkBlocked}
+                            title={payLinkBlocked ? payLinkBlockedReason : undefined}
                             onClick={() => void sharePayLink([r], key)}
                           />
                         </div>
@@ -2910,6 +3105,8 @@ function FeesTable({
                               <FeePayLinkButton
                                 compact
                                 busy={payLinkBusyKey === key}
+                                disabled={payLinkBlocked}
+                                title={payLinkBlocked ? payLinkBlockedReason : undefined}
                                 onClick={() => void sharePayLink([r], key)}
                               />
                             </div>
@@ -2977,6 +3174,8 @@ function FeesTable({
                     <OverdueWhatsAppButton href={overdueHref(selectedRow)} />
                     <FeePayLinkButton
                       busy={payLinkBusyKey === "detail"}
+                      disabled={payLinkBlocked}
+                      title={payLinkBlocked ? payLinkBlockedReason : undefined}
                       onClick={() => void sharePayLink([selectedRow], "detail")}
                     />
                   </div>
@@ -3308,6 +3507,8 @@ function StudentDocumentCard({
   onRemoveAttachment: (attachmentId: string) => void;
 }) {
   const isOther = doc.id === "doc-other";
+  const isAadhaar = doc.id === "doc-aadhaar";
+  const aadhaarError = isAadhaar ? aadhaarValidationMessage(doc.number) : null;
   const complete = isDocumentComplete(doc);
   const levels = useMemo(() => {
     if (doc.levels?.length) return doc.levels;
@@ -3350,12 +3551,28 @@ function StudentDocumentCard({
       </div>
 
       {!isOther && (
-        <Input
-          value={doc.number}
-          onChange={(e) => onNumberChange(e.target.value)}
-          placeholder="XXXX XXXX XXXX"
-          className="mt-1.5 h-10 border-slate-200 bg-white font-mono text-[13px] dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
-        />
+        <>
+          <Input
+            value={doc.number}
+            onChange={(e) =>
+              onNumberChange(isAadhaar ? normalizeAadhaar(e.target.value) : e.target.value)
+            }
+            placeholder={isAadhaar ? "12-digit Aadhaar" : "XXXX XXXX XXXX"}
+            inputMode={isAadhaar ? "numeric" : undefined}
+            autoComplete={isAadhaar ? "off" : undefined}
+            aria-invalid={Boolean(aadhaarError)}
+            className={cn(
+              "mt-1.5 h-10 border-slate-200 bg-white font-mono text-[13px] dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100",
+              aadhaarError &&
+                "border-[#FECACA] focus-visible:border-[#EF4444] focus-visible:ring-[#EF4444]/20",
+            )}
+          />
+          {aadhaarError ? (
+            <p className="mt-1 text-[11px] text-red-600 dark:text-red-400" role="alert">
+              {aadhaarError}
+            </p>
+          ) : null}
+        </>
       )}
 
       {isOther && (

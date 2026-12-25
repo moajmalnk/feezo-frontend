@@ -12,6 +12,41 @@ export type LocationValue = {
   lng: number | null;
 };
 
+export function hasLocationCoords(lat: number | null, lng: number | null): boolean {
+  return lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng);
+}
+
+/** Map label + pin required before saving a transport route point. */
+export function isResolvedMapLocation(
+  label: string,
+  lat: number | null,
+  lng: number | null,
+): boolean {
+  return label.trim().length > 0 && hasLocationCoords(lat, lng);
+}
+
+export function transportMapPointErrors(
+  mapFrom: string,
+  mapTo: string,
+  fromLat: number | null,
+  fromLng: number | null,
+  toLat: number | null,
+  toLng: number | null,
+): { mapFrom?: string; mapTo?: string } {
+  const errors: { mapFrom?: string; mapTo?: string } = {};
+  const from = mapFrom.trim();
+  const to = mapTo.trim();
+  if (!from) errors.mapFrom = "Pickup hub is required";
+  else if (!hasLocationCoords(fromLat, fromLng)) {
+    errors.mapFrom = "Select pickup from search results or the map";
+  }
+  if (!to) errors.mapTo = "Destination is required";
+  else if (!hasLocationCoords(toLat, toLng)) {
+    errors.mapTo = "Select destination from search results or the map";
+  }
+  return errors;
+}
+
 type NominatimResult = {
   place_id: number;
   display_name: string;
@@ -27,6 +62,9 @@ type LocationPickerProps = {
   onChange: (next: LocationValue) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  error?: string | null;
+  /** Fired when the text field loses focus (for parent validation). */
+  onBlurField?: () => void;
 };
 
 const NOMINATIM_HEADERS = {
@@ -88,6 +126,9 @@ async function reverseGeocode(
   return data.display_name ?? null;
 }
 
+const fieldInvalidClass =
+  "border-[#FECACA] focus-visible:border-[#EF4444] focus-visible:ring-[#EF4444]/20";
+
 export function LocationPicker({
   label,
   value,
@@ -96,6 +137,8 @@ export function LocationPicker({
   onChange,
   placeholder,
   autoFocus,
+  error,
+  onBlurField,
 }: LocationPickerProps) {
   const listId = useId();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +146,8 @@ export function LocationPicker({
   const markerRef = useRef<LeafletMarker | null>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const reverseAbortRef = useRef<AbortController | null>(null);
+  /** Bumped on manual typing so stale map/reverse-geocode callbacks cannot re-apply pins. */
+  const locationEpochRef = useRef(0);
   const coordsRef = useRef({ lat, lng, value });
   coordsRef.current = { lat, lng, value };
   const onChangeRef = useRef(onChange);
@@ -114,25 +159,33 @@ export function LocationPicker({
   const [mapOpen, setMapOpen] = useState(Boolean(lat != null && lng != null));
   const [mapReady, setMapReady] = useState(false);
 
-  const hasPin = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng);
+  const hasPin = hasLocationCoords(lat, lng);
 
   const applyCoords = useCallback(
     async (nextLat: number, nextLng: number, labelOverride?: string) => {
+      const epochAtStart = locationEpochRef.current;
+      const commitIfCurrent = (next: LocationValue) => {
+        if (locationEpochRef.current !== epochAtStart) return false;
+        onChangeRef.current(next);
+        return true;
+      };
       if (labelOverride) {
-        onChangeRef.current({ label: labelOverride, lat: nextLat, lng: nextLng });
+        commitIfCurrent({ label: labelOverride, lat: nextLat, lng: nextLng });
         return;
       }
-      onChangeRef.current({
-        label: coordsRef.current.value,
-        lat: nextLat,
-        lng: nextLng,
-      });
+      if (!commitIfCurrent({ label: coordsRef.current.value, lat: nextLat, lng: nextLng })) {
+        return;
+      }
       reverseAbortRef.current?.abort();
       const controller = new AbortController();
       reverseAbortRef.current = controller;
       try {
         const name = await reverseGeocode(nextLat, nextLng, controller.signal);
-        if (name && !controller.signal.aborted) {
+        if (
+          name &&
+          !controller.signal.aborted &&
+          locationEpochRef.current === epochAtStart
+        ) {
           onChangeRef.current({ label: name, lat: nextLat, lng: nextLng });
         }
       } catch {
@@ -311,6 +364,8 @@ export function LocationPicker({
   const pickSuggestion = (item: NominatimResult) => {
     const nextLat = Number(item.lat);
     const nextLng = Number(item.lon);
+    locationEpochRef.current += 1;
+    reverseAbortRef.current?.abort();
     onChange({
       label: item.display_name,
       lat: Number.isFinite(nextLat) ? nextLat : null,
@@ -322,6 +377,8 @@ export function LocationPicker({
   };
 
   const clearPin = () => {
+    locationEpochRef.current += 1;
+    reverseAbortRef.current?.abort();
     onChange({ label: value, lat: null, lng: null });
     if (markerRef.current) {
       markerRef.current.remove();
@@ -340,15 +397,15 @@ export function LocationPicker({
         suggestionsVisible ? "relative z-40" : "relative z-0",
       )}
     >
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <Label className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <Label className="min-w-0 flex-1 break-words text-[11px] font-semibold uppercase leading-snug tracking-wider text-black/55 dark:text-zinc-400">
           {label}
         </Label>
         <button
           type="button"
           onClick={() => setMapOpen((v) => !v)}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-colors",
+            "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-colors",
             mapOpen
               ? "bg-[#0F766E] text-white"
               : "bg-[#F4F4F5] text-black/60 hover:bg-[#E8E8EA] hover:text-black",
@@ -363,14 +420,19 @@ export function LocationPicker({
         <Input
           value={value}
           onChange={(e) => {
-            onChange({ label: e.target.value, lat, lng });
+            locationEpochRef.current += 1;
+            reverseAbortRef.current?.abort();
+            onChange({ label: e.target.value, lat: null, lng: null });
             setOpenSuggestions(true);
           }}
           onFocus={() => {
             if (suggestions.length > 0) setOpenSuggestions(true);
           }}
           onBlur={() => {
-            window.setTimeout(() => setOpenSuggestions(false), 150);
+            window.setTimeout(() => {
+              setOpenSuggestions(false);
+              onBlurField?.();
+            }, 150);
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpenSuggestions(false);
@@ -382,7 +444,12 @@ export function LocationPicker({
           aria-expanded={openSuggestions}
           aria-controls={listId}
           aria-autocomplete="list"
-          className={cn("min-w-0", suggestionsVisible && "rounded-b-none border-b-0")}
+          aria-invalid={Boolean(error)}
+          className={cn(
+            "min-w-0",
+            error && fieldInvalidClass,
+            suggestionsVisible && "rounded-b-none border-b-0",
+          )}
         />
 
         {suggestionsVisible ? (
@@ -417,6 +484,10 @@ export function LocationPicker({
           </ul>
         ) : null}
       </div>
+
+      {error ? (
+        <p className="text-[11px] font-medium text-[#EF4444]">{error}</p>
+      ) : null}
 
       {hasPin ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">

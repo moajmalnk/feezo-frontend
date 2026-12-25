@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { downloadCsv, downloadTablePdf } from "@/lib/finance-export";
+import { downloadCsv, downloadTablePdf, FEEZO_REPORT_PALETTE } from "@/lib/finance-export";
 import { formatDownloadFilename, slugYear, todayStamp } from "@/lib/download-names";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +110,7 @@ export function ReportPdfLayoutDialog({
                   className={cn(
                     "rounded-2xl border px-3.5 py-3.5 text-left transition",
                     selected
-                      ? "border-transparent bg-[#0F766E] text-white shadow-sm shadow-teal-900/10"
+                      ? "border-transparent bg-teal-700 text-white shadow-sm shadow-teal-900/10"
                       : "border-[#E5E5E5] bg-white text-black/75 hover:border-black/25",
                   )}
                 >
@@ -128,7 +128,7 @@ export function ReportPdfLayoutDialog({
                           option.pageClass,
                           selected
                             ? "border-white/80 bg-white/25"
-                            : "border-[#0F766E]/35 bg-white",
+                            : "border-teal-700/35 bg-white",
                         )}
                       >
                         <div
@@ -140,19 +140,19 @@ export function ReportPdfLayoutDialog({
                           <div
                             className={cn(
                               "h-0.5 rounded-full",
-                              selected ? "bg-white/70" : "bg-[#0F766E]/35",
+                              selected ? "bg-white/70" : "bg-teal-700/35",
                             )}
                           />
                           <div
                             className={cn(
                               "h-0.5 rounded-full",
-                              selected ? "bg-white/45" : "bg-[#0F766E]/20",
+                              selected ? "bg-white/45" : "bg-teal-700/20",
                             )}
                           />
                           <div
                             className={cn(
                               "h-0.5 rounded-full",
-                              selected ? "bg-white/30" : "bg-[#0F766E]/15",
+                              selected ? "bg-white/30" : "bg-teal-700/15",
                             )}
                           />
                         </div>
@@ -187,7 +187,7 @@ export function ReportPdfLayoutDialog({
           </Button>
           <Button
             type="button"
-            className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
+            className="rounded-full bg-teal-700 text-white hover:bg-teal-600"
             onClick={() => {
               onConfirm(orientation);
               onOpenChange(false);
@@ -227,9 +227,9 @@ export function ReportExportButtons({
         <button
           type="button"
           onClick={() => setPendingMode("pdf")}
-          className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full bg-[#0F766E] px-2 py-1.5 text-[10.5px] font-semibold text-white transition-colors hover:bg-[#0D9488] sm:gap-1.5 sm:px-3 sm:text-[12px]"
+          className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full bg-teal-700 px-2 py-1.5 text-[10.5px] font-semibold text-white transition-colors hover:bg-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700/40 sm:gap-1.5 sm:px-3 sm:text-[12px]"
         >
-          <Download className="h-3.5 w-3.5 shrink-0" />
+          <Download className="h-3.5 w-3.5 shrink-0 text-white" />
           <span className="truncate">Export PDF</span>
         </button>
         <button type="button" onClick={() => setPendingMode("print")} className={quiet}>
@@ -460,5 +460,6 @@ export function exportReportFile({
     emptyMessage: "Nothing to export for this filter",
     landscape: landscape ?? headers.length > 6,
     action: format === "print" ? "print" : "download",
+    palette: FEEZO_REPORT_PALETTE,
   });
 }

@@ -45,6 +45,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import {
   isPasswordLongEnough,
   PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
   passwordHintLabel,
   passwordUseMinMessage,
 } from "@/lib/password-policy";
@@ -724,11 +725,12 @@ function AccountStep({
             type={showPw ? "text" : "password"}
             autoComplete="new-password"
             minLength={PASSWORD_MIN_LENGTH}
+            maxLength={PASSWORD_MAX_LENGTH}
             enterKeyHint="done"
             className={cn(fieldClass, "pr-11")}
             placeholder={passwordHintLabel()}
             value={form.password}
-            onChange={(e) => patch("password", e.target.value)}
+            onChange={(e) => patch("password", e.target.value.slice(0, PASSWORD_MAX_LENGTH))}
           />
           <button
             type="button"

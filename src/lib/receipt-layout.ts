@@ -1,6 +1,6 @@
 /**
- * How fee receipts are laid out for print / download. Stored per device because it
- * depends on the printer and paper loaded at that counter.
+ * How fee receipts are laid out for printing. Stored per device because it
+ * depends on the printer and paper loaded at that counter. Downloads stay A4.
  */
 export type ReceiptPrintLayout = "a4-portrait" | "a5-duplicate" | "a5-single-right";
 

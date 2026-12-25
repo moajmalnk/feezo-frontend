@@ -81,6 +81,8 @@ export async function apiAiChat(input: {
     method: "POST",
     body: input,
     timeoutMs: 90_000,
+    // A timed-out chat must not be posted again — that doubles the wait with no extra answer.
+    networkRetries: 0,
   });
   const navigations: FeezoNavigation[] = [];
   if (Array.isArray(data.navigations)) {

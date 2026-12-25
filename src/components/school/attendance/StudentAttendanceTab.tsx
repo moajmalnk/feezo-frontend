@@ -1,11 +1,10 @@
 import { CalendarDays, Loader2, UserCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { MarkStudentAttendanceModal } from "@/components/school/attendance/MarkStudentAttendanceModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAttendanceStudentHistory } from "@/lib/api/attendance";
 import {
@@ -17,20 +16,25 @@ import {
   type AttendanceStudentHistoryResponse,
   type StudentAttendanceStatus,
 } from "@/lib/student-attendance";
-import type { Student } from "@/lib/tenant-store";
+import { useTenantStore, type Student } from "@/lib/tenant-store";
 import { cn } from "@/lib/utils";
 
 export function StudentAttendanceTab({ student }: { student: Student }) {
+  const { hydrated } = useTenantStore();
+  const campusReady = hydrated;
   const initialMonth = todayYmd().slice(0, 7);
   const [month, setMonth] = useState(initialMonth);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<AttendanceStudentHistoryResponse | null>(null);
   const [markOpen, setMarkOpen] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const bounds = useMemo(() => monthBounds(month), [month]);
   const { grade, division } = useMemo(() => parseClassDivision(student.cls || ""), [student.cls]);
 
   const refresh = useCallback(async () => {
+    if (!campusReady || !student.id) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const data = await apiAttendanceStudentHistory({
@@ -38,21 +42,31 @@ export function StudentAttendanceTab({ student }: { student: Student }) {
         from: bounds.from,
         to: bounds.to,
       });
-      setHistory(data);
+      if (seq !== loadSeqRef.current) return;
+      setHistory({
+        ...data,
+        marks: Array.isArray(data.marks) ? data.marks : [],
+      });
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       toast.error("Could not load attendance", {
         description: err instanceof Error ? err.message : "Try again",
       });
       setHistory(null);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [student.id, bounds.from, bounds.to]);
+  }, [campusReady, student.id, bounds.from, bounds.to]);
 
   useEffect(() => {
+    if (!campusReady || !student.id) {
+      setLoading(false);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [campusReady, student.id, bounds.from, bounds.to, refresh]);
 
+  const showLoading = !campusReady || loading;
   const counts = history?.counts;
 
   return (
@@ -111,7 +125,7 @@ export function StudentAttendanceTab({ student }: { student: Student }) {
               {label}
             </div>
             <div className="text-[18px] font-semibold tabular-nums text-slate-900 dark:text-zinc-50">
-              {loading ? "—" : value}
+              {showLoading ? "—" : value}
             </div>
           </div>
         ))}
@@ -120,7 +134,7 @@ export function StudentAttendanceTab({ student }: { student: Student }) {
       <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-zinc-900/40">
         <CalendarDays className="h-4 w-4 text-[#0F766E]" />
         <div className="text-[13px] text-slate-600 dark:text-zinc-300">
-          {loading ? (
+          {showLoading ? (
             <span className="inline-flex items-center gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading…
             </span>
@@ -139,13 +153,13 @@ export function StudentAttendanceTab({ student }: { student: Student }) {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-white/10">
-        {loading ? (
+        {showLoading ? (
           <div className="space-y-2 p-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-10 w-full rounded-lg" />
             ))}
           </div>
-        ) : !history?.marks.length ? (
+        ) : !history?.marks?.length ? (
           <div className="px-4 py-10 text-center text-[13px] text-slate-500">
             No attendance marked for this month yet.
           </div>

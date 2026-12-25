@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,21 @@ import {
 } from "@/lib/api/school-family";
 import { ApiError } from "@/lib/api/client";
 
+type ParentLeaveType = { id: string; name: string; annualDays: number };
+
+function allowanceDisplayOrder(rows: ParentLeaveType[]): ParentLeaveType[] {
+  return [...rows].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
+      a.annualDays - b.annualDays ||
+      a.id.localeCompare(b.id),
+  );
+}
+
 export function ParentLeaveInbox() {
   const [rows, setRows] = useState<LeaveInboxItem[]>([]);
-  const [types, setTypes] = useState<{ id: string; name: string; annualDays: number }[]>([]);
+  const [types, setTypes] = useState<ParentLeaveType[]>([]);
+  const allowanceTypes = useMemo(() => allowanceDisplayOrder(types), [types]);
   const [pending, setPending] = useState<LeaveInboxItem | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,32 +64,70 @@ export function ParentLeaveInbox() {
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold">Parent leave requests</h2>
+      <h2 className="text-sm font-semibold">Parent leave requests</h2>
+      <form
+        className="mt-3 flex flex-nowrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!name.trim()) return;
+          const trimmed = name.trim();
+          const annualDays = Number(days) || 0;
+          void schoolReviewLeave({ action: "save-type", name: trimmed, annualDays })
+            .then(() => {
+              setName("");
+              return load();
+            })
+            .catch((err) => toast.error(err instanceof Error ? err.message : "Could not save the type"));
+        }}
+      >
+        <label className="space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            Leave type
+          </span>
+          <Input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="e.g. Casual leave"
+            className="h-9 w-36 rounded-xl"
+          />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            Annual days
+          </span>
+          <Input
+            value={days}
+            onChange={(event) => setDays(event.target.value.replace(/[^0-9]/g, ""))}
+            inputMode="numeric"
+            className="h-9 w-16 rounded-xl"
+          />
+        </label>
+        <Button type="submit" variant="outline" className="h-9 shrink-0 rounded-xl">
+          Add
+        </Button>
+      </form>
+      {allowanceTypes.length > 0 ? (
+        <div className="mt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            Allowance
+          </p>
+          <ul className="mt-1.5 flex flex-wrap gap-2">
+            {allowanceTypes.map((type) => (
+              <li
+                key={type.id}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-white/10 dark:bg-zinc-800/80"
+              >
+                <span className="font-medium text-slate-800 dark:text-zinc-100">{type.name}</span>
+                <span className="text-slate-400 dark:text-zinc-500" aria-hidden>
+                  ·
+                </span>
+                <span className="tabular-nums text-slate-600 dark:text-zinc-300">
+                  {type.annualDays} {type.annualDays === 1 ? "day" : "days"}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!name.trim()) return;
-            void schoolReviewLeave({ action: "save-type", name: name.trim(), annualDays: Number(days) || 0 })
-              .then(() => {
-                setName("");
-                return load();
-              })
-              .catch((err) => toast.error(err instanceof Error ? err.message : "Could not save the type"));
-          }}
-        >
-          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Leave type" className="h-9 w-36 rounded-xl" />
-          <Input value={days} onChange={(event) => setDays(event.target.value)} inputMode="numeric" className="h-9 w-16 rounded-xl" aria-label="Annual days" />
-          <Button type="submit" variant="outline" className="h-9 rounded-xl">Add</Button>
-        </form>
-      </div>
-      {types.length > 0 ? (
-        <p className="mt-2 text-xs text-slate-500">
-          Allowance: {types.map((type) => `${type.name} ${type.annualDays}`).join(" · ")}
-        </p>
       ) : null}
       {rows.length === 0 ? <p className="mt-3 text-sm text-slate-500">No pending requests.</p> : null}
       <div className="mt-3 space-y-2">
