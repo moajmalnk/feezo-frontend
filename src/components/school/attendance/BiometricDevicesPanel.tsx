@@ -58,6 +58,13 @@ import {
   type BiometricServerInfo,
   type BiometricUserMap,
 } from "@/lib/api/biometric";
+import {
+  LAN_AGENT_SYNC_BASE,
+  probeLanAgent,
+  shouldProbeLanAgent,
+  clearLanAgentAvailable,
+  markLanAgentAvailable,
+} from "@/lib/biometric-lan-agent";
 import { todayYmd } from "@/lib/student-attendance";
 import { useTenantStore } from "@/lib/tenant-store";
 import { cn, glassCardClass } from "@/lib/utils";
@@ -137,6 +144,80 @@ const SETUP_STEPS = [
   },
 ] as const;
 
+function DeviceBone({ className }: { className?: string }) {
+  return (
+    <Skeleton
+      className={cn(
+        "skeleton-shimmer relative animate-none overflow-hidden rounded-xl bg-black/[0.07] dark:bg-white/[0.08]",
+        className,
+      )}
+    />
+  );
+}
+
+function BiometricDevicesPanelSkeleton() {
+  return (
+    <div
+      className="space-y-4"
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading biometric devices"
+    >
+      <p className="sr-only">Loading devices, punch feed, and mappings…</p>
+      <div className={cn(glassCardClass, "space-y-3 p-4")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <DeviceBone className="h-6 w-14 rounded-full" />
+          <DeviceBone className="h-4 min-w-[12rem] flex-1 max-w-lg" />
+          <div className="flex flex-wrap gap-2">
+            <DeviceBone className="h-8 w-14 rounded-full" />
+            <DeviceBone className="h-8 w-14 rounded-full" />
+            <DeviceBone className="h-8 w-24 rounded-full" />
+            <DeviceBone className="h-8 w-24 rounded-full" />
+            <DeviceBone className="h-8 w-28 rounded-full" />
+          </div>
+        </div>
+        <DeviceBone className="h-14 w-full" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className={cn(glassCardClass, "space-y-3 p-4 lg:col-span-2")}>
+          <DeviceBone className="h-4 w-32" />
+          {Array.from({ length: 5 }).map((_, i) => (
+            <DeviceBone key={i} className="h-14 w-full" />
+          ))}
+        </div>
+        <div className={cn(glassCardClass, "space-y-3 p-4 lg:col-span-3")}>
+          <div className="flex items-center justify-between gap-2">
+            <DeviceBone className="h-4 w-36" />
+            <DeviceBone className="h-8 w-20 rounded-full" />
+          </div>
+          <DeviceBone className="h-16 w-full" />
+          <DeviceBone className="h-16 w-full" />
+          <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 dark:border-white/10">
+            <DeviceBone className="h-4 w-44" />
+            <DeviceBone className="h-10 w-full" />
+            <DeviceBone className="h-10 w-full" />
+          </div>
+        </div>
+      </div>
+
+      <div className={cn(glassCardClass, "space-y-3 p-4")}>
+        <div className="flex flex-wrap items-end gap-2">
+          <DeviceBone className="h-9 w-[7.5rem]" />
+          <DeviceBone className="h-9 w-[7.5rem]" />
+          <DeviceBone className="h-9 min-w-[10rem] flex-1" />
+          <DeviceBone className="h-9 w-36 rounded-xl" />
+          <DeviceBone className="h-9 w-28 rounded-full" />
+        </div>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <DeviceBone key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function BiometricDevicesPanel() {
   const { activeStudents, activeStaff } = useTenantStore();
   const [loading, setLoading] = useState(true);
@@ -162,6 +243,7 @@ export function BiometricDevicesPanel() {
   const [logs, setLogs] = useState<BiometricPunch[]>([]);
   const [total, setTotal] = useState(0);
   const [logsBusy, setLogsBusy] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
 
   const [registerOpen, setRegisterOpen] = useState(false);
   const [regSn, setRegSn] = useState("");
@@ -240,24 +322,43 @@ export function BiometricDevicesPanel() {
     }
   }, [from, to, search, punchState, page]);
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshBusy(true);
+    try {
+      await Promise.all([loadDevices(), loadLogs()]);
+      const rt = await apiBiometricRealtime(0);
+      setLiveFeed(rt.items.slice().reverse());
+      setSinceId(rt.latestId);
+      if (rt.devices.length) setDevices(rt.devices);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to refresh");
+    } finally {
+      setRefreshBusy(false);
+    }
+  }, [loadDevices, loadLogs]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
       try {
         await Promise.all([loadDevices(), loadMaps(), loadDeviceUsers(), loadEnrollments()]);
-        if (!cancelled) {
-          const rt = await apiBiometricRealtime(0);
-          setLiveFeed(rt.items.slice().reverse());
-          setSinceId(rt.latestId);
-          if (rt.devices.length) setDevices(rt.devices);
-        }
       } catch (e) {
         if (!cancelled) {
           toast.error(e instanceof Error ? e.message : "Failed to load devices");
         }
       } finally {
         if (!cancelled) setLoading(false);
+      }
+      if (cancelled) return;
+      try {
+        const rt = await apiBiometricRealtime(0);
+        if (cancelled) return;
+        setLiveFeed(rt.items.slice().reverse());
+        setSinceId(rt.latestId);
+        if (rt.devices.length) setDevices(rt.devices);
+      } catch {
+        /* Live feed fills in on the next poll — do not block the panel */
       }
     })();
     return () => {
@@ -390,47 +491,37 @@ export function BiometricDevicesPanel() {
     }
   }
 
-  const probeAgent = useCallback(async (): Promise<{
-    running: boolean;
-    deviceReachable: boolean | null;
-    lastError: string | null;
-  }> => {
-    try {
-      const ctrl = new AbortController();
-      const t = window.setTimeout(() => ctrl.abort(), 900);
-      const res = await fetch("http://127.0.0.1:8787/health", {
-        signal: ctrl.signal,
-        cache: "no-store",
-      });
-      window.clearTimeout(t);
-      if (!res.ok) {
-        const next = { running: false, deviceReachable: null as boolean | null, lastError: null };
-        setAgentStatus({ ...next, checkedAt: Date.now() });
-        return next;
+  const probeAgent = useCallback(
+    async (opts?: { force?: boolean }): Promise<{
+      running: boolean;
+      deviceReachable: boolean | null;
+      lastError: string | null;
+    }> => {
+      if (!opts?.force && !shouldProbeLanAgent()) {
+        const idle = {
+          running: false,
+          deviceReachable: null as boolean | null,
+          lastError: null,
+        };
+        setAgentStatus({ ...idle, checkedAt: Date.now() });
+        return idle;
       }
-      const body = (await res.json()) as {
-        deviceReachable?: boolean;
-        lastError?: string | null;
-      };
-      const next = {
-        running: true,
-        deviceReachable:
-          typeof body.deviceReachable === "boolean" ? body.deviceReachable : null,
-        lastError: body.lastError ?? null,
-      };
+      const next = await probeLanAgent();
+      if (!next.running) {
+        clearLanAgentAvailable();
+      }
       setAgentStatus({ ...next, checkedAt: Date.now() });
       return next;
-    } catch {
-      const next = { running: false, deviceReachable: null as boolean | null, lastError: null };
-      setAgentStatus({ ...next, checkedAt: Date.now() });
-      return next;
-    }
-  }, []);
+    },
+    [],
+  );
 
+  // Only poll localhost after we've seen the LAN agent this session — opening Devices must not fire /health when the agent is off.
   useEffect(() => {
-    void probeAgent();
+    if (!shouldProbeLanAgent()) return;
+    void probeAgent({ force: true });
     const id = window.setInterval(() => {
-      void probeAgent();
+      void probeAgent({ force: true });
     }, 20000);
     return () => window.clearInterval(id);
   }, [probeAgent]);
@@ -453,6 +544,8 @@ export function BiometricDevicesPanel() {
     setSyncBusySn(sn);
     setSyncPhase("Checking link…");
     try {
+      // Respect session gate (same as Devices tab) — do not hit 127.0.0.1:8787 when the agent
+      // was never seen; browsers log ERR_CONNECTION_REFUSED even for caught fetch failures.
       const health = await probeAgent();
 
       if (health.running && health.deviceReachable === false) {
@@ -471,7 +564,7 @@ export function BiometricDevicesPanel() {
         const st = window.setTimeout(() => syncCtrl.abort(), 12000);
         try {
           const syncRes = await fetch(
-            `http://127.0.0.1:8787/sync?sn=${encodeURIComponent(sn)}`,
+            `${LAN_AGENT_SYNC_BASE}/sync?sn=${encodeURIComponent(sn)}`,
             { method: "POST", signal: syncCtrl.signal, cache: "no-store" },
           );
           window.clearTimeout(st);
@@ -483,6 +576,7 @@ export function BiometricDevicesPanel() {
             code?: string;
           };
           if (body.ok) {
+            markLanAgentAvailable();
             toast.success("Synced from device", {
               description: `${body.postedToday ?? 0} punch(es) · ${
                 body.usersUpserted ?? 0
@@ -612,12 +706,7 @@ export function BiometricDevicesPanel() {
   }
 
   if (loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-48 w-full rounded-xl" />
-      </div>
-    );
+    return <BiometricDevicesPanelSkeleton />;
   }
 
   return (
@@ -713,18 +802,15 @@ export function BiometricDevicesPanel() {
               variant="outline"
               size="sm"
               className="rounded-full"
-              onClick={() => {
-                void loadDevices();
-                void loadLogs();
-                void apiBiometricRealtime(0).then((rt) => {
-                  setLiveFeed(rt.items.slice().reverse());
-                  setSinceId(rt.latestId);
-                  if (rt.devices.length) setDevices(rt.devices);
-                });
-              }}
+              disabled={refreshBusy}
+              onClick={() => void handleRefresh()}
             >
-              <RefreshCw className="mr-1 h-3.5 w-3.5" />
-              Refresh
+              {refreshBusy ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              )}
+              {refreshBusy ? "Refreshing…" : "Refresh"}
             </Button>
             <Button
               type="button"

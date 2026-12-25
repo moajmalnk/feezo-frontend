@@ -60,7 +60,11 @@ export default defineConfig(({ mode }) => {
     /\/$/,
     "",
   );
-  const apiProxySecure = apiProxyTarget.startsWith("https://");
+  // Node's bundled CAs often fail on Windows (corp TLS inspection, AV HTTPS scan).
+  // Browser/curl still trust the cert; only the Vite dev proxy needs relax unless forced.
+  const apiProxySecure =
+    apiProxyTarget.startsWith("https://") &&
+    (mode !== "development" || env.VITE_API_PROXY_SECURE === "1");
   const buildId = resolveBuildId();
 
   return {
@@ -94,6 +98,14 @@ export default defineConfig(({ mode }) => {
             const file = path.replace(/^\/media\//, "").split("?")[0] ?? "";
             return `/api/media.php?f=${encodeURIComponent(file)}`;
           },
+        },
+        // Feezo AI waits on Gemini / tool rounds; 30s proxy cut-off looks like a hung reply.
+        "/api/ai": {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          secure: apiProxySecure,
+          timeout: 120_000,
+          proxyTimeout: 120_000,
         },
         "/api": {
           target: apiProxyTarget,

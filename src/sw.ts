@@ -116,9 +116,12 @@ self.addEventListener("message", (event) => {
 // Workbox helper registers its own activate listener (returns void, not a Promise).
 clientsClaim();
 
+// Only handle in-app path navigations (e.g. /tenant/students). Default allowlist
+// /./ also matches tel:/sms: pathnames and makes fetch("tel:…") fail in the SW.
 registerRoute(
   new NavigationRoute(handleNavigation, {
     denylist: NAVIGATION_DENYLIST,
+    allowlist: [/^\//],
   }),
 );
 

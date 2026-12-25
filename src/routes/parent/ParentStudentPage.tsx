@@ -96,7 +96,8 @@ export function ParentStudentPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLookup("loading");
+    const hadLocalStudent = Boolean(getStudentByShareToken(token));
+    if (!hadLocalStudent) setLookup("loading");
     void apiGetParentStudent(token)
       .then((remote) => {
         if (cancelled) return;

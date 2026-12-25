@@ -31,15 +31,14 @@ function nextPrefixedId(prefix: string, existingIds: string[]): string {
   }
 }
 
-async function createRoleRecord(input: {
+function buildRoleRecord(input: {
   title: string;
   departmentId: string;
   roles: Role[];
   academicYear: string;
-  setRoles: (updater: (prev: Role[]) => Role[]) => void;
-}): Promise<Role> {
+}): Role {
   const trimmed = input.title.trim();
-  const created: Role = {
+  return {
     id: yearScopedId(
       nextPrefixedId(
         "ROL",
@@ -51,10 +50,29 @@ async function createRoleRecord(input: {
     departmentId: input.departmentId,
     academicYear: input.academicYear,
   };
-  const saved = await apiUpsertRole(created);
-  const next = saved?.id ? saved : created;
-  input.setRoles((prev) => (prev.some((r) => r.id === next.id) ? prev : [...prev, next]));
-  return next;
+}
+
+function mergeSavedRole(setRoles: (updater: (prev: Role[]) => Role[]) => void, draft: Role, saved: Role) {
+  const next = saved?.id ? saved : draft;
+  setRoles((prev) => {
+    const base = prev.filter((r) => r.id !== draft.id && r.id !== next.id);
+    return base.some((r) => r.id === next.id) ? base : [...base, next];
+  });
+}
+
+/** Optimistic local add; server sync runs in the background. */
+function commitRoleCreate(
+  created: Role,
+  setRoles: (updater: (prev: Role[]) => Role[]) => void,
+): Role {
+  setRoles((prev) => (prev.some((r) => r.id === created.id) ? prev : [...prev, created]));
+  void apiUpsertRole(created, { method: "POST" })
+    .then((saved) => mergeSavedRole(setRoles, created, saved))
+    .catch((err) => {
+      setRoles((prev) => prev.filter((r) => r.id !== created.id));
+      toast.error(err instanceof Error ? err.message : "Could not save role");
+    });
+  return created;
 }
 
 export function CreateDepartmentDialog({
@@ -69,16 +87,14 @@ export function CreateDepartmentDialog({
   const { activeDepartments: departments, setDepartments, academicYear } = useTenantStore();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName("");
     setCode("");
-    setSaving(false);
   }, [open]);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedCode = code.trim().toUpperCase();
@@ -104,19 +120,22 @@ export function CreateDepartmentDialog({
       academicYear,
     };
 
-    setSaving(true);
-    try {
-      const saved = await apiUpsertDepartment(created);
-      const next = saved?.id ? saved : created;
-      setDepartments((prev) => (prev.some((d) => d.id === next.id) ? prev : [...prev, next]));
-      toast.success(`Department added · ${next.name}`);
-      onCreated?.(next);
-      onOpenChange(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save department");
-    } finally {
-      setSaving(false);
-    }
+    setDepartments((prev) => (prev.some((d) => d.id === created.id) ? prev : [...prev, created]));
+    toast.success(`Department added · ${created.name}`);
+    onCreated?.(created);
+    onOpenChange(false);
+    void apiUpsertDepartment(created, { method: "POST" })
+      .then((saved) => {
+        const next = saved?.id ? saved : created;
+        setDepartments((prev) => {
+          const base = prev.filter((d) => d.id !== created.id && d.id !== next.id);
+          return base.some((d) => d.id === next.id) ? base : [...base, next];
+        });
+      })
+      .catch((err) => {
+        setDepartments((prev) => prev.filter((d) => d.id !== created.id));
+        toast.error(err instanceof Error ? err.message : "Could not save department");
+      });
   };
 
   return (
@@ -128,7 +147,7 @@ export function CreateDepartmentDialog({
             Create a department and select it for this staff profile.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={(e) => void submit(e)} className="space-y-3">
+        <form onSubmit={submit} className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55">
               Department Name
@@ -157,10 +176,9 @@ export function CreateDepartmentDialog({
             </Button>
             <Button
               type="submit"
-              disabled={saving}
               className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
             >
-              {saving ? "Saving…" : "Add Department"}
+              Add Department
             </Button>
           </DialogFooter>
         </form>
@@ -195,7 +213,6 @@ export function CreateRoleDialog({
   } = useTenantStore();
   const [title, setTitle] = useState(initialTitle);
   const [departmentId, setDepartmentId] = useState("");
-  const [saving, setSaving] = useState(false);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -206,7 +223,6 @@ export function CreateRoleDialog({
           : (departments[0]?.id ?? "");
       setTitle(initialTitle);
       setDepartmentId(preferred);
-      setSaving(false);
     }
     wasOpenRef.current = open;
   }, [open, initialTitle, preferredDepartmentId, departments]);
@@ -221,7 +237,7 @@ export function CreateRoleDialog({
     if (departments[0]?.id) setDepartmentId(departments[0].id);
   }, [open, departments, departmentId, preferredDepartmentId]);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) {
@@ -240,23 +256,16 @@ export function CreateRoleDialog({
       return;
     }
 
-    setSaving(true);
-    try {
-      const next = await createRoleRecord({
-        title: trimmed,
-        departmentId,
-        roles,
-        academicYear,
-        setRoles,
-      });
-      toast.success(`Role added · ${next.title}`);
-      onCreated?.(next);
-      onOpenChange(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save role");
-    } finally {
-      setSaving(false);
-    }
+    const created = buildRoleRecord({
+      title: trimmed,
+      departmentId,
+      roles,
+      academicYear,
+    });
+    const next = commitRoleCreate(created, setRoles);
+    toast.success(`Role added · ${next.title}`);
+    onCreated?.(next);
+    onOpenChange(false);
   };
 
   return (
@@ -266,7 +275,7 @@ export function CreateRoleDialog({
           <DialogTitle>Add Position / Role</DialogTitle>
           <DialogDescription>Create a role and select it for this staff profile.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={(e) => void submit(e)} className="space-y-3">
+        <form onSubmit={submit} className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-[11px] font-semibold uppercase tracking-wider text-black/55">
               Position / Role name
@@ -314,10 +323,10 @@ export function CreateRoleDialog({
             </Button>
             <Button
               type="submit"
-              disabled={saving || departments.length === 0}
+              disabled={departments.length === 0}
               className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
             >
-              {saving ? "Saving…" : "Add Role"}
+              Add Role
             </Button>
           </DialogFooter>
         </form>
@@ -348,13 +357,22 @@ export function StaffOrgQuickCreateDialogs({
   } = useTenantStore();
   const [pendingRoleTitle, setPendingRoleTitle] = useState("");
   const [preferredDepartmentId, setPreferredDepartmentId] = useState("");
-  const [creatingRoleAfterDept, setCreatingRoleAfterDept] = useState(false);
+  /** Role → department handoff: avoid clearing draft before dept dialog opens. */
+  const skipClearRolePendingRef = useRef(false);
+  /** Dept dialog closes synchronously while role save is still in flight. */
+  const creatingRoleAfterDeptRef = useRef(false);
+  /** True when Add Department was opened from the role dialog, not the staff dept picker. */
+  const deptOpenedFromRoleRef = useRef(false);
+  /** Skip restoring the role draft when the department dialog closes after a successful save. */
+  const departmentSaveSucceededRef = useRef(false);
 
   const beginDepartmentForRole = (draftTitle: string) => {
     setPendingRoleTitle(draftTitle);
     setPreferredDepartmentId("");
-    onRoleOpenChange(false);
+    skipClearRolePendingRef.current = true;
+    deptOpenedFromRoleRef.current = true;
     onDepartmentOpenChange(true);
+    onRoleOpenChange(false);
   };
 
   return (
@@ -362,62 +380,76 @@ export function StaffOrgQuickCreateDialogs({
       <CreateDepartmentDialog
         open={departmentOpen}
         onOpenChange={(open) => {
+          if (open && !skipClearRolePendingRef.current) {
+            deptOpenedFromRoleRef.current = false;
+          }
           onDepartmentOpenChange(open);
-          if (!open && pendingRoleTitle && !creatingRoleAfterDept) {
+          if (
+            !open &&
+            pendingRoleTitle.trim() &&
+            !creatingRoleAfterDeptRef.current &&
+            !departmentSaveSucceededRef.current
+          ) {
             // Department dialog dismissed without creating — restore the role draft.
             onRoleOpenChange(true);
           }
+          if (!open && departmentSaveSucceededRef.current) {
+            departmentSaveSucceededRef.current = false;
+          }
         }}
         onCreated={(dept) => {
+          departmentSaveSucceededRef.current = true;
           onDepartmentCreated?.(dept);
           const draftTitle = pendingRoleTitle.trim();
           if (!draftTitle) {
-            setPreferredDepartmentId(dept.id);
-            onDepartmentOpenChange(false);
-            onRoleOpenChange(true);
+            if (deptOpenedFromRoleRef.current) {
+              deptOpenedFromRoleRef.current = false;
+              setPreferredDepartmentId(dept.id);
+              onRoleOpenChange(true);
+            }
             return;
           }
 
           // Finish the in-progress role with the department that was just added.
-          setCreatingRoleAfterDept(true);
-          void (async () => {
-            try {
-              if (roles.some((r) => r.title.toLowerCase() === draftTitle.toLowerCase())) {
-                toast.error("A role with this name already exists");
-                setPreferredDepartmentId(dept.id);
-                onRoleOpenChange(true);
-                return;
-              }
-              const next = await createRoleRecord({
-                title: draftTitle,
-                departmentId: dept.id,
-                roles,
-                academicYear,
-                setRoles,
-              });
-              toast.success(`Role added · ${next.title}`);
-              onRoleCreated?.(next);
-              setPendingRoleTitle("");
-              setPreferredDepartmentId("");
-              onRoleOpenChange(false);
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Could not save role");
-              setPreferredDepartmentId(dept.id);
-              onRoleOpenChange(true);
-            } finally {
-              setCreatingRoleAfterDept(false);
-              onDepartmentOpenChange(false);
-            }
-          })();
+          deptOpenedFromRoleRef.current = false;
+          creatingRoleAfterDeptRef.current = true;
+          if (roles.some((r) => r.title.toLowerCase() === draftTitle.toLowerCase())) {
+            toast.error("A role with this name already exists");
+            setPreferredDepartmentId(dept.id);
+            creatingRoleAfterDeptRef.current = false;
+            onDepartmentOpenChange(false);
+            onRoleOpenChange(true);
+            return;
+          }
+          const created = buildRoleRecord({
+            title: draftTitle,
+            departmentId: dept.id,
+            roles,
+            academicYear,
+          });
+          const next = commitRoleCreate(created, setRoles);
+          toast.success(`Role added · ${next.title}`);
+          onRoleCreated?.(next);
+          setPendingRoleTitle("");
+          setPreferredDepartmentId("");
+          creatingRoleAfterDeptRef.current = false;
+          onDepartmentOpenChange(false);
+          onRoleOpenChange(false);
         }}
       />
       <CreateRoleDialog
         open={roleOpen}
         onOpenChange={(open) => {
           onRoleOpenChange(open);
-          if (!open && !departmentOpen) {
-            setPendingRoleTitle("");
-            setPreferredDepartmentId("");
+          if (!open) {
+            if (skipClearRolePendingRef.current) {
+              skipClearRolePendingRef.current = false;
+              return;
+            }
+            if (!departmentOpen) {
+              setPendingRoleTitle("");
+              setPreferredDepartmentId("");
+            }
           }
         }}
         onCreated={onRoleCreated}

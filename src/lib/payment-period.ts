@@ -94,6 +94,14 @@ export const DAY_BOOK_PERIOD_OPTIONS: { value: PaymentPeriod; label: string }[] 
   { value: "custom", label: "Custom" },
 ];
 
+/** True when Custom is selected but From and/or To is still empty. */
+export function isCustomPeriodIncomplete(
+  period: PaymentPeriod,
+  customRange?: CustomDateRange,
+): boolean {
+  return period === "custom" && !(customRange?.from?.trim() && customRange?.to?.trim());
+}
+
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -201,8 +209,11 @@ export function timestampMatchesPeriod(
   customRange?: CustomDateRange,
   reference = new Date(),
 ): boolean {
+  // Incomplete Custom is not "all" — wait for From and To instead of matching every row.
+  if (isCustomPeriodIncomplete(period, customRange)) return false;
   const range = getPeriodRange(period, customRange, reference);
-  if (!range) return true;
+  // "all" has no window. Custom with invalid dates also yields null — match nothing.
+  if (!range) return period !== "custom";
   const parsed = time instanceof Date ? time : parsePaymentDate(String(time ?? ""), reference);
   if (!parsed) return false;
   return parsed >= range.start && parsed <= range.end;

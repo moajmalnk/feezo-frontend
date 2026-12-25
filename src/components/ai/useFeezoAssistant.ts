@@ -11,12 +11,9 @@ import {
   type FeezoPendingAction,
   type FeezoUiBlock,
 } from "@/lib/api/ai";
+import { buildLocalFeezoReply } from "@/lib/ai-local-reply";
 import { normalizeFeezoNavigation } from "@/lib/ai-navigation";
-import {
-  isStaffSelfPortalSession,
-  sessionHasAnyFinance,
-  useAuth,
-} from "@/lib/auth";
+import { isStaffSelfPortalSession, sessionHasAnyFinance, useAuth } from "@/lib/auth";
 import { FEEZO_ASK_EVENT, FEEZO_OPEN_PARAM, type FeezoAskDetail } from "@/lib/feezo-ai-bridge";
 import { canUseHelpAccess } from "@/lib/help/access";
 import { buildOfflineHelpReply } from "@/lib/help/ai-fallback";
@@ -32,7 +29,19 @@ import {
 } from "@/lib/api/records";
 import { apiSaveSchoolDetails, apiSyncThemeSettings } from "@/lib/api/settings";
 import { buildStudentFeeStatement } from "@/lib/student-fees";
+import { isStaffSalaryWithinMax, staffSalaryLimits } from "@/lib/staff-salary";
+import { formatMoney } from "@/lib/money";
 import { useTenantStore, type Payment, type Staff, type Student } from "@/lib/tenant-store";
+
+function staffSalaryAiError(
+  staff: Pick<Staff, "basicSalary" | "additionalAllowances">,
+): string | null {
+  const limits = staffSalaryLimits();
+  const basic = Math.max(0, Math.round(Number(staff.basicSalary) || 0));
+  const allowances = Math.max(0, Math.round(Number(staff.additionalAllowances) || 0));
+  if (isStaffSalaryWithinMax(basic) && isStaffSalaryWithinMax(allowances)) return null;
+  return `Salary cannot exceed ${formatMoney(limits.max)}. Check for extra digits.`;
+}
 
 export type FeezoThreadMessage = {
   id: string;
@@ -194,6 +203,8 @@ export function useFeezoAssistant() {
   const {
     academicYear,
     students,
+    activeStudents,
+    hydrated: rosterReady,
     payments,
     setStudents,
     setStaff,
@@ -260,7 +271,7 @@ export function useFeezoAssistant() {
   );
 
   const send = useCallback(
-    async (text: string, opts?: { historyBase?: FeezoThreadMessage[] }) => {
+    async (text: string, opts?: { historyBase?: FeezoThreadMessage[]; skipLocal?: boolean }) => {
       const trimmed = text.trim();
       if (!trimmed || busy) return;
 
@@ -272,6 +283,34 @@ export function useFeezoAssistant() {
       };
       const next = [...base, userMsg];
       setMessages(next);
+
+      const local = opts?.skipLocal
+        ? null
+        : buildLocalFeezoReply({
+            query: trimmed,
+            locale,
+            students: activeStudents,
+            helpGuides,
+            session,
+            staffPortal,
+            canFinance,
+            rosterReady,
+          });
+      if (local) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: uid(),
+            role: "assistant",
+            content: local.content,
+            blocks: local.blocks,
+            navigations: local.navigations,
+            model: local.model,
+          },
+        ]);
+        return;
+      }
+
       setBusy(true);
 
       try {
@@ -344,7 +383,19 @@ export function useFeezoAssistant() {
         setBusy(false);
       }
     },
-    [busy, canFinance, helpGuides, locale, messages, pathname, searchStr, session, staffPortal],
+    [
+      activeStudents,
+      busy,
+      rosterReady,
+      canFinance,
+      helpGuides,
+      locale,
+      messages,
+      pathname,
+      searchStr,
+      session,
+      staffPortal,
+    ],
   );
 
   const [pendingAsk, setPendingAsk] = useState<string | null>(null);
@@ -400,7 +451,10 @@ export function useFeezoAssistant() {
             break;
           }
           case "staff.create": {
-            const saved = await apiUpsertStaff(action.payload as unknown as Staff, {
+            const payload = action.payload as unknown as Staff;
+            const salaryError = staffSalaryAiError(payload);
+            if (salaryError) throw new Error(salaryError);
+            const saved = await apiUpsertStaff(payload, {
               createOnly: true,
             });
             setStaff((prev) => {
@@ -412,7 +466,10 @@ export function useFeezoAssistant() {
             break;
           }
           case "staff.update": {
-            const saved = await apiUpsertStaff(action.payload as unknown as Staff);
+            const payload = action.payload as unknown as Staff;
+            const salaryError = staffSalaryAiError(payload);
+            if (salaryError) throw new Error(salaryError);
+            const saved = await apiUpsertStaff(payload);
             setStaff((prev) => prev.map((s) => (s.id === saved.id ? { ...s, ...saved } : s)));
             break;
           }
@@ -589,7 +646,7 @@ export function useFeezoAssistant() {
       if (userIdx < 0) return;
       const prompt = messages[userIdx]?.content?.trim();
       if (!prompt) return;
-      await send(prompt, { historyBase: messages.slice(0, userIdx) });
+      await send(prompt, { historyBase: messages.slice(0, userIdx), skipLocal: true });
     },
     [busy, messages, send],
   );

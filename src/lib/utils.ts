@@ -49,3 +49,7 @@ export const glassInsetClass = "glass-inset rounded-xl";
 export const glassNavTileClass = "glass-nav-tile rounded-xl";
 export const glassTableWrapClass = "glass-card overflow-hidden rounded-2xl border border-white/70";
 export const dashCardClass = "dash-card";
+
+/** Tabular day-count fields: placeholders use lighter sans text, not mono digits. */
+export const dayCountInputClass =
+  "font-mono tabular-nums placeholder:font-sans placeholder:font-normal placeholder:text-black/35 dark:placeholder:text-zinc-500";

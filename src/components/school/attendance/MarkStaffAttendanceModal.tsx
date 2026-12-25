@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { apiUpsertStaff } from "@/lib/api/records";
 import { weekdaysInMonth } from "@/lib/attendance-import";
+import { staffDeptMatchesFilter } from "@/lib/staff-departments";
 import {
   formatPayrollMonthLabel,
   getStaffAttendanceForMonth,
@@ -137,22 +138,9 @@ export function MarkStaffAttendanceModal({
   const sessionRef = useRef("");
 
   const suggestedWorking = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const member of roster) {
-      const row = getStaffAttendanceForMonth(member, month);
-      if (!row) continue;
-      counts.set(row.workingDays, (counts.get(row.workingDays) ?? 0) + 1);
-    }
-    let bestDays = weekdaysInMonth(month);
-    let bestCount = 0;
-    for (const [days, count] of counts) {
-      if (count > bestCount) {
-        bestCount = count;
-        bestDays = days;
-      }
-    }
-    return bestDays > 0 ? bestDays : 26;
-  }, [month, roster]);
+    const weekdays = weekdaysInMonth(month);
+    return weekdays > 0 ? weekdays : 26;
+  }, [month]);
 
   useEffect(() => {
     const sessionKey = open ? month : "";
@@ -182,7 +170,7 @@ export function MarkStaffAttendanceModal({
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return roster.filter((member) => {
-      if (department !== "all" && member.dept !== department) return false;
+      if (!staffDeptMatchesFilter(member.dept, department)) return false;
       if (!needle) return true;
       return (
         member.name.toLowerCase().includes(needle) ||
@@ -193,7 +181,7 @@ export function MarkStaffAttendanceModal({
   }, [department, query, roster]);
 
   const scope = useMemo(
-    () => roster.filter((member) => department === "all" || member.dept === department),
+    () => roster.filter((member) => staffDeptMatchesFilter(member.dept, department)),
     [department, roster],
   );
 
@@ -203,8 +191,8 @@ export function MarkStaffAttendanceModal({
         const line = lines[member.id];
         if (!line) return false;
         const savedRecord = getStaffAttendanceForMonth(member, month);
-        if (!savedRecord) return true;
-        return !sameLine(line, lineFromRecord(savedRecord, suggestedWorking));
+        const baseline = lineFromRecord(savedRecord, suggestedWorking);
+        return !sameLine(line, baseline);
       })
       .map((member) => member.id);
   }, [lines, month, scope, suggestedWorking]);
@@ -494,7 +482,7 @@ export function MarkStaffAttendanceModal({
       </Dialog>
 
       <Dialog open={confirmFull} onOpenChange={setConfirmFull}>
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>Mark the list fully present?</DialogTitle>
             <DialogDescription>
@@ -518,7 +506,7 @@ export function MarkStaffAttendanceModal({
       </Dialog>
 
       <Dialog open={confirmSave} onOpenChange={(next) => !saving && setConfirmSave(next)}>
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>Save staff attendance?</DialogTitle>
             <DialogDescription>
@@ -544,7 +532,7 @@ export function MarkStaffAttendanceModal({
       </Dialog>
 
       <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>Discard attendance changes?</DialogTitle>
             <DialogDescription>The month has unsaved staff marks. They will not be recorded.</DialogDescription>

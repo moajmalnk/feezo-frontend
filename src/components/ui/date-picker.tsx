@@ -19,6 +19,22 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+/** Nested Radix Select portals sit outside PopoverContent and would dismiss the picker. */
+function preventNestedPortalDismiss(event: Event) {
+  const target = event.target as HTMLElement | null;
+  if (
+    target?.closest("[data-radix-select-content]") ||
+    target?.closest("[data-radix-popper-content-wrapper]")
+  ) {
+    event.preventDefault();
+  }
+}
+
+const popoverSurfaceHandlers = {
+  onPointerDownOutside: preventNestedPortalDismiss,
+  onInteractOutside: preventNestedPortalDismiss,
+};
+
 const MONTHS = [
   "January",
   "February",
@@ -65,6 +81,13 @@ function parseFlexibleDate(v?: string) {
 
 function startOfMonth(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+function clampViewMonth(month: Date, minDate: Date | null, maxDate: Date | null) {
+  const view = startOfMonth(month);
+  if (minDate && view < startOfMonth(minDate)) return startOfMonth(minDate);
+  if (maxDate && view > startOfMonth(maxDate)) return startOfMonth(maxDate);
+  return view;
 }
 
 function sameDay(a: Date, b: Date) {
@@ -180,11 +203,19 @@ export function DatePicker({
 
   useEffect(() => {
     if (open && !initialised.current) {
-      setViewMonth(startOfMonth(selected ?? (isBirth ? new Date(today.getFullYear() - 10, today.getMonth(), 1) : today)));
+      setViewMonth(
+        clampViewMonth(
+          startOfMonth(
+            selected ?? (isBirth ? new Date(today.getFullYear() - 10, today.getMonth(), 1) : today),
+          ),
+          minDate,
+          maxDate,
+        ),
+      );
       initialised.current = true;
     }
     if (!open) initialised.current = false;
-  }, [open, selected, today, isBirth]);
+  }, [open, selected, today, isBirth, minDate, maxDate]);
 
   const yearOptions = useMemo(() => {
     // When only max is set (common for DOB), do not clamp the floor to today−10 —
@@ -241,7 +272,7 @@ export function DatePicker({
     : null;
 
   return (
-    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+    <Popover modal={false} open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -269,6 +300,8 @@ export function DatePicker({
         sideOffset={6}
         collisionPadding={12}
         sticky="always"
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        {...popoverSurfaceHandlers}
         className="z-[250] w-[min(280px,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-[#E5E5E5] bg-white p-0 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-zinc-900"
       >
         <div className="flex items-center gap-1.5 border-b border-[#EEEEEE] px-2.5 py-2 dark:border-white/10">
@@ -450,6 +483,22 @@ function TimeScrollColumn({
     selected?.scrollIntoView({ block: "center" });
   }, [active, value]);
 
+  // Dialog RemoveScroll preventDefaults wheel/touch on portaled popovers.
+  // Stop those events from reaching the document lock so hour/minute lists can scroll.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const allowNestedScroll = (event: Event) => {
+      event.stopPropagation();
+    };
+    list.addEventListener("wheel", allowNestedScroll);
+    list.addEventListener("touchmove", allowNestedScroll);
+    return () => {
+      list.removeEventListener("wheel", allowNestedScroll);
+      list.removeEventListener("touchmove", allowNestedScroll);
+    };
+  }, []);
+
   return (
     <div className="min-w-0 flex-1">
       <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-500">
@@ -507,7 +556,7 @@ export function TimePicker24({
   const setNow = () => onChange(toClockLocal(new Date()));
 
   return (
-    <Popover open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
+    <Popover modal={false} open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -526,6 +575,8 @@ export function TimePicker24({
         align={align}
         sideOffset={6}
         collisionPadding={12}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        {...popoverSurfaceHandlers}
         className="z-[260] w-[min(15rem,calc(100vw-1.5rem))] rounded-xl border border-[#E5E5E5] bg-white p-3 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-zinc-900"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -734,7 +785,7 @@ export function MonthPicker({
   const displayText = selected ? formatMonthDisplay(selected.year, selected.month - 1) : null;
 
   return (
-    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+    <Popover modal={false} open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
       <PopoverTrigger asChild>
         <button
           id={id}
@@ -755,6 +806,8 @@ export function MonthPicker({
         sideOffset={6}
         collisionPadding={12}
         sticky="always"
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        {...popoverSurfaceHandlers}
         className="z-[250] w-[min(260px,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-[#E5E5E5] bg-white p-0 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-zinc-900"
       >
         <div className="flex items-center gap-1.5 border-b border-[#EEEEEE] px-2.5 py-2 dark:border-white/10">

@@ -5,6 +5,7 @@
 import {
   DEFAULT_FEE_COLLECTION_START_MONTH,
   FEE_MONTHS,
+  feeMonthsFromStart,
   filterFeePeriods,
   installmentLabel,
   sumFeeSchedule,
@@ -63,6 +64,85 @@ export function addMonthsIso(isoDate: string, months: number): string {
  * or term-style (+3 months). Leaves later rows that already have dates untouched
  * unless `force` is true.
  */
+export const ISO_INSTALLMENT_DUE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isValidInstallmentDueDate(value?: string | null): boolean {
+  return ISO_INSTALLMENT_DUE_DATE.test(value?.trim() ?? "");
+}
+
+/** Fee periods aligned to the installment grid (vehicle or tuition). */
+export function feePeriodsForInstallmentSchedule(
+  cycle: Extract<ClassBillingCycle, "Monthly" | "Term">,
+  feeTerms: FeeTerm[],
+  kind: "tuition" | "vehicle",
+  startMonth?: string,
+  count?: number,
+): FeeTerm[] {
+  const mode = cycle === "Term" ? "term" : "month";
+  let periods = filterFeePeriods(feeTerms, mode, kind);
+  const n = count != null ? Math.max(0, Math.floor(count)) : 0;
+  if (cycle === "Monthly" && startMonth?.trim() && n > 0) {
+    const allowed = new Set(
+      feeMonthsFromStart(startMonth, n).map((month) => month.toLowerCase()),
+    );
+    const filtered = periods.filter((period) =>
+      allowed.has(period.label.trim().toLowerCase()),
+    );
+    if (filtered.length > 0) periods = filtered;
+  }
+  if (n > 0 && periods.length > n) periods = periods.slice(0, n);
+  return periods;
+}
+
+/**
+ * Fill blank installment due dates from Settings → Fee categories (by label, then order).
+ */
+export function applyDefaultInstallmentDueDates<T extends { label: string; dueDate: string }>(
+  rows: T[],
+  cycle: Extract<ClassBillingCycle, "Monthly" | "Term">,
+  feeTerms: FeeTerm[],
+  kind: "tuition" | "vehicle",
+  opts?: { startMonth?: string; onlyBlank?: boolean },
+): T[] {
+  const onlyBlank = opts?.onlyBlank !== false;
+  const periods = feePeriodsForInstallmentSchedule(
+    cycle,
+    feeTerms,
+    kind,
+    opts?.startMonth,
+    rows.length,
+  );
+  if (periods.length === 0) return rows;
+
+  let changed = false;
+  const next = rows.map((row, index) => {
+    if (onlyBlank && isValidInstallmentDueDate(row.dueDate)) return row;
+    const needle = row.label.trim().toLowerCase();
+    const byLabel = needle
+      ? [...periods]
+          .reverse()
+          .find((period) => period.label.trim().toLowerCase() === needle)
+      : undefined;
+    const period = byLabel ?? periods[Math.min(index, periods.length - 1)];
+    const dueDate = period?.startDate?.trim();
+    if (!isValidInstallmentDueDate(dueDate)) return row;
+    changed = true;
+    return { ...row, dueDate: dueDate! };
+  });
+  return changed ? next : rows;
+}
+
+export function countInstallmentLinesMissingDueDates(
+  lines: Array<{ kind?: ClassFeeLine["kind"]; amount: number; dueDate?: string }>,
+): number {
+  return lines.filter(
+    (line) =>
+      line.amount > 0 &&
+      (line.kind === "installment" || line.kind === undefined) &&
+      !isValidInstallmentDueDate(line.dueDate),
+  ).length;
+}
+
 export function fillDueDatesFromFirst<T extends { dueDate: string }>(
   installments: T[],
   cycle: Extract<ClassBillingCycle, "Monthly" | "Term">,

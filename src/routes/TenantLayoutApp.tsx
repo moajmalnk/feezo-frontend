@@ -71,6 +71,7 @@ import {
   planAllowsStudentAttendance,
 } from "@/lib/permissions";
 import { TenantStoreProvider, schoolInitials, useTenantStore } from "@/lib/tenant-store";
+import { receiptBrandingFromSchool, setActiveReportBranding } from "@/lib/finance-export";
 import { cn, glassInsetClass } from "@/lib/utils";
 
 const MOBILE_TABS: MobileTabItem[] = [
@@ -149,8 +150,15 @@ export function TenantLayoutApp() {
 
 function TenantShell() {
   const { session, updateSession } = useAuth();
-  const { themeSettings, hydrated, branchSyncing, activeBranchId, branches, openBranch } =
-    useTenantStore();
+  const {
+    themeSettings,
+    hydrated,
+    branchSyncing,
+    activeBranchId,
+    branches,
+    openBranch,
+    schoolDetails,
+  } = useTenantStore();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isDashboardRoute =
     pathname === "/tenant" ||
@@ -165,6 +173,17 @@ function TenantShell() {
   // Warm the heavy workspace chunk while chrome paints — avoids a blank main pane.
   useEffect(() => {
     void import("@/components/school/SchoolAdminWorkspace");
+  }, []);
+
+  useEffect(() => {
+    setActiveReportBranding({
+      schoolName: schoolDetails.name?.trim() || "School",
+      branding: receiptBrandingFromSchool(schoolDetails),
+    });
+  }, [schoolDetails]);
+
+  useEffect(() => {
+    return () => setActiveReportBranding(null);
   }, []);
 
   // Client navigations should never leave a focus trap / overlay feel "stuck".

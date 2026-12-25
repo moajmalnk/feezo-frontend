@@ -51,6 +51,7 @@ import {
   cashOnHand,
   expenseSegmentsFromDisbursements,
   isClearedDisbursement,
+  isQueuedDisbursement,
   isSalaryDisbursement,
   normalizePayeeType,
   paymentBankAmount,
@@ -62,18 +63,31 @@ import {
 } from "@/lib/dashboard-finance";
 import { useCashPosition } from "@/lib/use-gl-cash-position";
 import {
+  bankReconVoucher,
+  booksGapAmount,
+  listedBankNet,
+  useGlBankReconExtras,
+  type BankReconTxn,
+} from "@/lib/bank-reconciliation";
+import {
   formatEventDate,
   formatEventDateTime,
   formatInAppZone,
   formatNow,
   parseEventDate,
+  toSqlDateTime,
 } from "@/lib/dates";
+import { isoDateWithinAcademicYear, parseAcademicYearBounds } from "@/lib/academic-year";
 import {
   downloadCsv,
+  downloadCsvSections,
   downloadTablePdf,
+  FEEZO_REPORT_PALETTE,
+  receiptBrandingFromSchool,
   truncatePdfCell,
   type TablePdfRichCell,
 } from "@/lib/finance-export";
+import { refreshSessionPdfCredit } from "@/lib/auth";
 import { financeViewNav } from "@/lib/finance-tabs";
 import { formatDownloadFilename, slugYear, todayStamp } from "@/lib/download-names";
 import { useDisbursements } from "@/lib/use-disbursements";
@@ -97,10 +111,21 @@ import {
   syncStaffSalaryHistoryStatus,
 } from "@/lib/staff-payroll";
 import { sumStudentFeeRoster, withLiveStudentFeeDues } from "@/lib/student-fees";
-import { buildConcessionReportRows } from "@/lib/student-concession-fees";
+import {
+  classLabelMatchesQuery,
+  compactClassSearchKey,
+  resolveReportClassLabel,
+  studentEnrolledInClassLabel,
+} from "@/lib/student-csv";
+import {
+  buildConcessionReportRows,
+  isMissingConcessionReason,
+  MISSING_CONCESSION_REASON,
+} from "@/lib/student-concession-fees";
 import { cn } from "@/lib/utils";
 import {
   DAY_BOOK_PERIOD_OPTIONS,
+  isCustomPeriodIncomplete,
   timestampMatchesPeriod,
   type CustomDateRange,
   type PaymentPeriod,
@@ -112,7 +137,20 @@ import {
   moneyColumnLabel,
   moneySymbol,
   pdfCurrencyPrefix,
+  useOrgCurrency,
 } from "@/lib/money";
+import {
+  isStaffSalaryWithinMax,
+  payrollSafeSalaryAmount,
+  staffPayrollSalaryParts,
+  staffSalaryLimits,
+} from "@/lib/staff-salary";
+import {
+  staffDepartmentFilterOptions,
+  staffDeptMatchesFilter,
+  staffRoleFilterOptions,
+  staffRoleMatchesFilter,
+} from "@/lib/staff-departments";
 
 export type LedgerRow = {
   date: string;
@@ -248,7 +286,10 @@ function ExportActions({
         </button>
         <button
           type="button"
-          onClick={() => setPendingPdfMode("pdf")}
+          onClick={() => {
+            void refreshSessionPdfCredit();
+            setPendingPdfMode("pdf");
+          }}
           className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full bg-[#0F766E] px-2 py-1.5 text-[10.5px] font-semibold text-white transition-colors hover:bg-[#0D9488] sm:gap-1.5 sm:px-3 sm:text-[12px]"
         >
           <Download className="h-3.5 w-3.5 shrink-0" />
@@ -256,7 +297,10 @@ function ExportActions({
         </button>
         <button
           type="button"
-          onClick={() => setPendingPdfMode("print")}
+          onClick={() => {
+            void refreshSessionPdfCredit();
+            setPendingPdfMode("print");
+          }}
           className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 py-1.5 text-[10.5px] font-medium text-black transition-colors hover:bg-[#F4F4F5] dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:gap-1.5 sm:px-3 sm:text-[12px]"
         >
           <Printer className="h-3.5 w-3.5 shrink-0" />
@@ -342,6 +386,12 @@ function ExportBar({
   );
 }
 
+function reportCellLabel(value: string | number | ReactNode | undefined | null): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  return "";
+}
+
 function ReportTable({
   headers,
   rows,
@@ -351,14 +401,14 @@ function ReportTable({
   mobileCards = true,
 }: {
   headers: string[];
-  rows: (string | number)[][];
+  rows: (string | number | ReactNode)[][];
   footer?: ReactNode;
   compact?: boolean;
   className?: string;
   /** Render stacked cards below md. Set false when a custom mobile layout is used. */
   mobileCards?: boolean;
 }) {
-  const isSection = (cell: string | number) =>
+  const isSection = (cell: string | number | ReactNode) =>
     typeof cell === "string" && /^—\s+.+\s+—$/.test(cell.trim());
 
   return (
@@ -382,7 +432,7 @@ function ReportTable({
                 );
               }
 
-              const title = String(row[0] ?? "—");
+              const title = reportCellLabel(row[0] ?? "—");
               const detailPairs = headers
                 .slice(1)
                 .map((header, idx) => ({
@@ -411,13 +461,13 @@ function ReportTable({
                       </div>
                       {detailPairs.length > 0 && !isAmountHeavy && (
                         <p className="mt-1 truncate text-[12px] text-black/55 dark:text-zinc-400">
-                          {String(detailPairs[0]?.value ?? "")}
+                          {detailPairs[0]?.value ?? ""}
                         </p>
                       )}
                     </div>
                     {isAmountHeavy && lastPair ? (
                       <div className="shrink-0 text-right font-mono text-[13px] font-semibold text-black dark:text-zinc-100">
-                        {String(lastPair.value)}
+                        {lastPair.value}
                       </div>
                     ) : null}
                   </div>
@@ -441,7 +491,7 @@ function ReportTable({
                             {pair.header}
                           </div>
                           <div className="mt-0.5 truncate text-[12.5px] font-medium text-black dark:text-zinc-100">
-                            {String(pair.value ?? "—")}
+                            {pair.value ?? "—"}
                           </div>
                         </div>
                       );
@@ -461,14 +511,14 @@ function ReportTable({
 
       <div
         className={cn(
-          "mobile-scrollbar-none mt-4 overflow-x-auto rounded-lg border border-[#E5E5E5] dark:border-white/10",
+          "mobile-scrollbar-none mt-4 h-auto max-h-none min-h-min shrink-0 overflow-x-auto rounded-lg border border-[#E5E5E5] dark:border-white/10",
           mobileCards && "hidden md:block",
           className,
         )}
       >
         <table
           className={cn(
-            "w-full text-left text-[12.5px]",
+            "h-auto w-full text-left text-[12.5px]",
             compact ? "min-w-[320px]" : "min-w-[640px]",
           )}
         >
@@ -477,7 +527,7 @@ function ReportTable({
               {headers.map((h) => (
                 <th
                   key={h}
-                  className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-black/55 dark:text-zinc-400"
+                  className="whitespace-nowrap px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300"
                 >
                   {h}
                 </th>
@@ -485,21 +535,32 @@ function ReportTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, i) => (
-              <tr key={i} className="border-b border-[#F0F0F0] last:border-0 dark:border-white/5">
-                {row.map((cell, j) => (
-                  <td
-                    key={j}
-                    className={cn(
-                      "px-3 py-2.5 text-black/80 dark:text-zinc-200",
-                      j >= row.length - 3 && "font-mono text-black dark:text-zinc-100",
-                    )}
-                  >
-                    {cell}
-                  </td>
-                ))}
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={Math.max(headers.length, 1)}
+                  className="px-3 py-8 text-center text-[12px] text-black/55 dark:text-zinc-400"
+                >
+                  No rows to show
+                </td>
               </tr>
-            ))}
+            ) : (
+              rows.map((row, i) => (
+                <tr key={i} className="border-b border-[#F0F0F0] last:border-0 dark:border-white/5">
+                  {row.map((cell, j) => (
+                    <td
+                      key={j}
+                      className={cn(
+                        "px-3 py-2.5 text-black/80 dark:text-zinc-200",
+                        j >= row.length - 3 && "font-mono text-black dark:text-zinc-100",
+                      )}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
         {footer}
@@ -583,7 +644,11 @@ function LedgerPostingCards({ rows }: { rows: LedgerRow[] }) {
   );
 }
 
-function SummaryStrip({ items }: { items: { label: string; value: string; accent?: boolean }[] }) {
+function SummaryStrip({
+  items,
+}: {
+  items: { label: string; value: string; accent?: boolean; warn?: boolean }[];
+}) {
   return (
     <div
       className={cn(
@@ -602,13 +667,19 @@ function SummaryStrip({ items }: { items: { label: string; value: string; accent
             "min-w-0 rounded-2xl p-3 sm:p-4",
             item.accent
               ? "bg-gradient-to-br from-[#0F766E] to-[#115E59] text-white shadow-sm shadow-teal-900/15"
-              : "bg-slate-50 text-slate-900 ring-1 ring-slate-200/70 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10",
+              : item.warn
+                ? "bg-[#FFF7ED] text-[#C2410C] ring-1 ring-[#FED7AA] dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-500/35"
+                : "bg-slate-50 text-slate-900 ring-1 ring-slate-200/70 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/10",
           )}
         >
           <div
             className={cn(
               "text-[9px] font-semibold uppercase tracking-wider sm:text-[10px]",
-              item.accent ? "text-teal-100/75" : "text-slate-500 dark:text-zinc-400",
+              item.accent
+                ? "text-teal-100/75"
+                : item.warn
+                  ? "text-[#C2410C]/80 dark:text-amber-200/80"
+                  : "text-slate-500 dark:text-zinc-400",
             )}
           >
             {item.label}
@@ -1640,7 +1711,13 @@ function ReportFilterSelect({
   className?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        if (!next) return;
+        onChange(next);
+      }}
+    >
       <SelectTrigger
         className={cn(
           "h-10 w-full rounded-xl border border-[#E5E5E5] bg-white shadow-none",
@@ -1653,11 +1730,14 @@ function ReportFilterSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all">{placeholder}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {option}
-          </SelectItem>
-        ))}
+        {options
+          .map((option) => option.trim())
+          .filter((option) => option && option !== "all")
+          .map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
       </SelectContent>
     </Select>
   );
@@ -1666,6 +1746,25 @@ function ReportFilterSelect({
 function resolvePaymentClass(payment: Payment, students: Student[]) {
   if (payment.className) return payment.className;
   return students.find((s) => s.name === payment.name)?.cls ?? "—";
+}
+
+function studentClassMatchesFilter(
+  studentCls: string,
+  selectedClass: string,
+  classes: Parameters<typeof studentEnrolledInClassLabel>[2],
+) {
+  const enrolled = studentCls.trim();
+  const selected = selectedClass.trim();
+  if (!selected || selected === "all") return true;
+  if (!enrolled) return false;
+  if (enrolled === selected) return true;
+  const enrolledLabel = resolveReportClassLabel(enrolled, classes);
+  const selectedLabel = resolveReportClassLabel(selected, classes);
+  if (enrolledLabel.toLowerCase() === selectedLabel.toLowerCase()) return true;
+  const enrolledKey = compactClassSearchKey(enrolledLabel);
+  const selectedKey = compactClassSearchKey(selectedLabel);
+  if (enrolledKey && enrolledKey === selectedKey) return true;
+  return studentEnrolledInClassLabel(enrolled, selected, classes);
 }
 
 export function FeesReport() {
@@ -1680,6 +1779,7 @@ export function FeesReport() {
     studentFeeBreaks,
   } = useTenantStore();
   const schoolName = schoolDetails.name || "Silver Hills Global";
+  const reportBranding = receiptBrandingFromSchool(schoolDetails);
 
   const [collectionQuery, setCollectionQuery] = useState("");
   const [collectionCategory, setCollectionCategory] = useState("all");
@@ -1727,9 +1827,9 @@ export function FeesReport() {
         )
         .map((p) => ({
           ...p,
-          resolvedClass: resolvePaymentClass(p, students),
+          resolvedClass: resolveReportClassLabel(resolvePaymentClass(p, students), classes),
         })),
-    [payments, students],
+    [payments, students, classes],
   );
 
   const categoryOptions = useMemo(
@@ -1743,12 +1843,14 @@ export function FeesReport() {
   const classOptions = useMemo(
     () =>
       Array.from(
-        new Set([
-          ...feeReceipts.map((p) => p.resolvedClass).filter((c) => c !== "—"),
-          ...students.map((s) => s.cls),
-        ]),
+        new Set(
+          [
+            ...feeReceipts.map((p) => p.resolvedClass),
+            ...students.map((s) => resolveReportClassLabel(s.cls, classes)),
+          ].filter((c) => c && c !== "—"),
+        ),
       ).sort(),
-    [feeReceipts, students],
+    [feeReceipts, students, classes],
   );
 
   const filteredCollections = useMemo(() => {
@@ -1756,8 +1858,14 @@ export function FeesReport() {
     return feeReceipts.filter((p) => {
       if (collectionCategory !== "all" && p.cat !== collectionCategory) return false;
       if (collectionMode !== "all" && p.mode !== collectionMode) return false;
-      if (collectionClass !== "all" && p.resolvedClass !== collectionClass) return false;
+      if (
+        collectionClass !== "all" &&
+        !studentClassMatchesFilter(p.resolvedClass, collectionClass, classes)
+      ) {
+        return false;
+      }
       if (!q) return true;
+      if (classLabelMatchesQuery(p.resolvedClass, q, classes)) return true;
       const haystack = [
         p.id,
         p.name,
@@ -1775,29 +1883,38 @@ export function FeesReport() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [feeReceipts, collectionQuery, collectionCategory, collectionMode, collectionClass]);
+  }, [feeReceipts, collectionQuery, collectionCategory, collectionMode, collectionClass, classes]);
 
   const overdueStudents = useMemo(
     () => studentsWithLiveDues.filter((s) => s.due > 0),
     [studentsWithLiveDues],
   );
 
-  const filteredDues = useMemo(() => {
-    const q = duesQuery.trim().toLowerCase();
-    return [...overdueStudents]
-      .map((s) => {
+  const outstandingDues = useMemo(
+    () =>
+      overdueStudents.map((s) => {
         const pending = Math.max(0, feeRoster.pendingByStudentId[s.id] ?? 0);
         const overdue = Math.max(0, feeRoster.overdueByStudentId[s.id] ?? 0);
-        return { student: s, pending, overdue, total: s.due };
-      })
+        return { student: s, pending, overdue, total: pending + overdue };
+      }),
+    [overdueStudents, feeRoster.pendingByStudentId, feeRoster.overdueByStudentId],
+  );
+
+  const filteredDues = useMemo(() => {
+    const q = duesQuery.trim().toLowerCase();
+    return outstandingDues
       .filter((row) => {
-        if (duesClass !== "all" && row.student.cls !== duesClass) return false;
+        if (duesClass !== "all" && !studentClassMatchesFilter(row.student.cls, duesClass, classes)) {
+          return false;
+        }
         if (!q) return true;
         const s = row.student;
+        if (classLabelMatchesQuery(s.cls, q, classes)) return true;
         const haystack = [
           s.id,
           s.name,
           s.cls,
+          resolveReportClassLabel(s.cls, classes),
           s.guardian,
           String(row.pending),
           String(row.overdue),
@@ -1812,40 +1929,46 @@ export function FeesReport() {
         return haystack.includes(q);
       })
       .sort((a, b) => b.overdue - a.overdue || b.total - a.total);
-  }, [
-    overdueStudents,
-    duesQuery,
-    duesClass,
-    feeRoster.pendingByStudentId,
-    feeRoster.overdueByStudentId,
-  ]);
+  }, [outstandingDues, duesQuery, duesClass, classes]);
 
   const collected = useMemo(
+    () => feeReceipts.reduce((sum, p) => sum + p.amount, 0),
+    [feeReceipts],
+  );
+  const filteredCollected = useMemo(
     () => filteredCollections.reduce((sum, p) => sum + p.amount, 0),
     [filteredCollections],
   );
   const outstandingPending = useMemo(
+    () => outstandingDues.reduce((sum, row) => sum + row.pending, 0),
+    [outstandingDues],
+  );
+  const outstandingOverdue = useMemo(
+    () => outstandingDues.reduce((sum, row) => sum + row.overdue, 0),
+    [outstandingDues],
+  );
+  const studentsWithOverdue = useMemo(
+    () => outstandingDues.filter((row) => row.overdue > 0).length,
+    [outstandingDues],
+  );
+  const filteredOutstandingPending = useMemo(
     () => filteredDues.reduce((sum, row) => sum + row.pending, 0),
     [filteredDues],
   );
-  const outstandingOverdue = useMemo(
+  const filteredOutstandingOverdue = useMemo(
     () => filteredDues.reduce((sum, row) => sum + row.overdue, 0),
-    [filteredDues],
-  );
-  const studentsWithOverdue = useMemo(
-    () => filteredDues.filter((row) => row.overdue > 0).length,
     [filteredDues],
   );
 
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
-    for (const p of filteredCollections) {
+    for (const p of feeReceipts) {
       map.set(p.cat, (map.get(p.cat) ?? 0) + p.amount);
     }
     return Array.from(map.entries())
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value);
-  }, [filteredCollections]);
+  }, [feeReceipts]);
 
   const collectionRows = filteredCollections.map((p) => [
     p.id,
@@ -1861,7 +1984,7 @@ export function FeesReport() {
   const outstandingRows = filteredDues.map((row) => [
     row.student.id,
     row.student.name,
-    row.student.cls,
+    resolveReportClassLabel(row.student.cls, classes),
     row.student.guardian,
     formatMoney(row.pending),
     formatMoney(row.overdue),
@@ -1880,30 +2003,39 @@ export function FeesReport() {
     setDuesClass("all");
   };
 
-  const [exportFormat, setExportFormat] = useState<FeesExportFormat | null>(null);
+  const [classSheetOpen, setClassSheetOpen] = useState(false);
 
   const sheetStudents = useMemo(() => {
     const q = duesQuery.trim().toLowerCase();
     return studentsWithLiveDues.filter((student) => {
-      if (duesClass !== "all" && student.cls !== duesClass) return false;
+      if (duesClass !== "all" && !studentClassMatchesFilter(student.cls, duesClass, classes)) {
+        return false;
+      }
       if (!q) return true;
-      return [student.id, student.name, student.cls, student.guardian]
+      if (classLabelMatchesQuery(student.cls, q, classes)) return true;
+      return [
+        student.id,
+        student.name,
+        student.cls,
+        resolveReportClassLabel(student.cls, classes),
+        student.guardian,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [studentsWithLiveDues, duesClass, duesQuery]);
+  }, [studentsWithLiveDues, duesClass, duesQuery, classes]);
 
   const exportClasses = useMemo(() => {
     const counts = new Map<string, number>();
     for (const student of sheetStudents) {
-      const name = exportClassName(student.cls);
+      const name = exportClassName(resolveReportClassLabel(student.cls, classes));
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return [...counts.entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
-  }, [sheetStudents]);
+  }, [sheetStudents, classes]);
 
   const catalogFor = useCallback(
     (classNames: string[]) =>
@@ -1915,7 +2047,9 @@ export function FeesReport() {
     (columns: Parameters<typeof countFeeSheetPayments>[0]["columns"], classNames: string[]) => {
       const allowed = new Set(classNames);
       return countFeeSheetPayments({
-        students: sheetStudents.filter((student) => allowed.has(exportClassName(student.cls))),
+        students: sheetStudents.filter((student) =>
+          allowed.has(exportClassName(resolveReportClassLabel(student.cls, classes))),
+        ),
         columns,
         payments,
         classes,
@@ -1937,9 +2071,11 @@ export function FeesReport() {
     ],
   );
 
-  const runClassSheetExport = (format: FeesExportFormat, choice: FeesExportChoice) => {
+  const runClassSheetExport = async (format: FeesExportFormat, choice: FeesExportChoice) => {
     const allowed = new Set(choice.classes);
-    const students = sheetStudents.filter((student) => allowed.has(exportClassName(student.cls)));
+    const students = sheetStudents.filter((student) =>
+      allowed.has(exportClassName(resolveReportClassLabel(student.cls, classes))),
+    );
     if (!students.length) {
       toast.error("Nothing to export · no students in the chosen classes");
       return;
@@ -2006,7 +2142,12 @@ export function FeesReport() {
           ],
     );
     const selectedTotal = rows.reduce((sum, row) => sum + row.total, 0);
-    const filename = reportDownloadName("fees-report", format === "csv" ? "csv" : "pdf", schoolName, academicYear);
+    const filename = reportDownloadName(
+      "class-fee-sheet",
+      format === "csv" ? "csv" : "pdf",
+      schoolName,
+      academicYear,
+    );
 
     if (format === "csv") {
       downloadCsv(filename, headers, sheetRows);
@@ -2014,40 +2155,278 @@ export function FeesReport() {
       return;
     }
 
-    downloadTablePdf({
-      filename,
-      title: "Class fee sheet",
-      subtitle: `${schoolName} · ${academicYear} · ${classScope} · ${paymentLabel} · ${scope}${
-        detailed ? ` · Amounts in ${pdfCurrencyPrefix()}` : ""
-      }`,
-      headers: pdfHeaders,
-      rows: pdfRows,
-      summaryItems: [
-        { label: "Students", value: String(rows.length) },
-        { label: "Outstanding", value: formatMoneyPdf(selectedTotal) },
-      ],
-      emptyMessage: "No students in this class filter",
-      landscape: choice.landscape ?? true,
-      action: format === "print" ? "print" : undefined,
+    try {
+      await downloadTablePdf({
+        filename,
+        title: "Class fee sheet",
+        subtitle: `${schoolName} · ${academicYear} · ${classScope} · ${paymentLabel} · ${scope}${
+          detailed ? ` · Amounts in ${pdfCurrencyPrefix()}` : ""
+        }`,
+        headers: pdfHeaders,
+        rows: pdfRows,
+        summaryItems: [
+          { label: "Students", value: String(rows.length) },
+          { label: "Outstanding", value: formatMoneyPdf(selectedTotal) },
+        ],
+        emptyMessage: "No students in this class filter",
+        landscape: choice.landscape ?? true,
+        action: format === "print" ? "print" : undefined,
+        palette: FEEZO_REPORT_PALETTE,
+        branding: reportBranding,
+        schoolName,
+      });
+      toast.success(format === "print" ? "Print dialog opened" : "Class fee sheet downloaded");
+    } catch {
+      toast.error(
+        format === "print" ? "Could not open the print dialog" : "Could not export the class fee sheet",
+      );
+    }
+  };
+
+  const feesReportHasRows = filteredDues.length > 0 || filteredCollections.length > 0;
+
+  const feesReportFilterNote = () => {
+    const bits: string[] = [];
+    if (duesClass !== "all") bits.push(`Dues class: ${classLabelForExport(duesClass)}`);
+    if (duesQuery.trim()) bits.push(`Dues search: ${duesQuery.trim()}`);
+    if (collectionClass !== "all") bits.push(`Collections class: ${classLabelForExport(collectionClass)}`);
+    if (collectionCategory !== "all") bits.push(`Category: ${collectionCategory}`);
+    if (collectionMode !== "all") bits.push(`Mode: ${collectionMode}`);
+    if (collectionQuery.trim()) bits.push(`Collections search: ${collectionQuery.trim()}`);
+    return bits.length ? ` · ${bits.join(" · ")}` : "";
+  };
+
+  const feesReportSubtitle = () => `${schoolName} · ${academicYear}${feesReportFilterNote()}`;
+
+  const collectionsFilterNote = () => {
+    const bits: string[] = [];
+    if (collectionClass !== "all") bits.push(`Class: ${classLabelForExport(collectionClass)}`);
+    if (collectionCategory !== "all") bits.push(`Category: ${collectionCategory}`);
+    if (collectionMode !== "all") bits.push(`Mode: ${collectionMode}`);
+    if (collectionQuery.trim()) bits.push(`Search: ${collectionQuery.trim()}`);
+    return bits.length ? ` · ${bits.join(" · ")}` : "";
+  };
+
+  const collectionsSubtitle = () => `${schoolName} · ${academicYear}${collectionsFilterNote()}`;
+
+  const duesCsvHeaders = ["ID", "Student", "Class", "Guardian", "Due", "Overdue", "Total"];
+  const collectionCsvHeaders = [
+    "Receipt",
+    "Student",
+    "Class",
+    "Category",
+    "Period",
+    "Mode",
+    "Amount",
+    "Time",
+  ];
+  const duesPdfHeaders = [
+    "ID",
+    "Student",
+    "Class",
+    "Guardian",
+    moneyColumnLabel("Due", { pdf: true }),
+    moneyColumnLabel("Overdue", { pdf: true }),
+    moneyColumnLabel("Total", { pdf: true }),
+  ];
+  const collectionPdfHeaders = [
+    "Receipt",
+    "Student",
+    "Class",
+    "Category",
+    "Period",
+    "Mode",
+    moneyColumnLabel("Amount", { pdf: true }),
+    "Time",
+  ];
+
+  const duesCsvRows = () =>
+    filteredDues.map((row) => [
+      row.student.id,
+      row.student.name,
+      resolveReportClassLabel(row.student.cls, classes),
+      row.student.guardian,
+      row.pending,
+      row.overdue,
+      row.total,
+    ]);
+
+  const collectionCsvRows = () =>
+    filteredCollections.map((p) => [
+      p.id,
+      p.name,
+      p.resolvedClass,
+      p.cat,
+      resolvePaymentFeePeriod(p) ?? "—",
+      p.mode,
+      p.amount,
+      formatEventDateTime(p.time),
+    ]);
+
+  const duesPdfRows = () =>
+    filteredDues.map((row) => [
+      row.student.id,
+      truncatePdfCell(row.student.name, 36),
+      resolveReportClassLabel(row.student.cls, classes),
+      truncatePdfCell(row.student.guardian, 28),
+      formatAmount(row.pending),
+      formatAmount(row.overdue),
+      formatAmount(row.total),
+    ]);
+
+  const collectionPdfRows = () =>
+    filteredCollections.map((p) => [
+      p.id,
+      truncatePdfCell(p.name, 32),
+      p.resolvedClass,
+      truncatePdfCell(p.cat, 24),
+      resolvePaymentFeePeriod(p) ?? "—",
+      p.mode,
+      formatAmount(p.amount),
+      formatEventDateTime(p.time),
+    ]);
+
+  const feesReportPdfSummary = () => [
+    { label: "Fees Collected", value: formatMoneyPdf(collected) },
+    { label: "Due", value: formatMoneyPdf(outstandingPending) },
+    { label: "Overdue", value: formatMoneyPdf(outstandingOverdue) },
+    { label: "Students Overdue", value: String(studentsWithOverdue) },
+  ];
+
+  const ensureFeesReportRows = () => {
+    if (feesReportHasRows) return true;
+    toast.error("Nothing to export · no dues or collections match the current filters");
+    return false;
+  };
+
+  const handleFeesCsv = () => {
+    if (!ensureFeesReportRows()) return;
+    downloadCsvSections(reportDownloadName("fees-report", "csv", schoolName, academicYear), [
+      {
+        title: "Fees Report",
+        headers: ["Metric", "Value"],
+        rows: [
+          ["School", schoolName],
+          ["Academic year", academicYear],
+          ["Fees Collected", collected],
+          ["Due", outstandingPending],
+          ["Overdue", outstandingOverdue],
+          ["Students Overdue", studentsWithOverdue],
+        ],
+      },
+      {
+        title: "Outstanding Dues",
+        headers: duesCsvHeaders,
+        rows: duesCsvRows(),
+      },
+      {
+        title: "Fee Collections",
+        headers: collectionCsvHeaders,
+        rows: collectionCsvRows(),
+      },
+    ]);
+    toast.success("Fees Report exported", {
+      description: "Outstanding Dues and Fee Collections",
     });
-    toast.success(format === "print" ? "Print dialog opened" : "Class fee sheet downloaded");
+  };
+
+  const emitFeesReportPdf = async (landscape: boolean, action?: "print") => {
+    if (!ensureFeesReportRows()) return;
+    try {
+      await downloadTablePdf({
+        filename: reportDownloadName("fees-report", "pdf", schoolName, academicYear),
+        title: "Fees Report",
+        subtitle: feesReportSubtitle(),
+        tableTitle: "Outstanding Dues",
+        headers: duesPdfHeaders,
+        rows: duesPdfRows(),
+        summaryItems: feesReportPdfSummary(),
+        summaryPlacement: "before",
+        emptyMessage: "No students with an open balance",
+        landscape,
+        appendTables: [
+          {
+            title: "Fee Collections",
+            headers: collectionPdfHeaders,
+            rows: collectionPdfRows(),
+            emptyMessage: "No fee receipts match this filter",
+          },
+        ],
+        action,
+        palette: FEEZO_REPORT_PALETTE,
+        branding: reportBranding,
+        schoolName,
+      });
+      toast.success(action === "print" ? "Print dialog opened" : "Fees Report PDF downloaded");
+    } catch {
+      toast.error(
+        action === "print" ? "Could not open the print dialog" : "Could not export the Fees Report",
+      );
+    }
+  };
+
+  const ensureCollectionsRows = () => {
+    if (filteredCollections.length > 0) return true;
+    toast.error(
+      feeReceipts.length === 0
+        ? "Nothing to export · no student fee receipts recorded yet"
+        : "Nothing to export · no collections match the current filters",
+    );
+    return false;
+  };
+
+  const handleCollectionsCsv = () => {
+    if (!ensureCollectionsRows()) return;
+    downloadCsv(
+      reportDownloadName("fee-collections", "csv", schoolName, academicYear),
+      collectionCsvHeaders,
+      collectionCsvRows(),
+    );
+    toast.success("Fee Collections exported", {
+      description: `${filteredCollections.length} receipt${filteredCollections.length === 1 ? "" : "s"}`,
+    });
+  };
+
+  const emitCollectionsPdf = async (landscape: boolean, action?: "print") => {
+    if (!ensureCollectionsRows()) return;
+    try {
+      await downloadTablePdf({
+        filename: reportDownloadName("fee-collections", "pdf", schoolName, academicYear),
+        title: "Fee Collections",
+        subtitle: collectionsSubtitle(),
+        headers: collectionPdfHeaders,
+        rows: collectionPdfRows(),
+        summaryItems: [
+          { label: "Receipts", value: String(filteredCollections.length) },
+          { label: "Amount", value: formatMoneyPdf(filteredCollected) },
+        ],
+        summaryPlacement: "before",
+        emptyMessage: "No fee receipts match this filter",
+        landscape,
+        action,
+        palette: FEEZO_REPORT_PALETTE,
+        branding: reportBranding,
+        schoolName,
+      });
+      toast.success(action === "print" ? "Print dialog opened" : "Fee Collections PDF downloaded");
+    } catch {
+      toast.error(
+        action === "print" ? "Could not open the print dialog" : "Could not export Fee Collections",
+      );
+    }
   };
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <FeesReportExportDialog
-        open={exportFormat !== null}
-        format={exportFormat}
+        open={classSheetOpen}
         classes={exportClasses}
         catalogFor={catalogFor}
         paymentCounts={paymentCounts}
-        onOpenChange={(next) => {
-          if (!next) setExportFormat(null);
-        }}
-        onConfirm={(choice) => {
-          const format = exportFormat;
-          setExportFormat(null);
-          if (format) runClassSheetExport(format, choice);
+        onOpenChange={setClassSheetOpen}
+        onConfirm={(choice, format) => {
+          setClassSheetOpen(false);
+          void runClassSheetExport(format, choice);
         }}
       />
       <OrganicCard tone="white" cornerSide="tr" padded className="shrink-0">
@@ -2058,30 +2437,23 @@ export function FeesReport() {
               Student fee collections and outstanding dues · {academicYear}
             </p>
           </div>
-          <div className="grid w-full shrink-0 grid-cols-3 gap-1.5 sm:gap-2 lg:w-auto lg:min-w-[260px]">
+          <div className="flex w-full shrink-0 flex-col gap-2 lg:w-auto lg:min-w-[260px]">
+            <ExportActions
+              onCsv={handleFeesCsv}
+              onPdf={(landscape) => emitFeesReportPdf(landscape)}
+              onPrint={(landscape) => emitFeesReportPdf(landscape, "print")}
+              confirmTitle="Fees Report"
+            />
             <button
               type="button"
-              onClick={() => setExportFormat("csv")}
-              className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 py-1.5 text-[10.5px] font-medium text-black transition-colors hover:bg-[#F4F4F5] dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:gap-1.5 sm:px-3 sm:text-[12px]"
+              onClick={() => {
+                void refreshSessionPdfCredit();
+                setClassSheetOpen(true);
+              }}
+              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white px-3 py-1.5 text-[10.5px] font-medium text-black transition-colors hover:bg-[#F4F4F5] dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:text-[12px]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Export CSV</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setExportFormat("pdf")}
-              className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full bg-[#0F766E] px-2 py-1.5 text-[10.5px] font-semibold text-white transition-colors hover:bg-[#0D9488] sm:gap-1.5 sm:px-3 sm:text-[12px]"
-            >
-              <Download className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Export PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setExportFormat("print")}
-              className="inline-flex min-h-10 min-w-0 w-full items-center justify-center gap-1 rounded-full border border-[#E5E5E5] bg-white px-2 py-1.5 text-[10.5px] font-medium text-black transition-colors hover:bg-[#F4F4F5] dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:gap-1.5 sm:px-3 sm:text-[12px]"
-            >
-              <Printer className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Print PDF</span>
+              Class fee sheet
             </button>
           </div>
         </div>
@@ -2106,10 +2478,10 @@ export function FeesReport() {
             <p className="mt-1 text-[12px] text-black/55">
               {filteredDues.length} of {overdueStudents.length} student
               {overdueStudents.length === 1 ? "" : "s"} with open balance
-              {outstandingOverdue > 0
-                ? ` · ${formatMoney(outstandingPending)} due · ${formatMoney(outstandingOverdue)} overdue`
-                : outstandingPending > 0
-                  ? ` · ${formatMoney(outstandingPending)} due`
+              {filteredOutstandingOverdue > 0
+                ? ` · ${formatMoney(filteredOutstandingPending)} due · ${formatMoney(filteredOutstandingOverdue)} overdue`
+                : filteredOutstandingPending > 0
+                  ? ` · ${formatMoney(filteredOutstandingPending)} due`
                   : ""}
             </p>
           </div>
@@ -2158,26 +2530,39 @@ export function FeesReport() {
       </OrganicCard>
 
       <OrganicCard tone="white" cornerSide="bl" padded className="w-full">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <div className="text-title text-slate-900 dark:text-zinc-50">Fee Collections</div>
-            <p className="mt-1 text-[12px] text-black/55">
-              {filteredCollections.length} of {feeReceipts.length} receipt
-              {feeReceipts.length === 1 ? "" : "s"}
-            </p>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <div className="text-title text-slate-900 dark:text-zinc-50">Fee Collections</div>
+                <p className="mt-1 text-[12px] text-black/55">
+                  {filteredCollections.length} of {feeReceipts.length} receipt
+                  {feeReceipts.length === 1 ? "" : "s"}
+                  {filteredCollections.length > 0 ? ` · ${formatMoney(filteredCollected)}` : ""}
+                </p>
+              </div>
+              {(collectionQuery ||
+                collectionCategory !== "all" ||
+                collectionMode !== "all" ||
+                collectionClass !== "all") && (
+                <button
+                  type="button"
+                  onClick={clearCollectionFilters}
+                  className="shrink-0 text-[11px] font-semibold text-[#0F766E] hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
-          {(collectionQuery ||
-            collectionCategory !== "all" ||
-            collectionMode !== "all" ||
-            collectionClass !== "all") && (
-            <button
-              type="button"
-              onClick={clearCollectionFilters}
-              className="shrink-0 text-[11px] font-semibold text-[#0F766E] hover:underline"
-            >
-              Clear filters
-            </button>
-          )}
+          <div className="w-full shrink-0 lg:w-auto lg:min-w-[260px]">
+            <ExportActions
+              onCsv={handleCollectionsCsv}
+              onPdf={(landscape) => emitCollectionsPdf(landscape)}
+              onPrint={(landscape) => emitCollectionsPdf(landscape, "print")}
+              confirmTitle="Fee Collections"
+            />
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -2292,6 +2677,8 @@ export function ConcessionReport() {
         row.covers,
         String(row.standardTotal),
         String(row.concessionTotal),
+        String(row.otherFees),
+        String(row.standardOther),
         String(row.relief),
       ]
         .join(" ")
@@ -2307,6 +2694,7 @@ export function ConcessionReport() {
     let tuitionCount = 0;
     let vehicleCount = 0;
     let otherCount = 0;
+    let missingReasonCount = 0;
     for (const row of filtered) {
       standardTotal += row.standardTotal;
       concessionTotal += row.concessionTotal;
@@ -2314,6 +2702,7 @@ export function ConcessionReport() {
       if (row.coversTuition) tuitionCount += 1;
       if (row.coversVehicle) vehicleCount += 1;
       if (row.coversOther) otherCount += 1;
+      if (isMissingConcessionReason(row.reason)) missingReasonCount += 1;
     }
     return {
       students: filtered.length,
@@ -2323,6 +2712,7 @@ export function ConcessionReport() {
       tuitionCount,
       vehicleCount,
       otherCount,
+      missingReasonCount,
     };
   }, [filtered]);
 
@@ -2330,10 +2720,18 @@ export function ConcessionReport() {
     row.studentId,
     row.name,
     row.cls,
+    row.guardian || "—",
     row.covers,
-    row.reason,
+    isMissingConcessionReason(row.reason) ? (
+      <span className="font-semibold text-amber-700 dark:text-amber-300">
+        {MISSING_CONCESSION_REASON}
+      </span>
+    ) : (
+      row.reason
+    ),
     formatMoney(row.standardTotal),
     formatMoney(row.concessionTotal),
+    formatMoney(row.otherFees),
     formatMoney(row.relief),
   ]);
 
@@ -2360,6 +2758,7 @@ export function ConcessionReport() {
         "Tuition Concession",
         "Vehicle Standard",
         "Vehicle Concession",
+        "Other Standard",
         "Other Fees",
       ],
       filtered.map((row) => [
@@ -2368,7 +2767,7 @@ export function ConcessionReport() {
         row.cls,
         row.guardian,
         row.covers,
-        row.reason === "—" ? "" : row.reason,
+        row.reason,
         row.standardTotal,
         row.concessionTotal,
         row.relief,
@@ -2376,6 +2775,7 @@ export function ConcessionReport() {
         row.concessionTuition,
         row.standardVehicle,
         row.concessionVehicle,
+        row.standardOther,
         row.otherFees,
       ]),
     );
@@ -2385,12 +2785,14 @@ export function ConcessionReport() {
   const pdfRows = () =>
     filtered.map((row) => [
       row.studentId,
-      truncatePdfCell(row.name, 40),
+      truncatePdfCell(row.name, 36),
       row.cls,
+      truncatePdfCell(row.guardian, 28),
       truncatePdfCell(row.covers, 28),
       truncatePdfCell(row.reason, 32),
       formatAmount(row.standardTotal),
       formatAmount(row.concessionTotal),
+      formatAmount(row.otherFees),
       formatAmount(row.relief),
     ]);
 
@@ -2405,10 +2807,12 @@ export function ConcessionReport() {
     "ID",
     "Student",
     "Class",
+    "Guardian",
     "Covers",
     "Reason",
     moneyColumnLabel("Standard", { pdf: true }),
     moneyColumnLabel("Concession", { pdf: true }),
+    moneyColumnLabel("Other", { pdf: true }),
     moneyColumnLabel("Relief", { pdf: true }),
   ] as const;
 
@@ -2420,7 +2824,7 @@ export function ConcessionReport() {
       headers: [...pdfHeaders],
       rows: pdfRows(),
       summaryItems: pdfSummary(),
-      emptyMessage: "No students on fee concession",
+      emptyMessage: "No students on fee waiver",
       landscape,
     });
     toast.success("Concession report PDF downloaded");
@@ -2434,7 +2838,7 @@ export function ConcessionReport() {
       headers: [...pdfHeaders],
       rows: pdfRows(),
       summaryItems: pdfSummary(),
-      emptyMessage: "No students on fee concession",
+      emptyMessage: "No students on fee waiver",
       landscape,
       action: "print",
     });
@@ -2482,6 +2886,11 @@ export function ConcessionReport() {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium dark:bg-zinc-800">
             Other · {totals.otherCount}
           </span>
+          {totals.missingReasonCount > 0 ? (
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              {MISSING_CONCESSION_REASON} · {totals.missingReasonCount}
+            </span>
+          ) : null}
         </div>
       </OrganicCard>
 
@@ -2491,7 +2900,7 @@ export function ConcessionReport() {
             <div className="text-title text-slate-900 dark:text-zinc-50">Concession Register</div>
             <p className="mt-1 text-[12px] text-black/55">
               {filtered.length} of {allRows.length} student
-              {allRows.length === 1 ? "" : "s"} · standard schedule compared with concession rates
+              {allRows.length === 1 ? "" : "s"} · standard and concession compare the same heads · other fees listed separately
             </p>
           </div>
           {(query || classFilter !== "all" || coverFilter !== "all") && (
@@ -2510,7 +2919,7 @@ export function ConcessionReport() {
             <ReportSearchInput
               value={query}
               onChange={setQuery}
-              placeholder="Search student, class, reason, covers…"
+              placeholder="Search student, class, guardian, reason, covers…"
             />
           </div>
           <ReportFilterSelect
@@ -2530,7 +2939,7 @@ export function ConcessionReport() {
               <SelectItem value="all">All heads</SelectItem>
               <SelectItem value="tuition">Tuition</SelectItem>
               <SelectItem value="vehicle">Vehicle</SelectItem>
-              <SelectItem value="other">Other fees</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -2538,7 +2947,7 @@ export function ConcessionReport() {
         {tableRows.length === 0 ? (
           <div className="mt-4 rounded-lg border border-dashed border-black/15 px-4 py-8 text-center text-[12px] text-black/55">
             {allRows.length === 0
-              ? "No students currently have a fee concession"
+              ? "No students currently have a fee waiver"
               : "No concessions match your search or filters"}
           </div>
         ) : (
@@ -2547,15 +2956,17 @@ export function ConcessionReport() {
               "ID",
               "Student",
               "Class",
+              "Guardian",
               "Covers",
               "Reason",
               "Standard",
               "Concession",
+              "Other",
               "Relief",
             ]}
             rows={tableRows}
             compact
-            className="[&_table]:min-w-[720px]"
+            className="[&_table]:min-w-[920px]"
           />
         )}
       </OrganicCard>
@@ -2563,9 +2974,222 @@ export function ConcessionReport() {
   );
 }
 
+function flaggedSalaryCell(amount: number, currency?: string) {
+  if (isStaffSalaryWithinMax(amount, currency)) return formatMoney(amount, currency);
+  return (
+    <span className="inline-flex min-w-0 flex-col items-start gap-0.5 text-amber-800 dark:text-amber-200">
+      <span className="font-semibold">Flagged</span>
+      <span className="text-[11px] font-normal">{formatMoney(amount, currency)} excluded</span>
+    </span>
+  );
+}
+
+function flaggedSalaryText(amount: number, currency?: string) {
+  if (isStaffSalaryWithinMax(amount, currency)) return formatAmount(amount);
+  return `Flagged · ${formatAmount(amount)} excluded`;
+}
+
+function PayrollStatusBadge({ status }: { status: string }) {
+  if (!status || status === "—" || status === "No due") {
+    return <span className="text-black/45 dark:text-zinc-500">—</span>;
+  }
+  return (
+    <span
+      className={cn(
+        "inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold",
+        status === "Paid" &&
+          "bg-[#D1F2E1] text-[#059669] dark:bg-emerald-950/80 dark:text-emerald-300",
+        (status === "Queued" || status === "Partial") &&
+          "bg-[#FEF3C7] text-[#B45309] dark:bg-amber-950/80 dark:text-amber-300",
+        status === "Due" && "bg-[#FEE2E2] text-[#EF4444] dark:bg-red-950/80 dark:text-red-300",
+        status !== "Paid" &&
+          status !== "Queued" &&
+          status !== "Partial" &&
+          status !== "Due" &&
+          "bg-[#F4F4F5] text-black/55 dark:bg-zinc-800 dark:text-zinc-400",
+      )}
+    >
+      {status}
+    </span>
+  );
+}
+
+function PayrollRegisterTable({
+  rows,
+  totals,
+}: {
+  rows: Array<{
+    id: string;
+    name: string;
+    role: string;
+    dept: string;
+    attendance: string;
+    basic: ReactNode;
+    allowances: ReactNode;
+    gross: string;
+    payable: string;
+    status: string;
+  }>;
+  totals: {
+    label: string;
+    basic: string;
+    allowances: string;
+    gross: string;
+    payable: string;
+    settled: string;
+  };
+}) {
+  const moneyCols = new Set([5, 6, 7, 8]);
+
+  return (
+    <>
+      <div data-payroll-register-cards className="space-y-2.5 md:hidden">
+        {rows.map((row) => (
+          <article
+            key={row.id}
+            className="rounded-2xl border border-[#EFEFEF] bg-[#FAFAFA] p-3.5 dark:border-white/10 dark:bg-zinc-900/50"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-semibold text-black dark:text-zinc-100">
+                  {row.name}
+                </div>
+                <p className="mt-1 truncate text-[12px] text-black/55 dark:text-zinc-400">
+                  {row.id} · {row.role} · {row.dept}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="font-mono text-[13px] font-semibold text-black dark:text-zinc-100">
+                  {row.payable}
+                </div>
+                <div className="mt-1">
+                  <PayrollStatusBadge status={row.status} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#EFEFEF] pt-3 dark:border-white/10">
+              {[
+                ["Attendance", row.attendance],
+                ["Basic", row.basic],
+                ["Allowances", row.allowances],
+                ["Gross", row.gross],
+              ].map(([label, value]) => (
+                <div
+                  key={String(label)}
+                  className="rounded-xl bg-white px-2.5 py-2 ring-1 ring-black/5 dark:bg-zinc-800 dark:ring-white/10"
+                >
+                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-black/40 dark:text-zinc-500">
+                    {label}
+                  </div>
+                  <div className="mt-0.5 truncate text-[12.5px] font-medium text-black dark:text-zinc-100">
+                    {value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+        ))}
+        <div className="rounded-2xl border border-[#E5E5E5] bg-white px-3.5 py-3 text-[12px] font-semibold text-black dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100">
+          {totals.label} · Basic {totals.basic} · Allowances {totals.allowances} · Gross{" "}
+          {totals.gross} · Payable {totals.payable} · Settled {totals.settled}
+        </div>
+      </div>
+
+      <div
+        data-payroll-register-table
+        className="mobile-scrollbar-none hidden h-auto max-h-none min-h-min w-full shrink-0 overflow-x-auto overflow-y-visible rounded-lg border border-[#E5E5E5] md:block dark:border-white/10"
+      >
+        <table className="h-auto w-full min-w-[960px] border-collapse text-left text-[12.5px]">
+          <thead>
+            <tr className="border-b border-[#E5E5E5] bg-[#F4F4F5] dark:border-white/10 dark:bg-zinc-800/80">
+              {[
+                "ID",
+                "Name",
+                "Role",
+                "Dept",
+                "Attn",
+                "Basic",
+                "Allowances",
+                "Gross",
+                "Payable",
+                "Status",
+              ].map((header, index) => (
+                <th
+                  key={header}
+                  className={cn(
+                    "whitespace-nowrap px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300",
+                    moneyCols.has(index) && "text-right",
+                  )}
+                >
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.id}
+                className="border-b border-[#F0F0F0] last:border-0 dark:border-white/5"
+              >
+                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-black/80 dark:text-zinc-200">
+                  {row.id}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 font-medium text-black dark:text-zinc-100">
+                  {row.name}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-black/80 dark:text-zinc-200">
+                  {row.role}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-black/80 dark:text-zinc-200">
+                  {row.dept}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-black/80 dark:text-zinc-200">
+                  {row.attendance}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-black dark:text-zinc-100">
+                  {row.basic}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-black dark:text-zinc-100">
+                  {row.allowances}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-black dark:text-zinc-100">
+                  {row.gross}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold text-black dark:text-zinc-100">
+                  {row.payable}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5">
+                  <PayrollStatusBadge status={row.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-[#E5E5E5] bg-[#FAFAFA] text-[12px] font-semibold text-black dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100">
+              <td className="px-3 py-3" colSpan={5}>
+                {totals.label} · Settled {totals.settled}
+              </td>
+              <td className="whitespace-nowrap px-3 py-3 text-right font-mono">{totals.basic}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-right font-mono">
+                {totals.allowances}
+              </td>
+              <td className="whitespace-nowrap px-3 py-3 text-right font-mono">{totals.gross}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-right font-mono">{totals.payable}</td>
+              <td className="px-3 py-3" />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </>
+  );
+}
+
 export function SalaryReport() {
-  const { staff, setStaff, academicYear, schoolDetails } = useTenantStore();
+  const { staff, setStaff, academicYear, schoolDetails, activeDepartments, activeRoles } =
+    useTenantStore();
   const { disbursements } = useDisbursements();
+  const currency = useOrgCurrency();
   const schoolName = schoolDetails.name || "School";
   const [payrollMonth, setPayrollMonth] = useState(currentPayrollMonth);
   const [payrollPdfMode, setPayrollPdfMode] = useState<"pdf" | "print" | null>(null);
@@ -2613,21 +3237,27 @@ export function SalaryReport() {
     });
   }, [disbursements, setStaff]);
 
+  const monthStaff = useMemo(() => staff.filter((s) => !isRecordDeleted(s.deletedAt)), [staff]);
   const departmentOptions = useMemo(
-    () => Array.from(new Set(staff.map((s) => s.dept))).sort(),
-    [staff],
+    () => staffDepartmentFilterOptions(activeDepartments, monthStaff),
+    [activeDepartments, monthStaff],
   );
-  const roleOptions = useMemo(() => Array.from(new Set(staff.map((s) => s.role))).sort(), [staff]);
+  const roleOptions = useMemo(
+    () => staffRoleFilterOptions(activeRoles, monthStaff),
+    [activeRoles, monthStaff],
+  );
+
+  const payrollFiltersActive =
+    Boolean(query.trim()) || department !== "all" || role !== "all" || status !== "active";
 
   const filteredStaff = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return [...staff]
-      .filter((s) => !isRecordDeleted(s.deletedAt))
+    return [...monthStaff]
       .filter((s) => {
         if (status === "active" && !s.active) return false;
         if (status === "inactive" && s.active) return false;
-        if (department !== "all" && s.dept !== department) return false;
-        if (role !== "all" && s.role !== role) return false;
+        if (!staffDeptMatchesFilter(s.dept, department)) return false;
+        if (!staffRoleMatchesFilter(s.role, role)) return false;
         if (!q) return true;
         const pay = staffPayableSalary(s, payrollMonth);
         const haystack = [
@@ -2645,7 +3275,20 @@ export function SalaryReport() {
         return haystack.includes(q);
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [staff, query, department, role, status, payrollMonth]);
+  }, [monthStaff, query, department, role, status, payrollMonth]);
+
+  const monthPayrollRows = useMemo(
+    () =>
+      monthStaff.map((s) => {
+        const pay = staffPayableSalary(s, payrollMonth);
+        return {
+          staff: s,
+          gross: pay.gross,
+          payable: pay.payable,
+        };
+      }),
+    [monthStaff, payrollMonth],
+  );
 
   const payrollRows = useMemo(
     () =>
@@ -2668,15 +3311,24 @@ export function SalaryReport() {
     [filteredStaff, payrollMonth],
   );
 
-  const totalBasic = payrollRows.reduce((sum, row) => sum + row.staff.basicSalary, 0);
-  const totalAllowances = payrollRows.reduce((sum, row) => sum + row.staff.additionalAllowances, 0);
+  const totalBasic = payrollRows.reduce(
+    (sum, row) => sum + payrollSafeSalaryAmount(row.staff.basicSalary, currency),
+    0,
+  );
+  const totalAllowances = payrollRows.reduce(
+    (sum, row) => sum + payrollSafeSalaryAmount(row.staff.additionalAllowances, currency),
+    0,
+  );
   const totalGross = payrollRows.reduce((sum, row) => sum + row.gross, 0);
   const totalPayable = payrollRows.reduce((sum, row) => sum + row.payable, 0);
+  const overflowStaff = monthStaff.filter((s) => staffPayrollSalaryParts(s, currency).overflow);
+  const salaryMaxLabel = formatMoney(staffSalaryLimits(currency).max, currency);
+  const monthGross = monthPayrollRows.reduce((sum, row) => sum + row.gross, 0);
+  const monthPayable = monthPayrollRows.reduce((sum, row) => sum + row.payable, 0);
 
-  /** Staff still owed for the selected month (excludes months covered by salary history). */
+  /** Unpaid staff for the selected month, using the same Payroll Register filters. */
   const salaryPayables = useMemo(() => {
-    return staff
-      .filter((s) => !isRecordDeleted(s.deletedAt) && s.active)
+    return filteredStaff
       .map((s) => {
         const pay = staffPayableSalary(s, payrollMonth);
         const paid = salaryPaidAmountForMonth(s.salaryHistory, payrollMonth);
@@ -2689,7 +3341,7 @@ export function SalaryReport() {
       })
       .filter((row) => row.amount > 0)
       .sort((a, b) => a.payee.localeCompare(b.payee));
-  }, [staff, payrollMonth]);
+  }, [filteredStaff, payrollMonth]);
 
   const filteredPayables = useMemo(() => {
     const q = payableQuery.trim().toLowerCase();
@@ -2704,7 +3356,7 @@ export function SalaryReport() {
 
   const salaryPayableAmount = filteredPayables.reduce((sum, item) => sum + item.amount, 0);
 
-  const recentSalaryHistory = useMemo(() => {
+  const monthSalaryHistory = useMemo(() => {
     const rows: Array<{
       id: string;
       staffId: string;
@@ -2719,12 +3371,14 @@ export function SalaryReport() {
     for (const member of staff) {
       if (isRecordDeleted(member.deletedAt)) continue;
       for (const entry of member.salaryHistory ?? []) {
+        const month = salaryHistoryPayrollMonth(entry);
+        if (month !== payrollMonth) continue;
         rows.push({
           id: entry.id,
           staffId: member.id,
           staffName: member.name,
           paidAt: entry.paidAt,
-          month: salaryHistoryPayrollMonth(entry),
+          month,
           description: entry.description,
           mode: entry.mode,
           amount: entry.amount,
@@ -2732,10 +3386,10 @@ export function SalaryReport() {
         });
       }
     }
-    return rows.sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt))).slice(0, 24);
-  }, [staff]);
+    return rows.sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)));
+  }, [staff, payrollMonth]);
 
-  const historyPaidTotal = recentSalaryHistory.reduce((sum, row) => sum + row.amount, 0);
+  const historyPaidTotal = monthSalaryHistory.reduce((sum, row) => sum + row.amount, 0);
 
   const paidThisMonthCount = useMemo(
     () =>
@@ -2746,24 +3400,33 @@ export function SalaryReport() {
     [filteredStaff, payrollMonth],
   );
 
-  const tableRows = payrollRows.map(({ staff: s, gross, payable, attendanceLabel }) => {
+  const monthSettledCount = useMemo(
+    () =>
+      monthStaff.filter((s) => {
+        const pay = staffPayableSalary(s, payrollMonth);
+        return isSalaryMonthSettled(s.salaryHistory, payrollMonth, pay.payable);
+      }).length,
+    [monthStaff, payrollMonth],
+  );
+
+  const payrollTableRows = payrollRows.map(({ staff: s, gross, payable, attendanceLabel }) => {
     const monthStatus = staffPayrollMonthStatus(s, payrollMonth);
-    return [
-      s.id,
-      s.name,
-      s.role,
-      s.dept,
-      attendanceLabel,
-      formatMoney(s.basicSalary),
-      formatMoney(s.additionalAllowances),
-      formatMoney(gross),
-      formatMoney(payable),
-      monthStatus === "No due" ? "—" : monthStatus,
-    ];
+    return {
+      id: s.id,
+      name: s.name,
+      role: s.role,
+      dept: s.dept,
+      attendance: attendanceLabel,
+      basic: flaggedSalaryCell(s.basicSalary, currency),
+      allowances: flaggedSalaryCell(s.additionalAllowances, currency),
+      gross: formatMoney(gross),
+      payable: formatMoney(payable),
+      status: monthStatus === "No due" ? "—" : monthStatus,
+    };
   });
 
   const payableRows = filteredPayables.map((item) => [item.payee, formatMoney(item.amount)]);
-  const historyRows = recentSalaryHistory.map((row) => [
+  const historyRows = monthSalaryHistory.map((row) => [
     formatEventDateTime(row.paidAt),
     row.staffName,
     row.month ? formatPayrollMonthLabel(row.month) : "—",
@@ -2887,8 +3550,8 @@ export function SalaryReport() {
         s.role,
         s.dept,
         attendanceLabel,
-        formatAmount(s.basicSalary),
-        formatAmount(s.additionalAllowances),
+        flaggedSalaryText(s.basicSalary, currency),
+        flaggedSalaryText(s.additionalAllowances, currency),
         formatAmount(gross),
         formatAmount(payable),
         monthStatus === "No due" ? "—" : monthStatus,
@@ -2896,10 +3559,10 @@ export function SalaryReport() {
     });
 
   const salaryReportPdfSummary = () => [
-    { label: "Staff Shown", value: String(filteredStaff.length) },
-    { label: "Gross Payroll", value: formatMoneyPdf(totalGross) },
-    { label: "Attendance Payable", value: formatMoneyPdf(totalPayable) },
-    { label: "Ledger Payable", value: formatMoneyPdf(salaryPayableAmount) },
+    { label: "Staff", value: String(monthStaff.length) },
+    { label: "Gross Payroll", value: formatMoneyPdf(monthGross) },
+    { label: "Attendance Payable", value: formatMoneyPdf(monthPayable) },
+    { label: "Settled", value: `${monthSettledCount}/${monthStaff.length}` },
   ];
 
   const handleCsv = () => {
@@ -2917,21 +3580,24 @@ export function SalaryReport() {
         "Payable",
         "Status",
         "Month",
+        "Salary check",
       ],
       payrollRows.map(({ staff: s, gross, payable, attendanceLabel }) => {
         const monthStatus = staffPayrollMonthStatus(s, payrollMonth);
+        const parts = staffPayrollSalaryParts(s, currency);
         return [
           s.id,
           s.name,
           s.role,
           s.dept,
           attendanceLabel,
-          s.basicSalary,
-          s.additionalAllowances,
+          parts.basic,
+          parts.allowances,
           gross,
           payable,
           monthStatus === "No due" ? "—" : monthStatus,
           payrollMonth,
+          parts.overflow ? "Flagged · amount above monthly maximum" : "OK",
         ];
       }),
     );
@@ -2972,7 +3638,7 @@ export function SalaryReport() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-4 sm:gap-5">
       <OrganicCard tone="white" cornerSide="tr" padded className="shrink-0">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
@@ -3023,7 +3689,7 @@ export function SalaryReport() {
             <ReportPdfLayoutDialog
               open={Boolean(payrollPdfMode)}
               mode={payrollPdfMode}
-              reportLabel="Salary Report"
+              reportLabel="Payroll Register"
               defaultOrientation="landscape"
               onOpenChange={(next) => {
                 if (!next) setPayrollPdfMode(null);
@@ -3039,23 +3705,36 @@ export function SalaryReport() {
         </div>
         <SummaryStrip
           items={[
-            { label: "Staff Shown", value: String(filteredStaff.length) },
-            { label: "Gross Payroll", value: formatMoney(totalGross) },
+            { label: "Staff", value: String(monthStaff.length) },
+            { label: "Gross Payroll", value: formatMoney(monthGross) },
             {
               label: "Attendance Payable",
-              value: formatMoney(totalPayable),
+              value: formatMoney(monthPayable),
               accent: true,
             },
             {
               label: "Settled",
-              value: `${paidThisMonthCount}/${filteredStaff.length}`,
+              value: `${monthSettledCount}/${monthStaff.length}`,
             },
           ]}
         />
+        {overflowStaff.length > 0 ? (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100">
+            {overflowStaff.length} staff{" "}
+            {overflowStaff.length === 1 ? "record has" : "records have"} salary amounts above the{" "}
+            {salaryMaxLabel} monthly maximum. Those amounts are flagged and excluded from Gross and
+            Payable until they are corrected on the staff profile.
+          </p>
+        ) : null}
       </OrganicCard>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-5">
-        <OrganicCard tone="white" cornerSide="tl" padded className="flex w-full min-h-0 flex-col">
+      <div className="flex flex-col gap-4 sm:gap-5">
+        <OrganicCard
+          tone="white"
+          cornerSide="tl"
+          padded
+          className="h-auto w-full shrink-0 overflow-visible"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -3065,8 +3744,8 @@ export function SalaryReport() {
                 </span>
               </div>
               <p className="mt-1 text-[12px] text-black/55">
-                {filteredStaff.length} of {staff.length} staff · salary month {payrollMonth} ·
-                payable = gross × (days present ÷ working days)
+                {filteredStaff.length} of {monthStaff.length} staff · salary month {payrollMonth} ·
+                payable = gross × ((days present + paid leave) ÷ working days)
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -3090,7 +3769,10 @@ export function SalaryReport() {
               </button>
               <button
                 type="button"
-                onClick={() => setPayrollPdfMode("print")}
+                onClick={() => {
+                  void refreshSessionPdfCredit();
+                  setPayrollPdfMode("print");
+                }}
                 aria-label="Print payroll register"
                 title="Print"
                 className={payrollRegisterActionClass}
@@ -3099,7 +3781,10 @@ export function SalaryReport() {
               </button>
               <button
                 type="button"
-                onClick={() => setPayrollPdfMode("pdf")}
+                onClick={() => {
+                  void refreshSessionPdfCredit();
+                  setPayrollPdfMode("pdf");
+                }}
                 aria-label="Download payroll register"
                 title="Download"
                 className={payrollRegisterActionClass}
@@ -3118,7 +3803,7 @@ export function SalaryReport() {
             </div>
           </div>
 
-          <div className="mt-4 -mx-1 overflow-x-auto px-1 pb-0.5">
+          <div className="mt-4 -mx-1 overflow-x-auto px-1 pb-0.5 lg:overflow-x-visible">
             <div className="flex min-w-0 flex-nowrap items-center gap-2 sm:flex-wrap lg:flex-nowrap">
               <div className="min-w-[14rem] flex-1 basis-[14rem]">
                 <ReportSearchInput
@@ -3137,7 +3822,7 @@ export function SalaryReport() {
                   className="rounded-full"
                 />
               </div>
-              <div className="w-[8.5rem] shrink-0">
+              <div className="w-[9.5rem] shrink-0">
                 <ReportFilterSelect
                   value={role}
                   onChange={setRole}
@@ -3165,37 +3850,24 @@ export function SalaryReport() {
             </div>
           </div>
 
-          <div className="mt-4 flex min-h-0 flex-1 flex-col">
-            {tableRows.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-black/15 px-4 py-8 text-center text-[12px] text-black/55">
-                {staff.length === 0
+          <div data-payroll-register-list className="mt-4 h-auto max-h-none min-h-min overflow-visible">
+            {payrollTableRows.length === 0 ? (
+              <div className="flex items-center justify-center rounded-lg border border-dashed border-black/15 px-4 py-8 text-center text-[12px] text-black/55">
+                {monthStaff.length === 0
                   ? "No staff on payroll"
                   : "No staff match your search or filters"}
               </div>
             ) : (
-              <ReportTable
-                headers={[
-                  "ID",
-                  "Name",
-                  "Role",
-                  "Dept",
-                  "Attn",
-                  "Basic",
-                  "Allowances",
-                  "Gross",
-                  "Payable",
-                  "Status",
-                ]}
-                rows={tableRows}
-                className="mt-0 min-h-0 flex-1"
-                footer={
-                  <div className="border-t border-[#E5E5E5] bg-[#FAFAFA] px-3 py-3 text-[12px] font-semibold text-black">
-                    Totals · {payrollMonthLabel} · Basic {formatMoney(totalBasic)} · Allowances{" "}
-                    {formatMoney(totalAllowances)} · Gross {formatMoney(totalGross)} · Payable{" "}
-                    {formatMoney(totalPayable)} · Settled {paidThisMonthCount}/
-                    {filteredStaff.length}
-                  </div>
-                }
+              <PayrollRegisterTable
+                rows={payrollTableRows}
+                totals={{
+                  label: `${payrollFiltersActive ? "Filtered totals" : "Totals"} · ${payrollMonthLabel}`,
+                  basic: formatMoney(totalBasic),
+                  allowances: formatMoney(totalAllowances),
+                  gross: formatMoney(totalGross),
+                  payable: formatMoney(totalPayable),
+                  settled: `${paidThisMonthCount}/${filteredStaff.length}`,
+                }}
               />
             )}
           </div>
@@ -3208,7 +3880,8 @@ export function SalaryReport() {
                 Open Salary Obligations
               </div>
               <p className="mt-1 text-[12px] text-black/55">
-                {filteredPayables.length} of {salaryPayables.length} unpaid for {payrollMonthLabel}
+                {filteredPayables.length} of {salaryPayables.length} unpaid for {payrollMonthLabel} ·
+                matching payroll register filters
                 {salaryPayableAmount > 0 ? ` · ${formatMoney(salaryPayableAmount)}` : ""}
               </p>
             </div>
@@ -3234,11 +3907,17 @@ export function SalaryReport() {
           {payableRows.length === 0 ? (
             <div className="mt-4 rounded-lg border border-dashed border-black/15 px-4 py-6 text-center text-[12px] text-black/55">
               {salaryPayables.length === 0
-                ? `No open salary obligations for ${payrollMonthLabel}`
+                ? filteredStaff.length === 0
+                  ? "No staff match the payroll register filters"
+                  : `No open salary obligations for ${payrollMonthLabel}`
                 : "No obligations match your search"}
             </div>
           ) : (
-            <ReportTable headers={["Obligation", "Amount"]} rows={payableRows} compact />
+            <ReportTable
+              headers={["Obligation", "Amount"]}
+              rows={payableRows}
+              className="w-full"
+            />
           )}
         </OrganicCard>
 
@@ -3260,7 +3939,7 @@ export function SalaryReport() {
               Salary Payment History
             </div>
             <p className="mt-1 text-[12px] text-black/55">
-              Recent disbursements across staff · {recentSalaryHistory.length} shown
+              Disbursements for {payrollMonthLabel} · {monthSalaryHistory.length} shown
               {historyPaidTotal > 0 ? ` · ${formatMoney(historyPaidTotal)} total` : ""}
             </p>
           </div>
@@ -3268,7 +3947,8 @@ export function SalaryReport() {
 
         {historyRows.length === 0 ? (
           <div className="mt-4 rounded-lg border border-dashed border-black/15 px-4 py-8 text-center text-[12px] text-black/55">
-            No salary payments recorded yet. Confirm payments from Finance → Make Payment.
+            No salary payments recorded for {payrollMonthLabel}. Confirm payments from Finance →
+            Make Payment.
           </div>
         ) : (
           <ReportTable
@@ -3290,15 +3970,58 @@ type DayBookEntry = {
   account: string;
   mode: string;
   type: "Receipt" | "Payment";
+  /** Payments keep Queued vs Cleared; receipts are always Complete. */
+  status: "Complete" | "Cleared" | "Queued";
   amount: number;
   narration?: string;
 };
+
+function dayBookTypeLabel(entry: DayBookEntry): string {
+  return entry.status === "Queued" ? "Payment · Queued" : entry.type;
+}
+
+function isDayBookCashEntry(entry: DayBookEntry): boolean {
+  return entry.status !== "Queued";
+}
+
+const DAY_BOOK_MODE_FILTERS = ["Bank", "Cash", "Both"] as const;
+type DayBookModeFilter = (typeof DAY_BOOK_MODE_FILTERS)[number];
+
+/** Map stored payment modes onto the Day Book filter buckets: Bank, Cash, Both. */
+function dayBookModeBucket(mode: string): DayBookModeFilter {
+  const value = mode.trim().toLowerCase();
+  if (value === "cash") return "Cash";
+  if (value === "both") return "Both";
+  return "Bank";
+}
+
+function DayBookTypeCell({ entry }: { entry: DayBookEntry }) {
+  if (entry.status !== "Queued") return <>{entry.type}</>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span>Payment</span>
+      <span className="rounded-full bg-black/8 px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-black/55 dark:bg-white/10 dark:text-zinc-400">
+        Queued
+      </span>
+    </span>
+  );
+}
+
+/** Cash-book reports keep receipts and payments inside the active academic year dates. */
+function financeStampInAcademicYear(time: string | undefined, academicYear: string): boolean {
+  const year = academicYear.trim();
+  if (!year || !parseAcademicYearBounds(year)) return true;
+  const parsed = parseEventDate(time);
+  if (!parsed) return false;
+  return isoDateWithinAcademicYear(toSqlDateTime(parsed).slice(0, 10), year);
+}
 
 function DayBookEntryCards({ entries, footer }: { entries: DayBookEntry[]; footer?: ReactNode }) {
   return (
     <div className="mt-4 space-y-2.5 md:hidden">
       {entries.map((entry) => {
         const isReceipt = entry.type === "Receipt";
+        const isQueued = entry.status === "Queued";
         return (
           <article
             key={`${entry.type}-${entry.id}`}
@@ -3318,6 +4041,11 @@ function DayBookEntryCards({ entries, footer }: { entries: DayBookEntry[]; foote
                   >
                     {entry.type}
                   </span>
+                  {isQueued ? (
+                    <span className="rounded-full bg-black/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-black/55 dark:bg-white/10 dark:text-zinc-400">
+                      Queued
+                    </span>
+                  ) : null}
                   <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-black/55 ring-1 ring-black/5 dark:bg-zinc-800 dark:text-zinc-400">
                     {entry.mode}
                   </span>
@@ -3329,8 +4057,11 @@ function DayBookEntryCards({ entries, footer }: { entries: DayBookEntry[]; foote
                   {entry.account}
                   {entry.time ? ` · ${entry.time}` : ""}
                 </p>
-                {entry.narration ? (
+                {entry.narration?.trim() ? (
                   <p className="mt-1 line-clamp-2 text-[11px] text-black/40 dark:text-zinc-500">
+                    <span className="font-medium text-black/50 dark:text-zinc-400">
+                      Narration ·{" "}
+                    </span>
                     {entry.narration}
                   </p>
                 ) : null}
@@ -3338,11 +4069,20 @@ function DayBookEntryCards({ entries, footer }: { entries: DayBookEntry[]; foote
               <div
                 className={cn(
                   "shrink-0 text-right font-mono text-[13px] font-semibold",
-                  isReceipt ? "text-[#0F766E]" : "text-[#C2410C]",
+                  isReceipt
+                    ? "text-[#0F766E]"
+                    : isQueued
+                      ? "text-black/45 dark:text-zinc-400"
+                      : "text-[#C2410C]",
                 )}
               >
                 {isReceipt ? "+" : "−"}
                 {formatMoney(entry.amount)}
+                {isQueued ? (
+                  <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-black/40">
+                    Held
+                  </div>
+                ) : null}
               </div>
             </div>
           </article>
@@ -3369,20 +4109,23 @@ export function DayBookReport() {
   const [mode, setMode] = useState("all");
 
   const entries = useMemo<DayBookEntry[]>(() => {
-    const receipts: DayBookEntry[] = payments.map((p) => ({
-      id: p.id,
-      time: formatEventDateTime(p.time),
-      paidAt: p.time,
-      particular: p.name,
-      account: p.cat,
-      mode: p.mode,
-      type: "Receipt",
-      amount: p.amount,
-      narration: p.narration,
-    }));
+    const receipts: DayBookEntry[] = payments
+      .filter((p) => financeStampInAcademicYear(p.time, academicYear))
+      .map((p) => ({
+        id: p.id,
+        time: formatEventDateTime(p.time),
+        paidAt: p.time,
+        particular: p.name,
+        account: p.cat,
+        mode: p.mode,
+        type: "Receipt",
+        status: "Complete",
+        amount: p.amount,
+        narration: p.narration,
+      }));
 
     const outflows: DayBookEntry[] = disbursements
-      .filter((d) => (d.status || "Cleared") !== "Queued")
+      .filter((e) => financeStampInAcademicYear(e.time, academicYear))
       .map((e) => ({
         id: e.id || "",
         time: formatEventDateTime(e.time),
@@ -3391,6 +4134,7 @@ export function DayBookReport() {
         account: e.payeeType ? normalizePayeeType(e.payeeType) : "Expense",
         mode: e.mode || "Bank",
         type: "Payment" as const,
+        status: isQueuedDisbursement(e) ? "Queued" : "Cleared",
         amount: e.amount,
         narration: e.desc,
       }));
@@ -3398,19 +4142,17 @@ export function DayBookReport() {
     return [...receipts, ...outflows].sort((a, b) =>
       (b.paidAt || "").localeCompare(a.paidAt || ""),
     );
-  }, [payments, disbursements]);
+  }, [payments, disbursements, academicYear]);
 
-  const modeOptions = useMemo(
-    () => Array.from(new Set(entries.map((e) => e.mode))).sort(),
-    [entries],
-  );
+  const customRangeIncomplete = isCustomPeriodIncomplete(period, customRange);
 
   const filtered = useMemo(() => {
+    if (customRangeIncomplete) return [];
     const q = query.trim().toLowerCase();
     return entries.filter((e) => {
       if (!timestampMatchesPeriod(e.paidAt, period, customRange)) return false;
       if (entryType !== "all" && e.type !== entryType) return false;
-      if (mode !== "all" && e.mode !== mode) return false;
+      if (mode !== "all" && dayBookModeBucket(e.mode) !== mode) return false;
       if (!q) return true;
       const haystack = [
         e.id,
@@ -3419,6 +4161,7 @@ export function DayBookReport() {
         e.account,
         e.mode,
         e.type,
+        e.status,
         e.narration ?? "",
         String(e.amount),
         formatAmount(e.amount),
@@ -3427,31 +4170,64 @@ export function DayBookReport() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [entries, query, period, customRange, entryType, mode]);
+  }, [entries, query, period, customRange, customRangeIncomplete, entryType, mode]);
 
-  const totalReceipts = filtered
+  const cashFiltered = filtered.filter(isDayBookCashEntry);
+  const totalReceipts = cashFiltered
     .filter((e) => e.type === "Receipt")
     .reduce((sum, e) => sum + e.amount, 0);
-  const totalPayments = filtered
+  const totalPayments = cashFiltered
     .filter((e) => e.type === "Payment")
+    .reduce((sum, e) => sum + e.amount, 0);
+  const heldPayments = filtered
+    .filter((e) => e.status === "Queued")
     .reduce((sum, e) => sum + e.amount, 0);
   const net = totalReceipts - totalPayments;
 
-  const tableRows = filtered.map((e) => [
-    e.id,
-    e.time,
-    e.particular,
-    e.account,
-    e.mode,
-    e.type,
-    e.type === "Receipt" ? formatMoney(e.amount) : "—",
-    e.type === "Payment" ? formatMoney(e.amount) : "—",
-  ]);
+  const tableRows = filtered.map((e) => {
+    const narration = e.narration?.trim() || "";
+    return [
+      e.id,
+      e.time,
+      e.particular,
+      narration ? (
+        <span
+          key={`${e.type}-${e.id}-narration`}
+          className="block max-w-[220px] truncate"
+          title={narration}
+        >
+          {narration}
+        </span>
+      ) : (
+        "—"
+      ),
+      e.account,
+      e.mode,
+      <DayBookTypeCell key={`${e.type}-${e.id}-type`} entry={e} />,
+      e.type === "Receipt" ? formatMoney(e.amount) : "—",
+      e.type === "Payment" ? (
+        <span
+          key={`${e.type}-${e.id}-amount`}
+          className={e.status === "Queued" ? "text-black/45 dark:text-zinc-400" : undefined}
+        >
+          {formatMoney(e.amount)}
+          {e.status === "Queued" ? (
+            <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-black/40">
+              Held
+            </span>
+          ) : null}
+        </span>
+      ) : (
+        "—"
+      ),
+    ];
+  });
 
   const dayBookPdfHeaders = [
     "Voucher",
     "Date/Time",
     "Particulars",
+    "Narration",
     "Account",
     "Mode",
     "Type",
@@ -3466,9 +4242,10 @@ export function DayBookReport() {
       entry.id,
       entry.time,
       truncatePdfCell(entry.particular, 72),
+      truncatePdfCell(entry.narration?.trim() || "—", 88),
       entry.account,
       entry.mode,
-      entry.type,
+      dayBookTypeLabel(entry),
       entry.type === "Receipt" ? formatDayBookPdfAmount(entry.amount) : "-",
       entry.type === "Payment" ? formatDayBookPdfAmount(entry.amount) : "-",
     ]);
@@ -3476,6 +4253,7 @@ export function DayBookReport() {
   const dayBookPdfSummary = () => [
     { label: "Total Receipts", value: formatMoneyPdf(totalReceipts) },
     { label: "Total Payments", value: formatMoneyPdf(totalPayments) },
+    ...(heldPayments > 0 ? [{ label: "Held (Queued)", value: formatMoneyPdf(heldPayments) }] : []),
     { label: "Net Movement", value: formatMoneyPdf(net) },
   ];
 
@@ -3500,6 +4278,7 @@ export function DayBookReport() {
         "Account",
         "Mode",
         "Type",
+        "Status",
         "Receipt",
         "Payment",
         "Narration",
@@ -3511,6 +4290,7 @@ export function DayBookReport() {
         e.account,
         e.mode,
         e.type,
+        e.status,
         e.type === "Receipt" ? e.amount : "",
         e.type === "Payment" ? e.amount : "",
         e.narration ?? "",
@@ -3557,6 +4337,10 @@ export function DayBookReport() {
             <p className="mt-1 text-[12px] text-black/55">
               Chronological cash book of receipts and payments · {academicYear}
             </p>
+            <p className="mt-1 text-[12px] text-black/55">
+              Queued (held) payments appear with a Queued label. Cash totals count Cleared payments
+              only.
+            </p>
           </div>
           <div className="w-full shrink-0 lg:w-auto lg:min-w-[260px]">
             <ExportActions
@@ -3571,6 +4355,9 @@ export function DayBookReport() {
           items={[
             { label: "Total Receipts", value: formatMoney(totalReceipts) },
             { label: "Total Payments", value: formatMoney(totalPayments) },
+            ...(heldPayments > 0
+              ? [{ label: "Held (Queued)", value: formatMoney(heldPayments) }]
+              : []),
             { label: "Net Movement", value: formatMoney(net), accent: true },
           ]}
         />
@@ -3583,6 +4370,7 @@ export function DayBookReport() {
             <p className="mt-1 text-[12px] text-black/55">
               {filtered.length} of {entries.length} entr{entries.length === 1 ? "y" : "ies"}
               {` · ${periodLabel}`}
+              {heldPayments > 0 ? ` · ${formatMoney(heldPayments)} held, not in cash totals` : ""}
             </p>
           </div>
           {(query ||
@@ -3641,7 +4429,7 @@ export function DayBookReport() {
                 value={mode}
                 onChange={setMode}
                 placeholder="All modes"
-                options={modeOptions}
+                options={[...DAY_BOOK_MODE_FILTERS]}
                 className="rounded-full"
               />
             </div>
@@ -3682,9 +4470,11 @@ export function DayBookReport() {
 
         {filtered.length === 0 ? (
           <div className="mt-4 rounded-lg border border-dashed border-black/15 px-4 py-8 text-center text-[12px] text-black/55">
-            {entries.length === 0
-              ? "No day book entries yet"
-              : "No entries match your search or filters"}
+            {customRangeIncomplete
+              ? "Pick from and to dates"
+              : entries.length === 0
+                ? "No day book entries yet"
+                : "No entries match your search or filters"}
           </div>
         ) : (
           <>
@@ -3693,7 +4483,9 @@ export function DayBookReport() {
               footer={
                 <>
                   Totals · Receipts {formatMoney(totalReceipts)} · Payments{" "}
-                  {formatMoney(totalPayments)} · Net {formatMoney(net)}
+                  {formatMoney(totalPayments)}
+                  {heldPayments > 0 ? ` · Held ${formatMoney(heldPayments)}` : ""} · Net{" "}
+                  {formatMoney(net)}
                 </>
               }
             />
@@ -3704,6 +4496,7 @@ export function DayBookReport() {
                 "Voucher",
                 "Date / Time",
                 "Particulars",
+                "Narration",
                 "Account",
                 "Mode",
                 "Type",
@@ -3714,7 +4507,9 @@ export function DayBookReport() {
               footer={
                 <div className="border-t border-[#E5E5E5] bg-[#FAFAFA] px-3 py-3 text-[12px] font-semibold text-black">
                   Totals · Receipts {formatMoney(totalReceipts)} · Payments{" "}
-                  {formatMoney(totalPayments)} · Net {formatMoney(net)}
+                  {formatMoney(totalPayments)}
+                  {heldPayments > 0 ? ` · Held ${formatMoney(heldPayments)}` : ""} · Net{" "}
+                  {formatMoney(net)}
                 </div>
               }
             />
@@ -3725,26 +4520,25 @@ export function DayBookReport() {
   );
 }
 
-type BankReconTxn = {
-  id: string;
-  time: string;
-  rawTime: string;
-  name: string;
-  cat: string;
-  mode: string;
-  /** Signed: receipts positive, bank/UPI Made Payments negative. */
-  amount: number;
-  kind: "Receipt" | "Payment";
-};
-
 export function BankReconciliationReport() {
   const { activePayments: payments, academicYear, schoolDetails } = useTenantStore();
   const { disbursements } = useDisbursements();
   const schoolName = schoolDetails.name || "Silver Hills Global";
 
-  const bankTxns = useMemo<BankReconTxn[]>(() => {
+  // Receipts are AY-tagged; disbursements are not, so both sides also follow the
+  // active academic-year dates. Branch scope comes from the campus workspace.
+  const yearPayments = useMemo(
+    () => payments.filter((p) => financeStampInAcademicYear(p.time, academicYear)),
+    [payments, academicYear],
+  );
+  const yearDisbursements = useMemo(
+    () => disbursements.filter((d) => financeStampInAcademicYear(d.time, academicYear)),
+    [disbursements, academicYear],
+  );
+
+  const operationalTxns = useMemo<BankReconTxn[]>(() => {
     const receipts: BankReconTxn[] = [];
-    for (const p of payments) {
+    for (const p of yearPayments) {
       const bankAmt = paymentBankAmount(p);
       if (bankAmt <= 0) continue;
       receipts.push({
@@ -3760,7 +4554,7 @@ export function BankReconciliationReport() {
     }
 
     const outflows: BankReconTxn[] = [];
-    for (const d of disbursements) {
+    for (const d of yearDisbursements) {
       if (!isClearedDisbursement(d)) continue;
       const bankAmt = paymentBankAmount({
         mode: d.mode || "Bank",
@@ -3783,7 +4577,35 @@ export function BankReconciliationReport() {
     return [...receipts, ...outflows].sort((a, b) =>
       (b.rawTime || "").localeCompare(a.rawTime || ""),
     );
-  }, [payments, disbursements]);
+  }, [yearPayments, yearDisbursements]);
+
+  const operationalIds = useMemo(
+    () => new Set(operationalTxns.map((txn) => txn.id)),
+    [operationalTxns],
+  );
+
+  const cashbookBank = useMemo(
+    () => bankBalance(yearPayments, yearDisbursements),
+    [yearPayments, yearDisbursements],
+  );
+  const cashPosition = useCashPosition(0, cashbookBank, true);
+  const bookBalance = cashPosition.bank;
+  const { extras: glExtras, ready: glExtrasReady } = useGlBankReconExtras(
+    cashPosition.source === "gl",
+    operationalIds,
+  );
+
+  const bankTxns = useMemo<BankReconTxn[]>(
+    () =>
+      [...operationalTxns, ...glExtras].sort((a, b) =>
+        (b.rawTime || "").localeCompare(a.rawTime || ""),
+      ),
+    [operationalTxns, glExtras],
+  );
+  const listedNet = useMemo(() => listedBankNet(bankTxns), [bankTxns]);
+  const booksGap = booksGapAmount(bookBalance, listedNet);
+  const booksGapReady = cashPosition.ready && glExtrasReady;
+  const showBooksGap = booksGapReady && Math.abs(booksGap) >= 0.5;
 
   // Cleared by default; uncleared receipts = deposits in transit,
   // uncleared payments = outstanding bank/UPI outflows.
@@ -3813,19 +4635,13 @@ export function BankReconciliationReport() {
     return bankTxns.filter((t) => {
       if (mode !== "all" && t.mode !== mode) return false;
       if (!q) return true;
-      const haystack = [t.id, t.time, t.name, t.cat, t.mode, t.kind, String(t.amount)]
+      const haystack = [t.id, t.voucher, t.time, t.name, t.cat, t.mode, t.kind, String(t.amount)]
         .join(" ")
         .toLowerCase();
       return haystack.includes(q);
     });
   }, [bankTxns, query, mode]);
 
-  const cashbookBank = useMemo(
-    () => bankBalance(payments, disbursements),
-    [payments, disbursements],
-  );
-  const cashPosition = useCashPosition(0, cashbookBank, true);
-  const bookBalance = cashPosition.bank;
   const clearedTotal = useMemo(
     () => bankTxns.filter((t) => isCleared(t.id)).reduce((s, t) => s + t.amount, 0),
     [bankTxns, pending],
@@ -3844,15 +4660,31 @@ export function BankReconciliationReport() {
     [unclearedTxns],
   );
   const unclearedNet = depositsInTransit - outstandingPayments;
-  const unclearedCount = pending.size;
+  const unclearedCount = unclearedTxns.length;
   const depositCount = unclearedTxns.filter((t) => t.kind === "Receipt").length;
   const outstandingCount = unclearedTxns.filter((t) => t.kind === "Payment").length;
 
-  const statementBalance =
-    statementInput.trim() === "" ? clearedTotal : Number(statementInput) || 0;
-  const adjustedBalance = statementBalance + depositsInTransit - outstandingPayments;
-  const difference = statementBalance - clearedTotal;
-  const reconciled = Math.abs(difference) < 0.5;
+  const statementEntered = statementInput.trim() !== "";
+  const statementBalance = statementEntered ? Number(statementInput) || 0 : null;
+  const adjustedBalance =
+    statementBalance == null ? null : statementBalance + depositsInTransit - outstandingPayments;
+  // Blank statement stays "not entered". Difference vs books remains visible from
+  // the books gap until a statement closing balance is saved.
+  const difference = adjustedBalance == null ? booksGap : bookBalance - adjustedBalance;
+  const booksMatch = adjustedBalance != null && Math.abs(difference) < 0.5;
+  const listedMatchesBooks = Math.abs(booksGap) < 0.5;
+  const statementMatchesCleared =
+    statementBalance != null && Math.abs(statementBalance - clearedTotal) < 0.5;
+  const reconciled =
+    statementEntered &&
+    booksGapReady &&
+    booksMatch &&
+    listedMatchesBooks &&
+    statementMatchesCleared;
+  const statementBalanceLabel = statementEntered
+    ? formatMoney(statementBalance ?? 0)
+    : "Not entered";
+  const adjustedBalanceLabel = adjustedBalance == null ? "—" : formatMoney(adjustedBalance);
 
   const markAllCleared = () => setPending(new Set());
   const resetStatement = () => {
@@ -3864,10 +4696,10 @@ export function BankReconciliationReport() {
     amount < 0 ? `−${formatMoney(Math.abs(amount))}` : formatMoney(amount);
 
   const reconStatementRows: (string | number)[][] = [
-    ["Balance as per Bank Statement", formatMoney(statementBalance)],
+    ["Balance as per Bank Statement", statementBalanceLabel],
     [`Add: Deposits in transit (${depositCount})`, formatMoney(depositsInTransit)],
     [`Less: Outstanding payments (${outstandingCount})`, formatMoney(outstandingPayments)],
-    ["Adjusted Balance (per Books)", formatMoney(adjustedBalance)],
+    ["Adjusted Balance (per Books)", adjustedBalanceLabel],
     ["Balance as per Books", formatMoney(bookBalance)],
     ["Unreconciled Difference", formatMoney(difference)],
   ];
@@ -3882,7 +4714,7 @@ export function BankReconciliationReport() {
   ] as const;
 
   const mapTxnPdfRow = (txn: BankReconTxn) => [
-    txn.id,
+    bankReconVoucher(txn),
     pdfEventDateTime(txn.rawTime),
     truncatePdfCell(txn.name, 64),
     txn.kind,
@@ -3906,7 +4738,10 @@ export function BankReconciliationReport() {
   };
 
   const bankReconPdfSummary = () => [
-    { label: "Statement Balance", value: formatMoneyPdf(statementBalance) },
+    {
+      label: "Statement Balance",
+      value: statementEntered ? formatMoneyPdf(statementBalance ?? 0) : "Not entered",
+    },
     { label: "Cleared", value: formatMoneyPdf(clearedTotal) },
     { label: "Deposits in transit", value: formatMoneyPdf(depositsInTransit) },
     { label: "Outstanding payments", value: formatMoneyPdf(outstandingPayments) },
@@ -3918,7 +4753,10 @@ export function BankReconciliationReport() {
     const diffFill: [number, number, number] = reconciled ? [240, 253, 244] : [255, 247, 237];
     const diffText: [number, number, number] = reconciled ? [5, 150, 105] : [194, 65, 12];
     return [
-      ["Balance as per Bank Statement", formatMoneyPdf(statementBalance)],
+      [
+        "Balance as per Bank Statement",
+        statementEntered ? formatMoneyPdf(statementBalance ?? 0) : "Not entered",
+      ],
       [`Add: Deposits in transit (${depositCount})`, formatMoneyPdf(depositsInTransit)],
       [`Less: Outstanding payments (${outstandingCount})`, formatMoneyPdf(outstandingPayments)],
       [
@@ -3926,7 +4764,7 @@ export function BankReconciliationReport() {
           fontStyle: "bold",
           fillColor: totalFill,
         }),
-        pdfStatementCell(formatMoneyPdf(adjustedBalance), {
+        pdfStatementCell(adjustedBalance == null ? "—" : formatMoneyPdf(adjustedBalance), {
           fontStyle: "bold",
           fillColor: totalFill,
           halign: "right",
@@ -3949,10 +4787,7 @@ export function BankReconciliationReport() {
     ];
   };
 
-  const emitBankReconPdf = (
-    action: "download" | "print" = "download",
-    landscape = false,
-  ) => {
+  const emitBankReconPdf = (action: "download" | "print" = "download", landscape = false) => {
     const cleared = bankTxns.filter((txn) => isCleared(txn.id));
     const unclearedReceipts = unclearedTxns.filter((txn) => txn.kind === "Receipt");
     const unclearedPayments = unclearedTxns.filter((txn) => txn.kind === "Payment");
@@ -3966,7 +4801,9 @@ export function BankReconciliationReport() {
     downloadTablePdf({
       filename: reportDownloadName("bank-reconciliation", "pdf", schoolName, academicYear),
       title: "Bank Reconciliation Statement",
-      subtitle: `${schoolName} | ${academicYear} | ${reconciled ? "Reconciled" : "Out of balance"}`,
+      subtitle: `${schoolName} | ${academicYear} | ${
+        reconciled ? "Reconciled" : statementEntered ? "Out of balance" : "Not entered"
+      }`,
       meta: `Generated ${formatNow({ dateStyle: "medium", timeStyle: "short" })}`,
       tableTitle: "Reconciliation",
       headers: ["Particulars", moneyColumnLabel("Amount", { pdf: true })],
@@ -3990,8 +4827,12 @@ export function BankReconciliationReport() {
         schedule(`Cleared Bank & UPI Items (${cleared.length})`, cleared),
       ],
       footer: reconciled
-        ? "Books agree with the bank statement. Difference is nil."
-        : `Out of balance by ${formatMoneyPdf(Math.abs(difference))}. Review uncleared items and the statement closing balance.`,
+        ? "Adjusted balance matches Balance as per Books. Difference is nil."
+        : !statementEntered
+          ? `Statement closing balance was not entered. Difference vs books is ${formatMoneyPdf(Math.abs(difference))}.`
+          : showBooksGap
+            ? `Books differ from listed bank movements by ${formatMoneyPdf(Math.abs(booksGap))}. Opening balances, fund transfers, and other ledger postings can cause this gap.`
+            : `Out of balance by ${formatMoneyPdf(Math.abs(difference))}. Review uncleared items and the statement closing balance until Adjusted Balance matches Balance as per Books.`,
       footerPlacement: "after-main",
       action,
     });
@@ -4002,7 +4843,7 @@ export function BankReconciliationReport() {
       reportDownloadName("bank-reconciliation", "csv", schoolName, academicYear),
       ["Voucher", "Date/Time", "Account", "Category", "Type", "Mode", "Amount (INR)", "Status"],
       bankTxns.map((t) => [
-        t.id,
+        bankReconVoucher(t),
         pdfEventDateTime(t.rawTime),
         t.name,
         t.cat,
@@ -4032,8 +4873,8 @@ export function BankReconciliationReport() {
           <div className="min-w-0 flex-1">
             <div className="text-title text-slate-900 dark:text-zinc-50">Bank Reconciliation</div>
             <p className="mt-1 text-[12px] text-black/55">
-              Match bank &amp; UPI receipts and Made Payments against the bank statement ·{" "}
-              {academicYear}
+              Match bank &amp; UPI receipts, payments, opening balances and fund transfers against
+              the bank statement · {academicYear}
             </p>
           </div>
           <div className="w-full shrink-0 lg:w-auto lg:min-w-[260px]">
@@ -4053,10 +4894,36 @@ export function BankReconciliationReport() {
             {
               label: "Net Uncleared",
               value: formatSignedInr(unclearedNet),
-              accent: true,
+              accent: !showBooksGap,
             },
+            ...(showBooksGap
+              ? [
+                  {
+                    label: "Books gap",
+                    value: formatSignedInr(booksGap),
+                    warn: true,
+                  },
+                ]
+              : []),
           ]}
         />
+        {showBooksGap ? (
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-3.5 py-3 dark:border-amber-500/35 dark:bg-amber-950/40">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C2410C] dark:text-amber-300" />
+            <p className="text-[12px] leading-5 text-[#9A3412] dark:text-amber-200">
+              Balance per Books is {formatMoney(bookBalance)}, but listed bank movements total{" "}
+              {formatMoney(listedNet)} — a gap of {formatMoney(Math.abs(booksGap))}. Opening
+              balances, fund transfers, and other ledger postings can cause this when they are
+              missing from the list.
+            </p>
+          </div>
+        ) : glExtras.length > 0 ? (
+          <p className="mt-3 text-[12px] text-black/55">
+            List includes {glExtras.length} ledger movement
+            {glExtras.length === 1 ? "" : "s"} (openings, transfers, journals) so Cleared can match
+            Balance per Books.
+          </p>
+        ) : null}
       </OrganicCard>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
@@ -4078,12 +4945,13 @@ export function BankReconciliationReport() {
                   inputMode="numeric"
                   value={statementInput}
                   onChange={(e) => setStatementInput(e.target.value.replace(/[^0-9]/g, ""))}
-                  placeholder={String(clearedTotal)}
+                  placeholder="Enter amount"
                   className="h-10 rounded-xl border-[#E5E5E5] bg-white pl-7 font-mono"
+                  aria-required="true"
                 />
               </div>
               <p className="text-[10.5px] text-black/45">
-                Leave blank to assume it matches cleared items.
+                Required. Reconciliation stays unreconciled until this amount is entered.
               </p>
             </div>
             <div
@@ -4110,12 +4978,18 @@ export function BankReconciliationReport() {
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-black dark:text-zinc-50">
-                  {reconciled ? "Reconciled" : "Out of balance"}
+                  {!statementEntered ? "Not entered" : reconciled ? "Reconciled" : "Out of balance"}
                 </div>
-                <div className="truncate text-[11.5px] text-black/60 dark:text-zinc-400">
-                  {reconciled
-                    ? "Statement matches cleared items"
-                    : `Difference of ${formatMoney(Math.abs(difference))}`}
+                <div className="text-[11.5px] leading-4 text-black/60 dark:text-zinc-400">
+                  {!statementEntered
+                    ? `Enter the bank statement closing balance · difference vs books ${formatMoney(Math.abs(difference))}`
+                    : reconciled
+                      ? "Adjusted balance matches Balance as per Books"
+                      : !booksGapReady
+                        ? "Checking Balance as per Books"
+                        : showBooksGap
+                          ? `Books differ from listed items by ${formatMoney(Math.abs(booksGap))}`
+                          : `Difference of ${formatMoney(Math.abs(difference))}`}
                 </div>
               </div>
             </div>
@@ -4259,7 +5133,7 @@ export function BankReconciliationReport() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono text-[11px] font-semibold text-[#0F766E]">
-                            {t.id}
+                            {bankReconVoucher(t)}
                           </span>
                           <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-black/55 ring-1 ring-black/5 dark:bg-zinc-800 dark:text-zinc-400">
                             {t.kind}
@@ -4333,7 +5207,9 @@ export function BankReconciliationReport() {
                             aria-label={`Mark ${t.id} as ${cleared ? "uncleared" : "cleared"}`}
                           />
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-black/70">{t.id}</td>
+                        <td className="px-3 py-2.5 font-mono text-[11px] text-black/70">
+                          {bankReconVoucher(t)}
+                        </td>
                         <td className="px-3 py-2.5">
                           <div className="font-medium text-black">{t.name}</div>
                           <div className="text-[11px] text-black/45">{t.cat}</div>

@@ -12,6 +12,7 @@ import {
 } from "@/components/family/FamilyChrome";
 import { familyHome } from "@/lib/api/family";
 import { useFamily } from "@/lib/family-session";
+import { openExternalHref, telHrefFromPhone } from "@/lib/phone";
 import { usePwa } from "@/lib/pwa";
 
 const ILLUSTRATIONS = {
@@ -179,14 +180,21 @@ export function FamilyHome() {
                   <MessageCircle className="h-4 w-4" />
                 </a>
               ) : null}
-              {data.school.call ? (
-                <a
-                  href={data.school.call}
+              {data.school.call || data.school.phone ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const href =
+                      telHrefFromPhone(data.school.phone) ||
+                      telHrefFromPhone(data.school.call?.replace(/^tel:/i, "")) ||
+                      data.school.call;
+                    if (href) openExternalHref(href);
+                  }}
                   className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--family-call)] text-white shadow-[0_6px_14px_-6px_rgba(59,130,246,0.65)] transition active:scale-95"
                   aria-label="Call the school"
                 >
                   <Phone className="h-4 w-4" />
-                </a>
+                </button>
               ) : null}
             </span>
           </div>

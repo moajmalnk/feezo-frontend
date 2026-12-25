@@ -71,7 +71,7 @@ import {
   type LeadSummary,
 } from "@/lib/api/leads";
 import { formatChatStamp } from "@/lib/dates";
-import { toWhatsAppDigits } from "@/lib/phone";
+import { openExternalHref, toWhatsAppDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 const FILTERS: { id: LeadFilter; label: string }[] = [
@@ -539,7 +539,7 @@ export function LeadsView({ onSummary, selectedId: controlledId, onSelect }: Pro
         "noopener",
       );
     } else {
-      window.location.href = `tel:${(lead.phone ?? "").replace(/\s/g, "")}`;
+      openExternalHref(`tel:${(lead.phone ?? "").replace(/\s/g, "")}`);
     }
     void run(async () => {
       const data = await logLeadContact(lead.id, channel);

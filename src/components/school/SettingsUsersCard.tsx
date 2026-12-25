@@ -20,7 +20,11 @@ import { ApiError } from "@/lib/api/client";
 import { apiDeleteTenantUser, apiUpsertTenantUser } from "@/lib/api/settings";
 import { requestSupportPasswordReset } from "@/lib/api/support";
 import { defaultPassword } from "@/lib/default-password";
-import { isPasswordLongEnough, passwordTooShortMessage } from "@/lib/password-policy";
+import {
+  isPasswordLongEnough,
+  passwordTooShortMessage,
+  teamUserPasswordPlaceholder,
+} from "@/lib/password-policy";
 import {
   USER_ACTIVE_TIP,
   USER_CAMPUSES_TIP,
@@ -649,11 +653,11 @@ export function SettingsUsersCard({
                     placeholder={
                       editingId
                         ? "Leave blank to keep current · or name+phone default"
-                        : "Min 7 · or link staff for ani#### default"
+                        : teamUserPasswordPlaceholder()
                     }
                   />
                   <p className="text-[11px] text-black/45">
-                    Default formula: first 3 letters of first name + last 4 of phone (e.g. ani0004).
+                    Default formula: first 4 letters of first name + last 4 of phone (e.g. anit0004).
                   </p>
                 </div>
                 <div className="space-y-1.5">

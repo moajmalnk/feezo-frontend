@@ -9,9 +9,21 @@ import { Input } from "@/components/ui/input";
 import { schoolAnnouncements, schoolHolidays, schoolParentAction, schoolParents, schoolSaveAnnouncement, schoolSaveHoliday, type SchoolParent } from "@/lib/api/school-family";
 import { stageFamilyPreview, clearFamilyPreviewHandoff } from "@/lib/api/family";
 import { ApiError } from "@/lib/api/client";
+import {
+  academicYearCoverageCaption,
+  defaultIsoDateForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
+} from "@/lib/academic-year";
 import { isEmbeddedWebView } from "@/lib/native-download";
-import { formatPhoneDisplay, phoneDigits, toWhatsAppDigits } from "@/lib/phone";
-import type { Student } from "@/lib/tenant-store";
+import {
+  formatPhoneDisplay,
+  openExternalHref,
+  phoneDigits,
+  telHrefFromPhone,
+  toWhatsAppDigits,
+} from "@/lib/phone";
+import { useTenantStore, type Student } from "@/lib/tenant-store";
 import { cn } from "@/lib/utils";
 
 const CARD =
@@ -379,17 +391,18 @@ function ParentAccount({
               {resetBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
               Reset password
             </button>
-            <a
-              href={digits ? `tel:${digits}` : undefined}
-              aria-disabled={!digits}
-              className={cn(
-                "inline-flex h-8 items-center gap-1 rounded-full bg-[#0F766E] px-2.5 text-[11px] font-semibold text-white hover:bg-[#0D9488]",
-                !digits && "pointer-events-none bg-black/15 text-black/40",
-              )}
+            <button
+              type="button"
+              disabled={!digits}
+              onClick={() => {
+                const href = telHrefFromPhone(parent.phone);
+                if (href) openExternalHref(href);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0F766E] px-2.5 text-[11px] font-semibold text-white hover:bg-[#0D9488] disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-black/40"
             >
               <Phone className="h-3.5 w-3.5" />
               Call
-            </a>
+            </button>
             <button
               type="button"
               disabled={!parent.active || busy || viewBusy}
@@ -434,6 +447,11 @@ function SharedNotices({
   onRemoveBanner: (row: Announcement) => void;
   onRemoveHoliday: (row: Holiday) => void;
 }) {
+  const { academicYear } = useTenantStore();
+  const ayBounds = parseAcademicYearBounds(academicYear);
+  const ayDateMin = ayBounds?.startDate;
+  const ayDateMax = ayBounds?.endDate;
+  const ayCaption = academicYearCoverageCaption(academicYear);
   const [banners, setBanners] = useState<Announcement[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [loading, setLoading] = useState(true);
@@ -473,6 +491,10 @@ function SharedNotices({
       setLabel("Holiday");
     };
   }, []);
+
+  useEffect(() => {
+    setDate((prev) => (prev && !isoDateWithinAcademicYear(prev, academicYear) ? "" : prev));
+  }, [academicYear]);
 
   return (
     <section className={CARD}>
@@ -533,6 +555,14 @@ function SharedNotices({
                 setHolidayError("Choose a date");
                 return;
               }
+              if (!isoDateWithinAcademicYear(date, academicYear)) {
+                setHolidayError(
+                  ayCaption
+                    ? `Pick a date in the academic year (${ayCaption})`
+                    : "Pick a date in the academic year",
+                );
+                return;
+              }
               setHolidayError("");
               setBusy("holiday");
               void schoolSaveHoliday({ date, label: label.trim() || "Holiday" })
@@ -555,8 +585,25 @@ function SharedNotices({
               }}
               valueFormat="iso"
               placeholder="Holiday date"
+              min={ayDateMin}
+              max={ayDateMax}
+              quickPicks={[
+                {
+                  label: "Today",
+                  getDate: (today) => {
+                    const iso = defaultIsoDateForAcademicYear(academicYear, today);
+                    const [year, month, day] = iso.split("-").map(Number);
+                    return new Date(year, month - 1, day);
+                  },
+                },
+              ]}
               className="rounded-xl"
             />
+            {ayCaption ? (
+              <p className="text-[12px] text-slate-500 dark:text-zinc-400">
+                Holiday dates must fall in the academic year ({ayCaption}).
+              </p>
+            ) : null}
             {holidayError ? <p className="text-xs text-rose-600">{holidayError}</p> : null}
             <Input value={label} maxLength={128} onChange={(event) => setLabel(event.target.value)} className="rounded-xl" aria-label="Holiday name" />
             <Button type="submit" disabled={busy === "holiday" || !date} className="rounded-xl bg-[#0F766E] text-white hover:bg-[#0D9488]">

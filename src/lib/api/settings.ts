@@ -275,18 +275,30 @@ export async function apiDeleteClass(id: string): Promise<void> {
   }
 }
 
-export async function apiUpsertDepartment(dept: Department): Promise<Department> {
+type UpsertHttpMethod = "POST" | "PUT";
+
+async function resolveUpsertMethod(
+  listPath: string,
+  id: string,
+  method?: UpsertHttpMethod,
+): Promise<UpsertHttpMethod> {
+  if (method) return method;
+  const list = await apiRequest<{ id: string }[]>(listPath);
+  return list.some((row) => row.id === id) ? "PUT" : "POST";
+}
+
+export async function apiUpsertDepartment(
+  dept: Department,
+  options?: { method?: UpsertHttpMethod },
+): Promise<Department> {
   if (!hasToken()) return dept;
-  const list = await apiRequest<Department[]>("/api/settings/departments.php");
-  const exists = list.some((d) => d.id === dept.id);
-  if (exists) {
-    return apiRequest<Department>("/api/settings/departments.php", {
-      method: "PUT",
-      body: dept,
-    });
-  }
+  const method = await resolveUpsertMethod(
+    "/api/settings/departments.php",
+    dept.id,
+    options?.method,
+  );
   return apiRequest<Department>("/api/settings/departments.php", {
-    method: "POST",
+    method,
     body: dept,
   });
 }
@@ -315,12 +327,14 @@ export async function apiDeleteLeaveType(id: string): Promise<void> {
   });
 }
 
-export async function apiUpsertRole(role: Role): Promise<Role> {
+export async function apiUpsertRole(
+  role: Role,
+  options?: { method?: UpsertHttpMethod },
+): Promise<Role> {
   if (!hasToken()) return role;
-  const list = await apiRequest<Role[]>("/api/settings/roles.php");
-  const exists = list.some((r) => r.id === role.id);
+  const method = await resolveUpsertMethod("/api/settings/roles.php", role.id, options?.method);
   const raw = await apiRequest<Role[] | Role>("/api/settings/roles.php", {
-    method: exists ? "PUT" : "POST",
+    method,
     body: role,
   });
   if (Array.isArray(raw)) {

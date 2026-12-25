@@ -469,8 +469,8 @@ export function StaffEditPage() {
             </Button>
             <Button
               type="submit"
-              disabled={saving || !draft.name.trim() || !draft.role.trim()}
-              className="h-9 min-w-0 flex-1 rounded-full bg-[#0F766E] px-2 text-[11px] text-white hover:bg-[#0D9488] sm:h-10 sm:flex-none sm:px-4 sm:text-sm"
+              disabled={saving || !dirty || !draft.name.trim() || !draft.role.trim()}
+              className="h-9 min-w-0 flex-1 rounded-full bg-[#0F766E] px-2 text-[11px] text-white hover:bg-[#0D9488] disabled:opacity-50 sm:h-10 sm:flex-none sm:px-4 sm:text-sm"
             >
               {saving ? (
                 <>

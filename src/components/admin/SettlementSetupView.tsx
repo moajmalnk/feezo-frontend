@@ -100,15 +100,34 @@ function isValidAccountNumber(value: string) {
   return /^\d{9,18}$/.test(accountNumberDigits(value));
 }
 
-/** Never re-surface a full account number from local storage. */
+/** Never re-surface a full account number from local storage or API hints. */
 function withMaskedStoredAccount(pack: SchoolPack): SchoolPack {
   const raw = pack.accountNumber.trim();
   if (!raw) return pack;
   if (isMaskedAccountNumber(raw)) {
     return { ...pack, accountNumber: maskAccountNumber(raw) };
   }
-  if (/^\d{5,}$/.test(raw.replace(/\s/g, ""))) {
-    return { ...pack, accountNumber: maskAccountNumber(raw) };
+  const digits = accountNumberDigits(raw);
+  if (digits.length > 4) {
+    return { ...pack, accountNumber: maskAccountNumber(digits) };
+  }
+  return pack;
+}
+
+function resolveDisplayAccountNumber(serverLast4: string | undefined, pack: SchoolPack): string {
+  const fromServer = accountNumberDigits(serverLast4 || "");
+  if (fromServer.length >= 4) {
+    return maskAccountNumber(fromServer.slice(-4));
+  }
+  return withMaskedStoredAccount(pack).accountNumber;
+}
+
+function maskPackAccountIfComplete(pack: SchoolPack): SchoolPack {
+  const raw = pack.accountNumber.trim();
+  if (!raw || isMaskedAccountNumber(raw)) return pack;
+  const digits = accountNumberDigits(raw);
+  if (digits.length >= 9) {
+    return { ...pack, accountNumber: maskAccountNumber(digits) };
   }
   return pack;
 }
@@ -361,7 +380,7 @@ export function SettlementSetupView() {
     let cancelled = false;
     setLoadingTenant(true);
     setFieldErrors({});
-    const local = loadPack(tenant.id, tenant.subdomain);
+    const local = maskPackAccountIfComplete(loadPack(tenant.id, tenant.subdomain));
     setPack(local);
     fetchSuperAdminTenantSettlement(tenant.id)
       .then((data) => {
@@ -377,10 +396,7 @@ export function SettlementSetupView() {
             settlementEnabled: data.settlementEnabled,
             holder: data.settlementHolder || base.holder,
             ifsc: data.settlementIfsc || base.ifsc,
-            // Prefer server last4 so full numbers never reappear after a save.
-            accountNumber: data.settlementAccountLast4
-              ? maskAccountNumber(data.settlementAccountLast4)
-              : withMaskedStoredAccount(base).accountNumber,
+            accountNumber: resolveDisplayAccountNumber(data.settlementAccountLast4, base),
           };
           savePack(tenant.id, merged);
           return merged;
@@ -471,10 +487,10 @@ export function SettlementSetupView() {
         settlementHolder: pack.holder.trim(),
       });
       setSettlement(next);
-      const maskedPack = {
+      const maskedPack = maskPackAccountIfComplete({
         ...pack,
         accountNumber: maskAccountNumber(accountLast4 || pack.accountNumber),
-      };
+      });
       setPack(maskedPack);
       savePack(selected.id, maskedPack);
       toast.success(
@@ -576,7 +592,17 @@ export function SettlementSetupView() {
                   <button
                     key={tenant.id}
                     type="button"
-                    onClick={() => setSelectedId(tenant.id)}
+                    onClick={() => {
+                      if (tenant.id === selectedId && pack) {
+                        const refreshed = maskPackAccountIfComplete(
+                          loadPack(tenant.id, tenant.subdomain),
+                        );
+                        setPack(refreshed);
+                        savePack(tenant.id, refreshed);
+                        return;
+                      }
+                      setSelectedId(tenant.id);
+                    }}
                     className={cn(
                       "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition",
                       active
@@ -824,6 +850,13 @@ export function SettlementSetupView() {
                                 ? raw.replace(/[X·•]/gi, "").replace(/\D/g, "").slice(0, 18)
                                 : raw.replace(/\D/g, "").slice(0, 18);
                               updatePack({ accountNumber: next });
+                            }}
+                            onBlur={() => {
+                              if (!selected || !pack) return;
+                              const masked = maskPackAccountIfComplete(pack);
+                              if (masked.accountNumber === pack.accountNumber) return;
+                              setPack(masked);
+                              savePack(selected.id, masked);
                             }}
                             className={cn(
                               "h-9 rounded-lg font-mono",

@@ -9,7 +9,7 @@ import {
   UserX,
 } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ParentLeaveInbox } from "@/components/school/ParentLeaveInbox";
@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker, MonthPicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -61,6 +61,7 @@ import {
   type AttendanceReportResponse,
   type AttendanceRosterStudent,
   type AttendanceSummaryResponse,
+  type AttendanceTrendPoint,
   type StudentAttendanceStatus,
 } from "@/lib/student-attendance";
 import {
@@ -79,6 +80,14 @@ import {
   assignedClassNamesForStaff,
   studentInAssignedClasses,
 } from "@/lib/student-csv";
+import {
+  academicYearCoverageCaption,
+  clampIsoDateToAcademicYear,
+  clampMonthKeyToAcademicYear,
+  defaultIsoDateForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
+} from "@/lib/academic-year";
 import { useTenantStore } from "@/lib/tenant-store";
 import { cn, glassCardClass } from "@/lib/utils";
 import { loadWhatsAppTemplates } from "@/lib/whatsapp-messages";
@@ -128,7 +137,7 @@ function TrendChart({
   const h = 120;
   const pad = 8;
 
-  const toPath = (key: "present" | "absent" | "halfday" | "leave") => {
+  const toPath = (key: keyof Pick<AttendanceTrendPoint, "present" | "absent" | "halfday" | "late" | "leave">) => {
     if (points.length === 0) return "";
     return points
       .map((p, i) => {
@@ -144,6 +153,7 @@ function TrendChart({
       <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full" role="img" aria-label="Attendance trend">
         <path d={toPath("present")} fill="none" stroke="#059669" strokeWidth="2" />
         <path d={toPath("halfday")} fill="none" stroke="#f97316" strokeWidth="1.5" />
+        <path d={toPath("late")} fill="none" stroke="#d97706" strokeWidth="1.5" />
         <path d={toPath("leave")} fill="none" stroke="#0284c7" strokeWidth="1.5" />
         <path d={toPath("absent")} fill="none" stroke="#ef4444" strokeWidth="1.5" />
       </svg>
@@ -153,6 +163,9 @@ function TrendChart({
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-orange-500" /> Half day
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-full bg-amber-600" /> Late
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-sky-600" /> Leave
@@ -198,8 +211,34 @@ function Donut({ percent }: { percent: number }) {
   );
 }
 
+function AcademicYearDateNotice({ academicYear }: { academicYear: string }) {
+  const today = todayYmd();
+  if (!academicYear.trim() || isoDateWithinAcademicYear(today, academicYear)) return null;
+  const caption = academicYearCoverageCaption(academicYear);
+  return (
+    <p
+      role="status"
+      className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
+    >
+      Today ({today}) is outside the active academic year
+      {caption ? ` (${caption})` : ""}. Pick dates within that range only.
+    </p>
+  );
+}
+
 function StudentAttendanceBoard() {
-  const { schoolDetails, classes: allClassConfigs, students: allStudents } = useTenantStore();
+  const {
+    schoolDetails,
+    classes: allClassConfigs,
+    students: allStudents,
+    academicYear,
+    hydrated,
+  } = useTenantStore();
+  // Attendance summary/day APIs are server-backed; local roster is usable once hydrated.
+  const campusReady = hydrated;
+  const summaryLoadSeq = useRef(0);
+  const reportLoadSeq = useRef(0);
+  const reportAbortRef = useRef<AbortController | null>(null);
   const { session } = useAuth();
   const schoolName = schoolDetails.name || "School";
   const classScopeStaffId = sessionStaffClassScopeId(session);
@@ -225,9 +264,19 @@ function StudentAttendanceBoard() {
     return allStudents.filter((s) => studentInAssignedClasses(s.cls, assignedClassNames));
   }, [allStudents, classScopeStaffId, assignedClassNames]);
 
-  const [date, setDate] = useState(todayYmd);
+  const ayBounds = useMemo(() => parseAcademicYearBounds(academicYear), [academicYear]);
+  const ayDateMin = ayBounds?.startDate;
+  const ayDateMax = ayBounds?.endDate;
+  const ayMonthMin = ayBounds?.startDate.slice(0, 7);
+  const ayMonthMax = ayBounds?.endDate.slice(0, 7);
+
+  const [date, setDate] = useState(() => defaultIsoDateForAcademicYear(academicYear));
+
+  useEffect(() => {
+    setDate((prev) => clampIsoDateToAcademicYear(prev, academicYear));
+  }, [academicYear]);
   const [summary, setSummary] = useState<AttendanceSummaryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [markClass, setMarkClass] = useState("all");
@@ -238,18 +287,27 @@ function StudentAttendanceBoard() {
   const [reportClass, setReportClass] = useState("all");
   const [reportDivision, setReportDivision] = useState("all");
   const [reportBusy, setReportBusy] = useState(false);
+  const [reportShareBusy, setReportShareBusy] = useState(false);
   const [reportData, setReportData] = useState<AttendanceReportResponse | null>(null);
   const [dayRoster, setDayRoster] = useState<AttendanceRosterStudent[]>([]);
 
   const gradeOptions = useMemo(() => {
     const grades = new Set<string>();
+    const addGrade = (raw: string) => {
+      const { grade } = parseClassDivision(raw);
+      if (!grade || /^TEA\d+$/i.test(grade.trim())) return;
+      grades.add(grade);
+    };
+    for (const s of students) {
+      if (s.deletedAt || s.active === false) continue;
+      if (s.cls?.trim()) addGrade(s.cls);
+    }
     for (const c of classConfigs) {
       const label = c.className || `${c.grade}${c.section ? ` - ${c.section}` : ""}`;
-      const { grade } = parseClassDivision(label);
-      if (grade) grades.add(grade);
+      addGrade(label);
     }
     return Array.from(grades).sort();
-  }, [classConfigs]);
+  }, [classConfigs, students]);
 
   const divisionOptions = useMemo(() => {
     const divs = new Set<string>();
@@ -263,15 +321,19 @@ function StudentAttendanceBoard() {
   }, [classConfigs, reportClass]);
 
   const refresh = useCallback(async () => {
+    if (!campusReady) return;
+    const seq = ++summaryLoadSeq.current;
     setLoading(true);
     try {
       const data = await apiAttendanceSummary(date);
+      if (seq !== summaryLoadSeq.current) return;
       if (!classScopeStaffId) {
         setSummary(data);
         return;
       }
       // Class teacher: rebuild today's cards from their assigned roster only.
       const day = await apiAttendanceDay({ date });
+      if (seq !== summaryLoadSeq.current) return;
       const scopedStudents =
         assignedClassNames.length > 0
           ? day.students.filter((s) => studentInAssignedClasses(s.cls, assignedClassNames))
@@ -318,18 +380,25 @@ function StudentAttendanceBoard() {
         notPresent,
       });
     } catch (err) {
+      if (seq !== summaryLoadSeq.current) return;
       toast.error("Could not load attendance", {
         description: err instanceof Error ? err.message : "Try again",
       });
       setSummary(null);
     } finally {
-      setLoading(false);
+      if (seq === summaryLoadSeq.current) setLoading(false);
     }
-  }, [assignedClassNames, classScopeStaffId, date, students.length]);
+  }, [assignedClassNames, campusReady, classScopeStaffId, date, students.length]);
 
   useEffect(() => {
+    if (!campusReady) {
+      setLoading(false);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [campusReady, refresh]);
+
+  const showBoardLoading = !campusReady || loading;
 
   const openMark = (cls = "all", division = "all") => {
     setMarkClass(cls);
@@ -337,18 +406,36 @@ function StudentAttendanceBoard() {
     setMarkOpen(true);
   };
 
-  const openReport = async (mode: "daily" | "monthly" | "detailed") => {
-    setReportMode(mode);
-    setReportOpen(true);
+  const loadReport = useCallback(async (opts?: { force?: boolean }) => {
+    if (!reportOpen) return;
+    if (!campusReady) {
+      if (opts?.force) {
+        toast.message("School data is still loading", {
+          description: "Try refresh again in a moment.",
+        });
+      }
+      return;
+    }
+    const force = opts?.force === true;
+    const seq = ++reportLoadSeq.current;
+    reportAbortRef.current?.abort();
+    const abort = new AbortController();
+    reportAbortRef.current = abort;
     setReportBusy(true);
-    setReportData(null);
+    if (!force) {
+      setReportData(null);
+      setDayRoster([]);
+    }
     try {
-      if (mode === "daily") {
+      if (reportMode === "daily") {
         const day = await apiAttendanceDay({
           date,
           class: reportClass,
           division: reportDivision,
+          signal: abort.signal,
+          skipInflightDedupe: force,
         });
+        if (seq !== reportLoadSeq.current) return;
         const scoped =
           classScopeStaffId && assignedClassNames.length > 0
             ? day.students.filter((s) => studentInAssignedClasses(s.cls, assignedClassNames))
@@ -358,27 +445,57 @@ function StudentAttendanceBoard() {
         setDayRoster(scoped);
       } else {
         const bounds = monthBounds(date);
-        const from = mode === "monthly" ? bounds.from : bounds.from;
-        const to = mode === "monthly" ? bounds.to : bounds.to;
         const report = await apiAttendanceReport({
-          from,
-          to,
+          from: bounds.from,
+          to: bounds.to,
           class: reportClass,
           division: reportDivision,
+          signal: abort.signal,
+          skipInflightDedupe: force,
         });
+        if (seq !== reportLoadSeq.current) return;
         setReportData(report);
       }
     } catch (err) {
+      if (seq !== reportLoadSeq.current) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof Error && err.name === "AbortError") return;
       toast.error("Could not load report", {
         description: err instanceof Error ? err.message : "Try again",
       });
     } finally {
-      setReportBusy(false);
+      if (seq === reportLoadSeq.current) setReportBusy(false);
     }
+  }, [
+    assignedClassNames,
+    campusReady,
+    classScopeStaffId,
+    date,
+    reportClass,
+    reportDivision,
+    reportMode,
+    reportOpen,
+  ]);
+
+  useEffect(() => {
+    if (!reportOpen || !campusReady) return;
+    void loadReport();
+  }, [campusReady, loadReport, reportOpen]);
+
+  const openReport = (mode: "daily" | "monthly" | "detailed") => {
+    setReportMode(mode);
+    setReportOpen(true);
   };
 
-  const reloadReport = async () => {
-    await openReport(reportMode);
+  const closeReportDialog = (open: boolean) => {
+    if (!open) {
+      reportLoadSeq.current += 1;
+      reportAbortRef.current?.abort();
+      reportAbortRef.current = null;
+      setReportBusy(false);
+      setReportShareBusy(false);
+    }
+    setReportOpen(open);
   };
 
   const exportPdf = () => {
@@ -403,7 +520,7 @@ function StudentAttendanceBoard() {
   };
 
   const shareWhatsAppReport = async () => {
-    setReportBusy(true);
+    setReportShareBusy(true);
     try {
       const templates = loadWhatsAppTemplates();
       if (reportMode === "daily") {
@@ -477,26 +594,54 @@ function StudentAttendanceBoard() {
         description: err instanceof Error ? err.message : "Try again",
       });
     } finally {
-      setReportBusy(false);
+      setReportShareBusy(false);
     }
   };
 
   const counts = summary?.counts;
   const notPresent = summary?.notPresent ?? [];
 
+  const trendMonth = date.slice(0, 7);
+  const onTrendMonthChange = (month: string) => {
+    if (!month) return;
+    const inAy = clampMonthKeyToAcademicYear(month, academicYear);
+    const dayNum = Number(date.slice(8, 10)) || 1;
+    const [year, monthIndex] = inAy.split("-").map(Number);
+    const lastDay = new Date(year, monthIndex, 0).getDate();
+    const day = String(Math.min(dayNum, lastDay)).padStart(2, "0");
+    setDate(clampIsoDateToAcademicYear(`${inAy}-${day}`, academicYear));
+  };
+
   const teacherView = Boolean(classScopeStaffId);
+
+  const onDateChange = useCallback(
+    (next: string) => setDate(clampIsoDateToAcademicYear(next, academicYear)),
+    [academicYear],
+  );
 
   return (
     <div className="space-y-4">
       {!teacherView ? <ParentLeaveInbox /> : null}
+      <AcademicYearDateNotice academicYear={academicYear} />
       <AttendanceActions>
         <DatePicker
           value={date}
-          onChange={setDate}
+          onChange={onDateChange}
+          min={ayDateMin}
+          max={ayDateMax}
           valueFormat="iso"
           placeholder="Pick date"
           align="end"
-          quickPicks={[{ label: "Today", getDate: (t) => t }]}
+          quickPicks={[
+            {
+              label: "Today",
+              getDate: (t) => {
+                const iso = clampIsoDateToAcademicYear(todayYmd(t), academicYear);
+                const [y, m, d] = iso.split("-").map(Number);
+                return new Date(y, m - 1, d);
+              },
+            },
+          ]}
           className="h-10 w-full min-w-0 rounded-xl border-slate-200 dark:border-white/10"
         />
         <Button
@@ -531,9 +676,18 @@ function StudentAttendanceBoard() {
                 {summary?.enrolled ?? "—"} enrolled
               </div>
             </div>
-            <CalendarDays className="h-4 w-4 text-slate-400" />
+            <MonthPicker
+              id="attendance-trend-month"
+              value={trendMonth}
+              onChange={onTrendMonthChange}
+              min={ayMonthMin}
+              max={ayMonthMax}
+              allowClear={false}
+              align="end"
+              className="h-8 w-[8.5rem] shrink-0 rounded-lg border-slate-200 bg-white text-[12px] dark:border-white/10 dark:bg-zinc-900/60"
+            />
           </div>
-          {loading ? (
+          {showBoardLoading ? (
             <Skeleton className="h-36 w-full rounded-xl" />
           ) : (
             <TrendChart points={summary?.trend ?? []} enrolled={summary?.enrolled ?? 0} />
@@ -544,7 +698,7 @@ function StudentAttendanceBoard() {
           <div className="mb-2 text-[13px] font-semibold text-slate-900 dark:text-zinc-50">
             Today&apos;s summary
           </div>
-          {loading ? (
+          {showBoardLoading ? (
             <Skeleton className="mx-auto h-36 w-36 rounded-full" />
           ) : (
             <Donut percent={summary?.presentPercent ?? 0} />
@@ -553,7 +707,7 @@ function StudentAttendanceBoard() {
             <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               Not present today
             </div>
-            {loading ? (
+            {showBoardLoading ? (
               <Skeleton className="h-16 w-full rounded-xl" />
             ) : notPresent.length === 0 ? (
               <p className="text-[13px] text-slate-500">Everyone marked present — or not yet marked.</p>
@@ -634,10 +788,11 @@ function StudentAttendanceBoard() {
               Detailed
             </Button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <StatPill label="Present" value={counts?.present ?? 0} tone="present" />
             <StatPill label="Absent" value={counts?.absent ?? 0} tone="absent" />
             <StatPill label="Halfday" value={counts?.halfday ?? 0} tone="halfday" />
+            <StatPill label="Late" value={counts?.late ?? 0} tone="late" />
             <StatPill label="Leave" value={counts?.leave ?? 0} tone="leave" />
           </div>
         </section>
@@ -692,7 +847,7 @@ function StudentAttendanceBoard() {
               </span>
             ) : null}
           </div>
-          {loading ? (
+          {showBoardLoading ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-16 rounded-xl" />
@@ -781,7 +936,7 @@ function StudentAttendanceBoard() {
         onSaved={() => void refresh()}
       />
 
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+      <Dialog open={reportOpen} onOpenChange={closeReportDialog}>
         <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
             <DialogTitle className="capitalize">{reportMode} attendance report</DialogTitle>
@@ -829,12 +984,30 @@ function StudentAttendanceBoard() {
               </Select>
             </div>
           </div>
+          <p className="text-[12px] text-slate-500 dark:text-zinc-400" role="status">
+            {reportBusy ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                Loading report data…
+              </span>
+            ) : reportMode === "daily" ? (
+              dayRoster.length > 0 ? (
+                `${dayRoster.length} student${dayRoster.length === 1 ? "" : "s"} for ${date}.`
+              ) : (
+                "No students match this class filter for the selected date."
+              )
+            ) : reportData ? (
+              `${reportData.enrolled} student${reportData.enrolled === 1 ? "" : "s"} in range.`
+            ) : (
+              "No report data for this filter."
+            )}
+          </p>
           <Button
             type="button"
             variant="outline"
             className="rounded-full"
-            disabled={reportBusy}
-            onClick={() => void reloadReport()}
+            disabled={reportBusy || reportShareBusy}
+            onClick={() => void loadReport({ force: true })}
           >
             {reportBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
             Refresh data
@@ -844,7 +1017,11 @@ function StudentAttendanceBoard() {
               type="button"
               variant="outline"
               className="rounded-full"
-              disabled={reportBusy || (reportMode === "daily" ? dayRoster.length === 0 : !reportData)}
+              disabled={
+                reportBusy ||
+                reportShareBusy ||
+                (reportMode === "daily" ? dayRoster.length === 0 : !reportData)
+              }
               onClick={exportPdf}
             >
               <FileText className="mr-1.5 h-3.5 w-3.5" />
@@ -853,10 +1030,14 @@ function StudentAttendanceBoard() {
             <Button
               type="button"
               className="rounded-full bg-[#0F766E] text-white hover:bg-[#0D9488]"
-              disabled={reportBusy || (reportMode === "daily" ? dayRoster.length === 0 : !reportData)}
+              disabled={
+                reportBusy ||
+                reportShareBusy ||
+                (reportMode === "daily" ? dayRoster.length === 0 : !reportData)
+              }
               onClick={() => void shareWhatsAppReport()}
             >
-              {reportBusy ? (
+              {reportShareBusy ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
               ) : (
                 <MessageCircle className="mr-1.5 h-3.5 w-3.5" />

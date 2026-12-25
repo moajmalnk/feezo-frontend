@@ -1,4 +1,5 @@
 import { MARKETING } from "@/lib/marketing-content";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 import { composeE164, isValidPhoneNumber, parsePhone } from "@/lib/phone";
 
 export const SCHOOL_TYPES = [
@@ -76,7 +77,7 @@ export function passwordStrength(pw: string): {
   score: number;
 } {
   let score = 0;
-  if (pw.length >= 8) score += 1;
+  if (pw.length >= PASSWORD_MIN_LENGTH) score += 1;
   if (pw.length >= 12) score += 1;
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
   if (/\d/.test(pw)) score += 1;

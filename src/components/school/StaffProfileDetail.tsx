@@ -31,7 +31,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProfileAvatar } from "@/components/ui/profile-avatar";
 import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
-import type { Staff, StaffDocument, StaffDocumentAttachment, TenantUser } from "@/lib/tenant-store";
+import type {
+  Staff,
+  StaffAttendanceMonth,
+  StaffDocument,
+  StaffDocumentAttachment,
+  TenantUser,
+} from "@/lib/tenant-store";
 import { apiGetStaff, apiSetStaffShareToken, apiUpsertStaff } from "@/lib/api/records";
 import { apiRequest, getApiToken } from "@/lib/api/client";
 import {
@@ -44,6 +50,7 @@ import {
   staffGrossSalary,
   upsertStaffAttendanceMonth,
   normalizeStaffAttendanceMonth,
+  getStaffAttendanceForMonth,
   normalizeStaff,
   createStaffShareToken,
   staffCollectGaps,
@@ -52,6 +59,7 @@ import {
   isSalaryMonthSettled,
   type StaffSalaryHistoryEntry,
 } from "@/lib/tenant-store";
+import { workingDaysPlaceholder } from "@/lib/attendance-import";
 import { isStaffSelfPreviewSession, useAuth } from "@/lib/auth";
 import { STAFF_LOGIN_AS_PRESET } from "@/lib/permissions";
 import { isEmbeddedWebView } from "@/lib/native-download";
@@ -65,11 +73,28 @@ import {
   type StaffProfileTabId,
 } from "@/components/school/ProfileDetailTabs";
 import { formatEventDateTime, formatInAppZone } from "@/lib/dates";
-import { cn } from "@/lib/utils";
+import { cn, dayCountInputClass } from "@/lib/utils";
 import { buildStaffPayrollStatement } from "@/lib/staff-payroll";
 import { downloadStaffPayrollReportPdf, receiptBrandingFromSchool } from "@/lib/finance-export";
-import { formatAmount, formatMoney, moneyColumnLabel, moneySymbol } from "@/lib/money";
+import {
+  formatAmount,
+  formatMoney,
+  moneyColumnLabel,
+  moneySymbol,
+  useOrgCurrency,
+} from "@/lib/money";
+import {
+  parseSalaryInput,
+  staffSalaryOverflowMessage,
+  validateStaffSalaryAmount,
+} from "@/lib/staff-salary";
 import { formatPhoneDisplay } from "@/lib/phone";
+import {
+  aadhaarValidationMessage,
+  isValidAadhaar,
+  normalizeAadhaar,
+} from "@/lib/aadhaar";
+import { isValidPan, normalizePan, panValidationMessage } from "@/lib/pan";
 
 const CARD_FRAME =
   "rounded-xl border border-slate-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#171717] dark:text-zinc-100 dark:shadow-black/40";
@@ -266,11 +291,6 @@ function totalSalarySizeClass(formatted: string) {
   return "text-2xl leading-tight";
 }
 
-function parseSalaryInput(raw: string) {
-  const n = Number(raw.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? Math.max(0, n) : 0;
-}
-
 function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -287,7 +307,12 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 function isDocumentComplete(doc: StaffDocument) {
-  return doc.number.trim().length > 0 || (doc.attachments?.length ?? 0) > 0;
+  if ((doc.attachments?.length ?? 0) > 0) return true;
+  const num = doc.number.trim();
+  if (!num) return false;
+  if (doc.id === "doc-aadhaar") return isValidAadhaar(num);
+  if (doc.id === "doc-pan") return isValidPan(num);
+  return true;
 }
 
 export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: () => void }) {
@@ -573,10 +598,6 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
     [staff.statusHistory],
   );
 
-  const totalSalary = useMemo(
-    () => staff.basicSalary + staff.additionalAllowances,
-    [staff.basicSalary, staff.additionalAllowances],
-  );
   const payrollMonth = currentPayrollMonth();
   const payrollStatement = useMemo(
     () => buildStaffPayrollStatement(staff, payrollMonth),
@@ -586,10 +607,12 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
     () => staffPayableSalary(staff, payrollMonth),
     [staff, payrollMonth],
   );
-  const attendanceHistory = useMemo(
-    () => [...(staff.attendanceByMonth ?? [])].sort((a, b) => b.month.localeCompare(a.month)),
-    [staff.attendanceByMonth],
-  );
+  const attendanceHistory = useMemo(() => {
+    const rows = (staff.attendanceByMonth ?? [])
+      .map((row) => normalizeStaffAttendanceMonth(row))
+      .filter((row): row is NonNullable<ReturnType<typeof normalizeStaffAttendanceMonth>> => row !== null);
+    return rows.sort((a, b) => b.month.localeCompare(a.month));
+  }, [staff.attendanceByMonth]);
   const attendanceHistoryRows = useMemo(
     () =>
       attendanceHistory.map((row) => {
@@ -638,34 +661,87 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
   const currentMonthSettled = payrollStatement.currentMonthSettled;
   const currentMonthOutstanding = payrollStatement.currentMonthDue;
 
-  const [attendanceForm, setAttendanceForm] = useState({
-    month: payrollMonth,
-    daysPresent: "",
-    workingDays: "24",
-    paidLeaveDays: "",
-    unpaidLeaveDays: "",
+  const suggestedWorkingDaysForMonth = (month: string) => {
+    const weekdays = weekdaysInMonth(month);
+    return String(weekdays > 0 ? weekdays : 26);
+  };
+
+  const attendanceFormFromRow = (
+    row: StaffAttendanceMonth | null | undefined,
+    month: string,
+  ) => ({
+    month,
+    daysPresent: row ? String(row.daysPresent) : "",
+    workingDays: row ? String(row.workingDays) : suggestedWorkingDaysForMonth(month),
+    paidLeaveDays: row ? String(row.paidLeaveDays || 0) : "",
+    unpaidLeaveDays: row ? String(row.unpaidLeaveDays || 0) : "",
   });
+
+  const [attendanceForm, setAttendanceForm] = useState(() =>
+    attendanceFormFromRow(getStaffAttendanceForMonth(staff, payrollMonth), payrollMonth),
+  );
   const [pendingDeleteMonth, setPendingDeleteMonth] = useState<string | null>(null);
+  const skipAttendanceFormSyncRef = useRef(false);
+  const recordAttendanceFormRef = useRef<HTMLFormElement>(null);
+
+  const loadAttendanceForEdit = (rawRow: (typeof attendanceHistory)[number]) => {
+    const normalized =
+      normalizeStaffAttendanceMonth(rawRow) ?? getStaffAttendanceForMonth(staff, rawRow.month);
+    if (!normalized) return;
+    skipAttendanceFormSyncRef.current = true;
+    setAttendanceForm(attendanceFormFromRow(normalized, normalized.month));
+    queueMicrotask(() => {
+      recordAttendanceFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (skipAttendanceFormSyncRef.current) {
+        skipAttendanceFormSyncRef.current = false;
+      }
+    });
+    toast.message(`Editing ${formatPayrollMonthLabel(normalized.month)}`, {
+      description: "Update the fields above, then Save Month",
+    });
+  };
 
   useEffect(() => {
-    const existing = (staff.attendanceByMonth ?? []).find(
-      (row) => row.month === attendanceForm.month,
-    );
-    setAttendanceForm((prev) => ({
-      ...prev,
-      daysPresent: existing ? String(existing.daysPresent) : "",
-      workingDays: existing ? String(existing.workingDays) : prev.workingDays || "24",
-      paidLeaveDays: existing ? String(existing.paidLeaveDays || 0) : "",
-      unpaidLeaveDays: existing ? String(existing.unpaidLeaveDays || 0) : "",
-    }));
-    // Sync fields when month or staff changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (skipAttendanceFormSyncRef.current) {
+      skipAttendanceFormSyncRef.current = false;
+      return;
+    }
+    const month = attendanceForm.month;
+    const normalized = getStaffAttendanceForMonth(staff, month);
+    setAttendanceForm((prev) => {
+      const next = attendanceFormFromRow(normalized, month);
+      if (
+        prev.month === next.month &&
+        prev.daysPresent === next.daysPresent &&
+        prev.workingDays === next.workingDays &&
+        prev.paidLeaveDays === next.paidLeaveDays &&
+        prev.unpaidLeaveDays === next.unpaidLeaveDays
+      ) {
+        return prev;
+      }
+      return next;
+    });
   }, [attendanceForm.month, staff.id, staff.attendanceByMonth]);
 
   const saveAttendanceMonth = (e: React.FormEvent) => {
     e.preventDefault();
-    const working = Number(attendanceForm.workingDays);
+    if (!attendanceForm.daysPresent.trim()) {
+      toast.error("Enter days present");
+      return;
+    }
+    const workingRaw = attendanceForm.workingDays.trim();
+    const working = workingRaw
+      ? Number(workingRaw)
+      : Number(suggestedWorkingDaysForMonth(attendanceForm.month));
     const present = Number(attendanceForm.daysPresent);
+    if (!Number.isFinite(present) || present < 0) {
+      toast.error("Enter a valid days present value");
+      return;
+    }
+    if (!Number.isFinite(working) || working < 1) {
+      toast.error("Enter working days (1–31)");
+      return;
+    }
     const paidLeave = Number(attendanceForm.paidLeaveDays || 0);
     const unpaidLeave = Number(attendanceForm.unpaidLeaveDays || 0);
     if (Number.isFinite(working) && working > 0 && present + paidLeave + unpaidLeave > working) {
@@ -687,7 +763,10 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
       ...staff,
       attendanceByMonth: upsertStaffAttendanceMonth(staff.attendanceByMonth, normalized),
     };
-    syncStaff(updated);
+    void syncStaff(updated).then(() => {
+      skipAttendanceFormSyncRef.current = true;
+      setAttendanceForm(attendanceFormFromRow(normalized, normalized.month));
+    });
     const payableDays = normalized.daysPresent + normalized.paidLeaveDays;
     toast.success(`Attendance saved · ${formatPayrollMonthLabel(normalized.month)}`, {
       description: `${payableDays}/${normalized.workingDays} payable days · payroll updates automatically`,
@@ -1045,66 +1124,7 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
               </div>
             </section>
 
-            <section className={cn(CARD_FRAME, "min-w-0")}>
-              <h2 className="text-base font-semibold text-black">Payroll Structure</h2>
-              <p className="mt-1 text-[12.5px] text-black/50">
-                Salary components used for make-payment runs.
-              </p>
-              <div className="mt-5 space-y-4">
-                <div>
-                  <label className={META_LABEL} htmlFor="basic-salary">
-                    {moneyColumnLabel("Basic Salary")}
-                  </label>
-                  <Input
-                    id="basic-salary"
-                    type="text"
-                    inputMode="numeric"
-                    value={String(staff.basicSalary)}
-                    onChange={(e) =>
-                      updatePayroll({ basicSalary: parseSalaryInput(e.target.value) })
-                    }
-                    className="mt-1.5 h-10 font-mono text-[14px]"
-                  />
-                </div>
-                <div>
-                  <label className={META_LABEL} htmlFor="additional-allowances">
-                    {moneyColumnLabel("Bonus / Additional Allowances")}
-                  </label>
-                  <Input
-                    id="additional-allowances"
-                    type="text"
-                    inputMode="numeric"
-                    value={String(staff.additionalAllowances)}
-                    onChange={(e) =>
-                      updatePayroll({ additionalAllowances: parseSalaryInput(e.target.value) })
-                    }
-                    className="mt-1.5 h-10 font-mono text-[14px]"
-                  />
-                </div>
-
-                <div className="min-w-0 rounded-lg bg-slate-50 p-4 sm:p-5 dark:bg-zinc-900/70">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-400">
-                    Total Salary
-                  </div>
-                  <div className="mt-2 flex min-w-0 items-baseline gap-1.5">
-                    <span className="shrink-0 font-mono text-base font-bold text-black sm:text-lg">
-                      {moneySymbol()}
-                    </span>
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 break-all font-mono font-bold tracking-tight text-black",
-                        totalSalarySizeClass(formatAmount(totalSalary)),
-                      )}
-                    >
-                      {formatAmount(totalSalary)}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[11px] text-black/45">
-                    Pro-rata payable is calculated on the Attendance tab from days present.
-                  </p>
-                </div>
-              </div>
-            </section>
+            <PayrollStructureCard staff={staff} onSave={updatePayroll} />
           </div>
         </ProfileTabPanel>
 
@@ -1219,6 +1239,7 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
               </div>
 
               <form
+                ref={recordAttendanceFormRef}
                 onSubmit={saveAttendanceMonth}
                 className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:items-end"
               >
@@ -1254,8 +1275,8 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                         daysPresent: e.target.value.replace(/[^0-9]/g, ""),
                       }))
                     }
-                    placeholder="20"
-                    className="h-10 min-w-0 font-mono"
+                    placeholder="Enter days"
+                    className={cn("h-10 min-w-0", dayCountInputClass)}
                     required
                   />
                 </div>
@@ -1273,8 +1294,8 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                         paidLeaveDays: e.target.value.replace(/[^0-9]/g, ""),
                       }))
                     }
-                    placeholder="0"
-                    className="h-10 min-w-0 font-mono"
+                    placeholder="If any"
+                    className={cn("h-10 min-w-0", dayCountInputClass)}
                   />
                 </div>
                 <div className="min-w-0 space-y-1.5">
@@ -1291,8 +1312,8 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                         unpaidLeaveDays: e.target.value.replace(/[^0-9]/g, ""),
                       }))
                     }
-                    placeholder="0"
-                    className="h-10 min-w-0 font-mono"
+                    placeholder="If any"
+                    className={cn("h-10 min-w-0", dayCountInputClass)}
                   />
                 </div>
                 <div className="min-w-0 space-y-1.5">
@@ -1306,11 +1327,11 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                     onChange={(e) =>
                       setAttendanceForm((prev) => ({
                         ...prev,
-                        workingDays: e.target.value.replace(/[^0-9]/g, ""),
+                        workingDays: e.target.value.replace(/[^0-9]/g, "").slice(0, 2),
                       }))
                     }
-                    placeholder="24"
-                    className="h-10 min-w-0 font-mono"
+                    placeholder={workingDaysPlaceholder(attendanceForm.month)}
+                    className={cn("h-10 min-w-0", dayCountInputClass)}
                     required
                   />
                 </div>
@@ -1411,15 +1432,7 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                               <div className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setAttendanceForm({
-                                      month: row.month,
-                                      daysPresent: String(row.daysPresent),
-                                      workingDays: String(row.workingDays),
-                                      paidLeaveDays: String(row.paidLeaveDays || 0),
-                                      unpaidLeaveDays: String(row.unpaidLeaveDays || 0),
-                                    })
-                                  }
+                                  onClick={() => loadAttendanceForEdit(row)}
                                   className="grid h-9 w-9 place-items-center rounded-full text-black/45 transition-colors hover:bg-[#0F766E] hover:text-white dark:text-zinc-400"
                                   aria-label={`Edit ${row.month}`}
                                 >
@@ -1520,15 +1533,7 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                                   <div className="inline-flex items-center gap-1">
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        setAttendanceForm({
-                                          month: row.month,
-                                          daysPresent: String(row.daysPresent),
-                                          workingDays: String(row.workingDays),
-                                          paidLeaveDays: String(row.paidLeaveDays || 0),
-                                          unpaidLeaveDays: String(row.unpaidLeaveDays || 0),
-                                        })
-                                      }
+                                      onClick={() => loadAttendanceForEdit(row)}
                                       className="grid h-8 w-8 place-items-center rounded-full text-black/45 transition-colors hover:bg-[#0F766E] hover:text-white dark:text-zinc-400"
                                       aria-label={`Edit ${row.month}`}
                                     >
@@ -1806,14 +1811,16 @@ export function StaffProfileDetail({ staff, onBack }: { staff: Staff; onBack: ()
                   Individual salary disbursements for {staff.name}.
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-4 py-3 dark:bg-zinc-900/70">
-                <Wallet className="h-4 w-4 text-black/45 dark:text-zinc-500" />
-                <div className="text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-500">
-                    Transactions
-                  </div>
-                  <div className="font-mono text-lg font-bold text-black dark:text-zinc-100">
+              <div className="inline-flex shrink-0 items-center gap-2.5 rounded-lg bg-slate-50 px-3.5 py-2.5 dark:bg-zinc-900/70">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-white text-black/45 shadow-sm dark:bg-zinc-800 dark:text-zinc-400">
+                  <Wallet className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="font-mono text-lg font-bold leading-none tabular-nums text-black dark:text-zinc-100">
                     {salaryHistory.length}
+                  </div>
+                  <div className="mt-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-500">
+                    Transactions
                   </div>
                 </div>
               </div>
@@ -1946,6 +1953,11 @@ function DocumentCard({
   onRemoveAttachment: (attachmentId: string) => void;
 }) {
   const isOther = doc.id === "doc-other";
+  const isAadhaar = doc.id === "doc-aadhaar";
+  const isPan = doc.id === "doc-pan";
+  const aadhaarError = isAadhaar ? aadhaarValidationMessage(doc.number) : null;
+  const panError = isPan ? panValidationMessage(doc.number) : null;
+  const numberError = aadhaarError ?? panError;
   const complete = isDocumentComplete(doc);
   const levels = useMemo(() => {
     if (doc.levels?.length) return doc.levels;
@@ -1971,20 +1983,19 @@ function DocumentCard({
   const activeLevel = levels.find((l) => l.id === activeLevelId) ?? levels[0];
   const attachLevelId = showLevelTabs ? activeLevelId : (levels[0]?.id ?? "files");
 
-  const numberPlaceholder =
-    doc.id === "doc-aadhaar"
-      ? "XXXX XXXX XXXX"
-      : doc.id === "doc-pan"
-        ? "ABCDE1234F"
-        : "Optional reference";
+  const numberPlaceholder = isAadhaar
+    ? "12-digit Aadhaar"
+    : doc.id === "doc-pan"
+      ? "ABCDE1234F"
+      : "Optional reference";
 
   return (
     <div className="min-w-0 rounded-lg border border-slate-100 bg-slate-50/50 p-4 dark:border-white/10 dark:bg-zinc-900/70">
       <div className="flex items-start justify-between gap-2">
-        <div className={META_LABEL}>{doc.label}</div>
+        <div className={cn(META_LABEL, "min-w-0 flex-1 leading-snug")}>{doc.label}</div>
         <span
           className={cn(
-            "inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+            "inline-flex max-w-[45%] shrink-0 rounded-full px-2 py-0.5 text-center text-[10px] font-semibold leading-tight",
             complete
               ? "bg-[#CCFBF1] text-black dark:bg-[#0F766E]/35 dark:text-[#5EEAD4]"
               : "bg-slate-200/80 font-medium text-black/50 dark:bg-white/10 dark:text-zinc-400",
@@ -1995,12 +2006,35 @@ function DocumentCard({
       </div>
 
       {!isOther && (
-        <Input
-          value={doc.number}
-          onChange={(e) => onNumberChange(e.target.value)}
-          placeholder={numberPlaceholder}
-          className="mt-1.5 h-10 border-slate-200 bg-white font-mono text-[13px] dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
-        />
+        <>
+          <Input
+            value={doc.number}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (isAadhaar) onNumberChange(normalizeAadhaar(raw));
+              else if (isPan) onNumberChange(normalizePan(raw));
+              else onNumberChange(raw);
+            }}
+            placeholder={numberPlaceholder}
+            inputMode={isAadhaar ? "numeric" : isPan ? "text" : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={isAadhaar ? 12 : isPan ? 10 : undefined}
+            aria-invalid={Boolean(numberError)}
+            className={cn(
+              "mt-1.5 block h-10 min-w-0 w-full border-slate-200 bg-white py-2 font-mono text-sm leading-normal dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100",
+              isAadhaar && "tabular-nums tracking-normal",
+              isPan && "uppercase tracking-wide",
+              numberError &&
+                "border-[#FECACA] focus-visible:border-[#EF4444] focus-visible:ring-[#EF4444]/20",
+            )}
+          />
+          {numberError ? (
+            <p className="mt-1 text-[11px] leading-snug text-red-600 dark:text-red-400" role="alert">
+              {numberError}
+            </p>
+          ) : null}
+        </>
       )}
 
       {isOther && (
@@ -2136,6 +2170,220 @@ function DocumentCard({
         </p>
       </div>
     </div>
+  );
+}
+
+function PayrollStructureCard({
+  staff,
+  onSave,
+}: {
+  staff: Staff;
+  onSave: (patch: Partial<Pick<Staff, "basicSalary" | "additionalAllowances">>) => void;
+}) {
+  const currency = useOrgCurrency();
+  const [basicDraft, setBasicDraft] = useState(() => formatAmount(staff.basicSalary));
+  const [allowanceDraft, setAllowanceDraft] = useState(() =>
+    formatAmount(staff.additionalAllowances),
+  );
+  const [basicError, setBasicError] = useState<string | null>(null);
+  const [allowanceError, setAllowanceError] = useState<string | null>(null);
+  const [pendingHigh, setPendingHigh] = useState<{
+    field: "basicSalary" | "additionalAllowances";
+    amount: number;
+    label: string;
+  } | null>(null);
+  const skipHighSalaryRevert = useRef(false);
+
+  useEffect(() => {
+    setBasicDraft(formatAmount(staff.basicSalary));
+    setAllowanceDraft(formatAmount(staff.additionalAllowances));
+    setBasicError(null);
+    setAllowanceError(null);
+    setPendingHigh(null);
+  }, [staff.id, staff.basicSalary, staff.additionalAllowances]);
+
+  const overflowMessage = staffSalaryOverflowMessage(staff, currency);
+  const draftTotal = parseSalaryInput(basicDraft) + parseSalaryInput(allowanceDraft);
+
+  const revertField = (field: "basicSalary" | "additionalAllowances") => {
+    if (field === "basicSalary") {
+      setBasicDraft(formatAmount(staff.basicSalary));
+      setBasicError(null);
+      return;
+    }
+    setAllowanceDraft(formatAmount(staff.additionalAllowances));
+    setAllowanceError(null);
+  };
+
+  const commitField = (
+    field: "basicSalary" | "additionalAllowances",
+    raw: string,
+    label: string,
+  ) => {
+    const saved = field === "basicSalary" ? staff.basicSalary : staff.additionalAllowances;
+    const amount = parseSalaryInput(raw);
+    const setError = field === "basicSalary" ? setBasicError : setAllowanceError;
+    const setDraft = field === "basicSalary" ? setBasicDraft : setAllowanceDraft;
+
+    if (amount === saved) {
+      setDraft(formatAmount(saved));
+      setError(null);
+      return;
+    }
+
+    const result = validateStaffSalaryAmount(amount, { currency, fieldLabel: label });
+    if (!result.ok) {
+      setError(result.message);
+      toast.error(result.message);
+      setDraft(formatAmount(saved));
+      return;
+    }
+
+    setError(null);
+    if (result.unusuallyHigh) {
+      setPendingHigh({ field, amount: result.amount, label });
+      return;
+    }
+
+    onSave({ [field]: result.amount });
+  };
+
+  return (
+    <section className={cn(CARD_FRAME, "min-w-0")}>
+      <h2 className="text-base font-semibold text-black">Payroll Structure</h2>
+      <p className="mt-1 text-[12.5px] text-black/50">
+        Salary components used for make-payment runs.
+      </p>
+      {overflowMessage && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100">
+          {overflowMessage}
+        </p>
+      )}
+      <div className="mt-5 space-y-4">
+        <div>
+          <label className={META_LABEL} htmlFor="basic-salary">
+            {moneyColumnLabel("Basic Salary")}
+          </label>
+          <Input
+            id="basic-salary"
+            type="text"
+            inputMode="numeric"
+            value={basicDraft}
+            aria-invalid={Boolean(basicError)}
+            onChange={(e) => {
+              setBasicDraft(e.target.value);
+              if (basicError) setBasicError(null);
+            }}
+            onBlur={(e) => commitField("basicSalary", e.target.value, "Basic salary")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+            className="mt-1.5 h-10 tabular-nums text-[14px]"
+          />
+          {basicError && (
+            <p className="mt-1.5 text-[12px] text-red-600 dark:text-rose-300">{basicError}</p>
+          )}
+        </div>
+        <div>
+          <label className={META_LABEL} htmlFor="additional-allowances">
+            {moneyColumnLabel("Bonus / Additional Allowances")}
+          </label>
+          <Input
+            id="additional-allowances"
+            type="text"
+            inputMode="numeric"
+            value={allowanceDraft}
+            aria-invalid={Boolean(allowanceError)}
+            onChange={(e) => {
+              setAllowanceDraft(e.target.value);
+              if (allowanceError) setAllowanceError(null);
+            }}
+            onBlur={(e) =>
+              commitField("additionalAllowances", e.target.value, "Bonus / additional allowances")
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+            className="mt-1.5 h-10 tabular-nums text-[14px]"
+          />
+          {allowanceError && (
+            <p className="mt-1.5 text-[12px] text-red-600 dark:text-rose-300">{allowanceError}</p>
+          )}
+        </div>
+
+        <div className="min-w-0 rounded-lg bg-slate-50 p-4 sm:p-5 dark:bg-zinc-900/70">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-black/45 dark:text-zinc-400">
+            Total Salary
+          </div>
+          <div className="mt-2 flex min-w-0 items-baseline gap-1.5 overflow-x-auto">
+            <span className="shrink-0 text-base font-bold text-black sm:text-lg">
+              {moneySymbol()}
+            </span>
+            <span
+              className={cn(
+                "min-w-0 shrink-0 whitespace-nowrap font-bold tabular-nums tracking-tight text-black",
+                totalSalarySizeClass(formatAmount(draftTotal)),
+              )}
+            >
+              {formatAmount(draftTotal)}
+            </span>
+          </div>
+          <p className="mt-2 text-[11px] text-black/45">
+            Pro-rata payable is calculated on the Attendance tab from days present.
+          </p>
+        </div>
+      </div>
+
+      <Dialog
+        open={Boolean(pendingHigh)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (skipHighSalaryRevert.current) {
+            skipHighSalaryRevert.current = false;
+            setPendingHigh(null);
+            return;
+          }
+          if (pendingHigh) revertField(pendingHigh.field);
+          setPendingHigh(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Confirm unusually high salary</DialogTitle>
+            <DialogDescription>
+              {pendingHigh
+                ? `${pendingHigh.label} of ${formatMoney(pendingHigh.amount, currency)} is unusually high for a monthly school salary. Save this amount anyway?`
+                : "This monthly salary is unusually high. Save it anyway?"}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                if (pendingHigh) revertField(pendingHigh.field);
+                setPendingHigh(null);
+              }}
+            >
+              Go back
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full"
+              onClick={() => {
+                if (!pendingHigh) return;
+                skipHighSalaryRevert.current = true;
+                onSave({ [pendingHigh.field]: pendingHigh.amount });
+                setPendingHigh(null);
+              }}
+            >
+              Save amount
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 

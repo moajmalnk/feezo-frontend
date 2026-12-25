@@ -204,6 +204,7 @@ function MetricCard({
   badge,
   spark,
   heartbeat,
+  onRefresh,
 }: {
   label: string;
   value: string;
@@ -214,6 +215,7 @@ function MetricCard({
   badge?: ReactNode;
   spark?: number[];
   heartbeat?: boolean;
+  onRefresh?: () => void;
 }) {
   const isLime = tone === "lime";
   const isBlack = tone === "black";
@@ -221,7 +223,14 @@ function MetricCard({
   const accentFg = isLime ? "text-[#0F766E]" : isBlack ? "text-white" : "text-white";
 
   return (
-    <OrganicCard tone={tone} cornerSide={cornerSide} arrow padded>
+    <OrganicCard
+      tone={tone}
+      cornerSide={cornerSide}
+      arrow={Boolean(onRefresh)}
+      onArrowClick={onRefresh}
+      arrowAriaLabel="Refresh metrics"
+      padded
+    >
       <div className="flex items-start justify-between gap-2">
         <div
           className={`text-[12px] font-medium ${isLime ? "text-white/75" : isBlack ? "text-white/75" : "text-black/55"}`}
@@ -281,19 +290,23 @@ export function OverviewView() {
   const [data, setData] = useState<SuperAdminOverview | null>(null);
   const [tenants, setTenants] = useState<Tenant[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    const isRefresh = reloadToken > 0;
     (async () => {
-      setLoading(true);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
       setError(null);
       try {
         if (!getApiToken()) throw new ApiError("Not authenticated", 401);
+        const bust = reloadToken > 0 ? reloadToken : undefined;
         const [overviewResult, tenantsResult] = await Promise.allSettled([
-          fetchSuperAdminOverview(),
-          fetchSuperAdminTenants(),
+          fetchSuperAdminOverview({ bustCache: bust }),
+          fetchSuperAdminTenants({ bustCache: bust }),
         ]);
         if (cancelled) return;
         if (overviewResult.status === "rejected") {
@@ -313,7 +326,10 @@ export function OverviewView() {
           setError(err instanceof ApiError ? err.message : "Could not load overview");
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     })();
     return () => {
@@ -333,6 +349,8 @@ export function OverviewView() {
       wasBlocked = blocked;
     });
   }, [error, loading]);
+
+  const refreshMetrics = () => setReloadToken((n) => n + 1);
 
   const overview = data ?? EMPTY_OVERVIEW;
   const portfolio = useMemo(
@@ -396,9 +414,9 @@ export function OverviewView() {
     value: p.count,
   }));
 
-  if (loading) return <OverviewSkeleton />;
+  if (loading && !data) return <OverviewSkeleton />;
 
-  if (error || !data) {
+  if ((error || !data) && !refreshing) {
     const offline = isBrowserOffline() || /offline/i.test(error ?? "");
     return (
       <div
@@ -449,7 +467,12 @@ export function OverviewView() {
   }
 
   return (
-    <div className="min-w-0 max-w-full space-y-4 overflow-x-clip sm:space-y-6">
+    <div
+      className={cn(
+        "min-w-0 max-w-full space-y-4 overflow-x-clip sm:space-y-6 transition-opacity",
+        refreshing && "opacity-60",
+      )}
+    >
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0 space-y-2">
           <p className="text-[13px] leading-relaxed text-black/55 sm:text-[14px]">
@@ -493,6 +516,7 @@ export function OverviewView() {
           spark={spark}
           badge={<GrowthBadge pct={overview.weekGrowthPct ?? 0} label="WoW" />}
           sub={<span>{schoolStatusSub}</span>}
+          onRefresh={refreshMetrics}
         />
         <MetricCard
           label="Monthly Recurring Revenue"
@@ -505,6 +529,7 @@ export function OverviewView() {
             <GrowthBadge pct={overview.monthGrowthPct ?? 0} label="MoM" />
           }
           sub={<span>ARR {formatInr(overview.arr)}</span>}
+          onRefresh={refreshMetrics}
         />
         <MetricCard
           label="Seat Utilization"
@@ -517,6 +542,7 @@ export function OverviewView() {
               {enrolled.toLocaleString("en-IN")} / {seats.toLocaleString("en-IN")} seats
             </span>
           }
+          onRefresh={refreshMetrics}
         />
         <MetricCard
           label="Trial → Active"
@@ -531,6 +557,7 @@ export function OverviewView() {
               {trialCount > 0 ? ` · ${trialCount} still on trial` : ""}
             </span>
           }
+          onRefresh={refreshMetrics}
         />
       </div>
 

@@ -11,11 +11,17 @@ export async function apiAttendanceDay(params: {
   date: string;
   class?: string;
   division?: string;
+  signal?: AbortSignal;
+  skipInflightDedupe?: boolean;
 }): Promise<AttendanceDayResponse> {
   const q = new URLSearchParams({ date: params.date });
   if (params.class && params.class !== "all") q.set("class", params.class);
   if (params.division && params.division !== "all") q.set("division", params.division);
-  return apiRequest<AttendanceDayResponse>(`/api/attendance/day.php?${q.toString()}`);
+  if (params.skipInflightDedupe) q.set("_", String(Date.now()));
+  return apiRequest<AttendanceDayResponse>(`/api/attendance/day.php?${q.toString()}`, {
+    signal: params.signal,
+    skipInflightDedupe: params.skipInflightDedupe,
+  });
 }
 
 export async function apiAttendanceMark(
@@ -27,9 +33,14 @@ export async function apiAttendanceMark(
   });
 }
 
-export async function apiAttendanceSummary(date: string): Promise<AttendanceSummaryResponse> {
+export async function apiAttendanceSummary(
+  date: string,
+  opts?: { signal?: AbortSignal },
+): Promise<AttendanceSummaryResponse> {
   const q = new URLSearchParams({ date });
-  return apiRequest<AttendanceSummaryResponse>(`/api/attendance/summary.php?${q.toString()}`);
+  return apiRequest<AttendanceSummaryResponse>(`/api/attendance/summary.php?${q.toString()}`, {
+    signal: opts?.signal,
+  });
 }
 
 export async function apiAttendanceReport(params: {
@@ -37,11 +48,17 @@ export async function apiAttendanceReport(params: {
   to: string;
   class?: string;
   division?: string;
+  signal?: AbortSignal;
+  skipInflightDedupe?: boolean;
 }): Promise<AttendanceReportResponse> {
   const q = new URLSearchParams({ from: params.from, to: params.to });
   if (params.class && params.class !== "all") q.set("class", params.class);
   if (params.division && params.division !== "all") q.set("division", params.division);
-  return apiRequest<AttendanceReportResponse>(`/api/attendance/report.php?${q.toString()}`);
+  if (params.skipInflightDedupe) q.set("_", String(Date.now()));
+  return apiRequest<AttendanceReportResponse>(`/api/attendance/report.php?${q.toString()}`, {
+    signal: params.signal,
+    skipInflightDedupe: params.skipInflightDedupe,
+  });
 }
 
 export async function apiAttendanceStudentHistory(params: {

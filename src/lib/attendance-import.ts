@@ -20,6 +20,12 @@ export function weekdaysInMonth(month: string): number {
   return count;
 }
 
+/** Non-numeric placeholder hint so users do not confuse it with an entered value. */
+export function workingDaysPlaceholder(month: string): string {
+  const weekdays = weekdaysInMonth(month);
+  return weekdays > 0 ? `e.g. ${weekdays}` : "e.g. 26";
+}
+
 export type SheetIssue = { line: number; message: string };
 
 export type StudentAttendanceImportRow = {

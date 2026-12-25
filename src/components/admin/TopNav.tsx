@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ADMIN_NAV, type ViewKey } from "@/components/admin/admin-nav";
 import { GlobalSearch } from "@/components/admin/GlobalSearch";
 import { PlatformNotificationsMenu } from "@/components/admin/PlatformNotificationsMenu";
+import { PlatformSettingsMenu } from "@/components/admin/PlatformSettingsMenu";
 import { FeezoBrand } from "@/components/brand/FeezoBrand";
 import {
   DropdownMenu,
@@ -66,7 +67,7 @@ export function TopNav() {
           />
         </Link>
 
-        <nav className="hidden min-w-0 items-center gap-0.5 rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-12px_rgba(0,0,0,0.1)] lg:flex xl:gap-1">
+        <nav className="hidden min-w-0 shrink items-center gap-0.5 overflow-x-auto rounded-full border border-[#E5E5E5] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-12px_rgba(0,0,0,0.1)] [scrollbar-width:none] lg:flex xl:gap-1 [&::-webkit-scrollbar]:hidden">
           {ADMIN_NAV.map((n) => {
             const isActive = active === n.key;
             return (
@@ -82,14 +83,14 @@ export function TopNav() {
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="relative z-10 flex shrink-0 items-center gap-1 sm:gap-1.5">
           <GlobalSearch />
           <PlatformNotificationsMenu />
 
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
-                className="grid h-9 w-9 place-items-center rounded-full bg-black text-[11px] font-semibold text-white transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-black/30 sm:h-10 sm:w-10 sm:text-[12px]"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black text-[11px] font-semibold text-white transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-black/30 sm:h-10 sm:w-10 sm:text-[12px]"
                 aria-label="Account menu"
               >
                 {initials}
@@ -128,6 +129,8 @@ export function TopNav() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <PlatformSettingsMenu />
         </div>
       </div>
     </header>

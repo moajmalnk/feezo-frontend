@@ -2,6 +2,7 @@ import { formatEventDateTime } from "@/lib/dates";
 import {
   currentPayrollMonth,
   formatPayrollMonthLabel,
+  getStaffAttendanceForMonth,
   isSalaryMonthSettled,
   salaryHistoryPayrollMonth,
   salaryPaidAmountForMonth,
@@ -64,15 +65,35 @@ function ledgerStatus(
   return "Due";
 }
 
+function paymentsForMonth(
+  salaryHistory: StaffSalaryHistoryEntry[],
+  month: string,
+): StaffSalaryHistoryEntry[] {
+  return salaryHistory.filter((entry) => salaryHistoryPayrollMonth(entry) === month);
+}
+
+/**
+ * Payroll is due only after attendance is recorded or a salary payment exists.
+ * Full-gross fallback without either would mark an in-progress / unrecorded month outstanding.
+ */
+function isPayrollMonthGenerated(
+  staff: Staff,
+  salaryHistory: StaffSalaryHistoryEntry[],
+  month: string,
+): boolean {
+  if (getStaffAttendanceForMonth(staff, month)) return true;
+  return paymentsForMonth(salaryHistory, month).length > 0;
+}
+
 /** Payroll register / report status for one staff month (Due · Partial · Queued · Paid). */
 export function staffPayrollMonthStatus(
   staff: Staff,
   month: string,
 ): StaffPayrollLedgerStatus {
+  const salaryHistory = staff.salaryHistory ?? [];
+  if (!isPayrollMonthGenerated(staff, salaryHistory, month)) return "No due";
   const pay = staffPayableSalary(staff, month);
-  const payments = (staff.salaryHistory ?? []).filter(
-    (entry) => salaryHistoryPayrollMonth(entry) === month,
-  );
+  const payments = paymentsForMonth(salaryHistory, month);
   const paid = payments.reduce((sum, entry) => sum + entry.amount, 0);
   return ledgerStatus(pay.payable, paid, payments);
 }
@@ -187,13 +208,13 @@ export function buildStaffPayrollStatement(
     const month = salaryHistoryPayrollMonth(entry);
     if (month) monthSet.add(month);
   }
-  monthSet.add(payrollMonth);
 
   const ledger: StaffPayrollLedgerRow[] = Array.from(monthSet)
     .sort((a, b) => b.localeCompare(a))
+    .filter((month) => isPayrollMonthGenerated(staff, salaryHistory, month))
     .map((month) => {
       const pay = staffPayableSalary(staff, month);
-      const payments = salaryHistory.filter((entry) => salaryHistoryPayrollMonth(entry) === month);
+      const payments = paymentsForMonth(salaryHistory, month);
       const paid = payments.reduce((sum, entry) => sum + entry.amount, 0);
       const outstanding = Math.max(0, pay.payable - paid);
       return {
@@ -214,21 +235,23 @@ export function buildStaffPayrollStatement(
   const ledgerOutstanding = ledger.reduce((sum, row) => sum + row.outstanding, 0);
   const totalDue = Math.max(ledgerOutstanding, Math.max(0, totalPayable - totalPaid));
 
+  const currentMonthReady = isPayrollMonthGenerated(staff, salaryHistory, payrollMonth);
   const currentMonthPay = staffPayableSalary(staff, payrollMonth);
   const currentMonthPaid = salaryPaidAmountForMonth(salaryHistory, payrollMonth);
-  const currentMonthDue = Math.max(0, currentMonthPay.payable - currentMonthPaid);
-  const currentMonthSettled = isSalaryMonthSettled(
-    salaryHistory,
-    payrollMonth,
-    currentMonthPay.payable,
-  );
+  const currentMonthPayable = currentMonthReady ? currentMonthPay.payable : 0;
+  const currentMonthDue = currentMonthReady
+    ? Math.max(0, currentMonthPay.payable - currentMonthPaid)
+    : 0;
+  const currentMonthSettled = currentMonthReady
+    ? isSalaryMonthSettled(salaryHistory, payrollMonth, currentMonthPay.payable)
+    : false;
 
   return {
     payrollMonth,
     totalPayable,
     totalPaid,
     totalDue,
-    currentMonthPayable: currentMonthPay.payable,
+    currentMonthPayable,
     currentMonthPaid,
     currentMonthDue,
     currentMonthSettled,

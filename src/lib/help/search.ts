@@ -5,6 +5,48 @@ function normalize(text: string) {
   return text.toLowerCase().normalize("NFKD");
 }
 
+/**
+ * Help guides are written in English. Malayalam questions otherwise tokenize to
+ * nothing (`tokenizeHelpQuery` keeps a–z only), so Feezo waits on the model.
+ */
+const MALAYALAM_HELP_ALIASES: Array<[RegExp, string]> = [
+  [/എങ്ങനെ|എങ്ങിനെ/, "how"],
+  [/എവിടെ/, "where"],
+  [/പേയ്മെന്റ്|പെയ്മെന്റ്|പേയ്മെന്റ|പെയ്മെന്റ/, "payment"],
+  [/ഫീസ്|ഫീസ/, "fee"],
+  [/രസീത്|രസീതി/, "receipt"],
+  [/രക്ഷിതാവ്|രക്ഷിതാവിന്റെ|രക്ഷാകർത്താവ്|രക്ഷിതാക്കൾ/, "parent guardian"],
+  [/പേരന്റ്\s*പേ(?!യ)/, "parent pay online"],
+  [/പേരന്റ്/, "parent"],
+  [/ഓൺലൈൻ|ഓണ്‍ലൈൻ|ഓൺ ലൈൻ/, "online"],
+  [/ക്യാഷ്ഫ്രീ|ക്യാഷ് ഫ്രീ/, "cashfree"],
+  [/സ്വീകരിക്ക|വാങ്ങി|കളക്ട്|കളക്ഷൻ/, "receive collect"],
+  [/ചേർക്ക|ആഡ്|ചേർക്കാം|ചേർക്കുക/, "add"],
+  [/വിദ്യാർത്ഥി|സ്റ്റുഡന്റ്/, "student"],
+  [/അഡ്മിഷൻ|അഡ്മിറ്റ്|പ്രവേശനം/, "admit admission"],
+  [/പ്രൊഫൈൽ/, "profile"],
+  [/അറ്റൻഡൻസ്|ഹാജർ/, "attendance"],
+  [/സ്റ്റാഫ്|ജീവനക്കാ/, "staff"],
+  [/ശമ്പളം|പേറോൾ/, "salary payroll"],
+  [/സെറ്റപ്പ്|സജ്ജീകര/, "setup"],
+  [/ക്രമീകരണം|സെറ്റിംഗ്/, "settings"],
+  [/കുടിശ്ശിക|ബാക്കി/, "overdue outstanding due"],
+  [/റിപ്പോർട്ട്/, "report"],
+  [/ബാക്കപ്പ്/, "backup"],
+  [/ഉപയോക്ത/, "users"],
+  [/ക്ലാസ്/, "class"],
+  [/ബ്രാഞ്ച്|ക്യാമ്പസ്/, "branch campus"],
+];
+
+/** Append English help keywords for Malayalam questions so guide search can match. */
+export function expandHelpQuery(query: string): string {
+  const extra: string[] = [];
+  for (const [pattern, english] of MALAYALAM_HELP_ALIASES) {
+    if (pattern.test(query)) extra.push(english);
+  }
+  return extra.length ? `${query} ${extra.join(" ")}` : query;
+}
+
 const STOP_WORDS = new Set([
   "how",
   "do",
@@ -34,7 +76,7 @@ const STOP_WORDS = new Set([
 ]);
 
 export function tokenizeHelpQuery(query: string): string[] {
-  return normalize(query)
+  return normalize(expandHelpQuery(query))
     .split(/[^a-z0-9&]+/)
     .filter((t) => t.length > 1 && !STOP_WORDS.has(t));
 }

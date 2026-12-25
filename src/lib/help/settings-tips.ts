@@ -1,4 +1,5 @@
 import type { InfoTipContent } from "@/components/ui/info-tip";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 /* -------------------------------------------------------------------------- */
 /*                               School Details                               */
@@ -393,8 +394,8 @@ export const USER_STAFF_TIP: InfoTipContent = {
 export const USER_PASSWORD_TIP: InfoTipContent = {
   title: "Password",
   points: [
-    "New users need at least 8 characters. Share it privately.",
-    "When editing, leave blank to keep the current password, or type a new one (min 8).",
+    `New users need at least ${PASSWORD_MIN_LENGTH} characters. Share it privately.`,
+    `When editing, leave blank to keep the current password, or type a new one (min ${PASSWORD_MIN_LENGTH}).`,
     "Prefer Send reset link — the user sets their own password by email, without Feezo or a super admin.",
   ],
 };

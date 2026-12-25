@@ -6,6 +6,7 @@ import {
   type ClassConfig,
   type Student,
 } from "@/lib/tenant-store";
+import { sanitizeStoredStudentDue } from "@/lib/student-due";
 
 export type StudentCsvRow = {
   name: string;
@@ -297,7 +298,7 @@ function findHeaderRowIndex(table: string[][]): number {
 
 function parseDue(raw: string): number {
   const n = Number(String(raw).replace(/[^0-9.-]/g, ""));
-  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  return sanitizeStoredStudentDue(n);
 }
 
 export function parseStudentCsv(text: string): StudentCsvRow[] {
@@ -434,12 +435,79 @@ export function parseClassLabel(raw: string): {
     return { grade, section, className: composeClassName(grade, section) };
   }
 
+  // Compact labels used in search and imports: "1A", "Grade1A", "Class 10B".
+  const compact = cleaned.match(
+    /^(?:(?:grade|class|std\.?|standard|g)\s*[.\-]?\s*)?(\d{1,2})\s*([A-Za-z]{1,6})$/i,
+  );
+  if (compact) {
+    const grade = normalizeGradeLabel(compact[1]);
+    const section = compact[2].trim().toUpperCase();
+    return { grade, section, className: composeClassName(grade, section) };
+  }
+
   const parts = splitClassName(cleaned);
   return {
     grade: parts.grade,
     section: parts.section,
     className: composeClassName(parts.grade, parts.section) || parts.grade || cleaned,
   };
+}
+
+/** Compact class key so "Grade 1 - A", "1-A", and "1A" compare equal. */
+export function compactClassSearchKey(value: string): string {
+  const parsed = parseClassLabel(value);
+  const source = (parsed.className || value).trim().toLowerCase();
+  return source.replace(/\b(?:grade|class|std\.?|standard)\b/g, "").replace(/[^a-z0-9]+/g, "");
+}
+
+/** Canonical class name for reports when enrollment stored an id or alias. */
+export function resolveReportClassLabel(
+  raw: string,
+  classes: ClassConfig[] = [],
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "—") return trimmed || "—";
+  return resolveClassConfigForStudent(classes, trimmed)?.className.trim() || trimmed;
+}
+
+/**
+ * True when a typed class query matches an enrolled/class label, including aliases
+ * such as "1A" for "Grade 1 - A" and class ids resolved through the class catalog.
+ */
+export function classLabelMatchesQuery(
+  classLabel: string,
+  query: string,
+  classes: ClassConfig[] = [],
+): boolean {
+  const cls = classLabel.trim();
+  const q = query.trim();
+  if (!cls || !q) return false;
+
+  const needle = q.toLowerCase();
+  const labels = new Set<string>([cls]);
+  const resolved = classes.length ? resolveClassConfigForStudent(classes, cls) : undefined;
+  if (resolved) {
+    labels.add(resolved.className);
+    labels.add(resolved.grade);
+    labels.add(resolved.section);
+    labels.add(resolved.id);
+    const composed = composeClassName(resolved.grade || "", resolved.section || "");
+    if (composed) labels.add(composed);
+  }
+
+  for (const label of labels) {
+    if (label && label.toLowerCase().includes(needle)) return true;
+  }
+
+  if (classes.length && studentEnrolledInClassLabel(cls, q, classes)) return true;
+
+  const compactNeedle = compactClassSearchKey(q);
+  if (compactNeedle.length < 2) return false;
+  for (const label of labels) {
+    if (!label) continue;
+    if (compactClassSearchKey(label) === compactNeedle) return true;
+  }
+  return false;
 }
 
 export function normalizeClassLabelKey(className: string): string {
@@ -651,23 +719,90 @@ export function matchExistingClass(classes: ClassConfig[], label: string): Class
   return preferFundedClassConfig(matches);
 }
 
+function classIdBase(id: string): string {
+  return id.trim().replace(/--[A-Za-z0-9]+$/, "").toLowerCase();
+}
+
+/** True when a student/class label is the class public id (including year-cloned ids). */
+export function classIdMatchesLabel(classId: string, label: string): boolean {
+  const id = classId.trim().toLowerCase();
+  const needle = label.trim().toLowerCase();
+  if (!id || !needle) return false;
+  if (id === needle) return true;
+  const idBase = classIdBase(classId);
+  const needleBase = classIdBase(label);
+  return Boolean(idBase) && (idBase === needle || id === needleBase || idBase === needleBase);
+}
+
+function classGradeKey(cls: ClassConfig): string {
+  const parts = splitClassName(cls.className);
+  return normalizeClassLabelKey((cls.grade || parts.grade || cls.className).trim());
+}
+
 /** All class tiers that fuzzy-match a student/class label (Class 1 - A ≡ Grade 1 - A). */
 export function matchExistingClasses(classes: ClassConfig[], label: string): ClassConfig[] {
-  const parsed = parseClassLabel(label);
+  const trimmed = label.trim();
+  if (!trimmed) return [];
+  const parsed = parseClassLabel(trimmed);
   const needleKey = normalizeClassLabelKey(parsed.className);
-  if (!needleKey) return [];
-  return classes.filter((cls) => {
-    if (classIdentityKey(cls) === needleKey) return true;
-    if (normalizeClassLabelKey(cls.className) === needleKey) return true;
-    const parts = splitClassName(cls.className);
-    const grade = (cls.grade || parts.grade || "").trim();
-    const section = (cls.section || parts.section || "").trim();
-    return (
-      normalizeClassLabelKey(grade) === normalizeClassLabelKey(parsed.grade) &&
-      normalizeClassLabelKey(section) === normalizeClassLabelKey(parsed.section) &&
-      Boolean(parsed.grade)
+  const matched = new Map<string, ClassConfig>();
+  const add = (cls: ClassConfig) => {
+    if (!matched.has(cls.id)) matched.set(cls.id, cls);
+  };
+
+  const lower = trimmed.toLowerCase();
+  for (const cls of classes) {
+    if (classIdMatchesLabel(cls.id, trimmed)) add(cls);
+    if (cls.className.trim().toLowerCase() === lower) add(cls);
+  }
+  // Prefer an exact id / class-name hit so a class literally named "1A" is not
+  // rewritten to "Grade 1 - A" before catalog lookup.
+  if (matched.size > 0) {
+    const keys = new Set(
+      Array.from(matched.values())
+        .map((cls) => classIdentityKey(cls))
+        .filter(Boolean),
     );
-  });
+    for (const cls of classes) {
+      if (keys.has(classIdentityKey(cls))) add(cls);
+    }
+    return Array.from(matched.values());
+  }
+
+  if (needleKey) {
+    for (const cls of classes) {
+      if (classIdentityKey(cls) === needleKey) {
+        add(cls);
+        continue;
+      }
+      if (normalizeClassLabelKey(cls.className) === needleKey) {
+        add(cls);
+        continue;
+      }
+      const parts = splitClassName(cls.className);
+      const grade = (cls.grade || parts.grade || "").trim();
+      const section = (cls.section || parts.section || "").trim();
+      if (
+        normalizeClassLabelKey(grade) === normalizeClassLabelKey(parsed.grade) &&
+        normalizeClassLabelKey(section) === normalizeClassLabelKey(parsed.section) &&
+        Boolean(parsed.grade)
+      ) {
+        add(cls);
+      }
+    }
+  }
+
+  // Grade-only enrollment ("LKG", "TT") maps to the single class tier for that grade.
+  if (parsed.grade && !parsed.section) {
+    const gradeNeedle = normalizeClassLabelKey(parsed.grade);
+    const gradeMatches = classes.filter((cls) => classGradeKey(cls) === gradeNeedle);
+    const identities = new Set(gradeMatches.map((cls) => classIdentityKey(cls)).filter(Boolean));
+    if (identities.size === 1) {
+      for (const cls of gradeMatches) add(cls);
+    }
+  }
+
+  return Array.from(matched.values());
 }
 
 /**
@@ -683,9 +818,39 @@ export function resolveClassConfigForStudent(
   if (!trimmed) return undefined;
   const matches = matchExistingClasses(classes, trimmed);
   if (matches.length === 0) {
-    return classes.find((c) => c.className === trimmed);
+    return classes.find((c) => c.className === trimmed || classIdMatchesLabel(c.id, trimmed));
   }
   return preferFundedClassConfig(matches);
+}
+
+/** Student belongs to the selected Receive Payment class, including id / grade aliases. */
+export function studentEnrolledInClassLabel(
+  studentCls: string,
+  selectedClass: string,
+  classes: ClassConfig[],
+): boolean {
+  const enrolled = studentCls.trim();
+  const selected = selectedClass.trim();
+  if (!enrolled || !selected) return false;
+  if (normalizeClassLabelKey(enrolled) === normalizeClassLabelKey(selected)) return true;
+  const studentClass = resolveClassConfigForStudent(classes, enrolled);
+  const selectedTier = resolveClassConfigForStudent(classes, selected);
+  if (studentClass && selectedTier) {
+    return classIdentityKey(studentClass) === classIdentityKey(selectedTier);
+  }
+  if (
+    studentClass &&
+    normalizeClassLabelKey(studentClass.className) === normalizeClassLabelKey(selected)
+  ) {
+    return true;
+  }
+  if (
+    selectedTier &&
+    normalizeClassLabelKey(enrolled) === normalizeClassLabelKey(selectedTier.className)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function buildClassFromLabel(id: string, label: string): ClassConfig {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   Download,
   FileSpreadsheet,
   Loader2,
-  MoreHorizontal,
   Pencil,
   Plus,
   Printer,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { ReportPdfLayoutDialog } from "@/components/school/finance/report-chrome";
+import { ReportExportButtons } from "@/components/school/finance/report-chrome";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,13 +26,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OrganicCard } from "@/components/ui/organic-card";
@@ -45,6 +38,13 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  academicYearCoverageCaption,
+  clampIsoDateToAcademicYear,
+  defaultIsoDateForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
+} from "@/lib/academic-year";
 import { getApiToken } from "@/lib/api/client";
 import { financeViewNav } from "@/lib/finance-tabs";
 import {
@@ -55,7 +55,6 @@ import {
   apiGlListAccounts,
   apiGlListJournals,
   apiGlReportTrialBalance,
-  apiGlUpdateAllBooks,
   apiGlUpdateJournal,
   apiGlVoidJournal,
   glInstallHint,
@@ -108,6 +107,44 @@ const EMPTY_BANK_FORM: BankFormState = {
   micr: "",
 };
 
+type BankFieldErrors = {
+  ifsc?: string;
+  bankName?: string;
+  accountNo?: string;
+  ledgerName?: string;
+};
+
+const EMPTY_BANK_FIELD_ERRORS: BankFieldErrors = {};
+
+function collectBankFieldErrors(form: BankFormState): BankFieldErrors {
+  const errors: BankFieldErrors = {};
+  const ifsc = normalizeIfsc(form.ifsc);
+  const accountNo = form.accountNo.replace(/\s+/g, "");
+  if (!form.ledgerName.trim()) errors.ledgerName = "Enter a ledger name";
+  if (!isValidIfsc(ifsc)) errors.ifsc = "Enter a valid IFSC code";
+  if (!accountNo || accountNo.length < 6) errors.accountNo = "Enter the bank account number";
+  if (!form.bankName.trim()) errors.bankName = "Fetch IFSC details or enter the bank name";
+  return errors;
+}
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-[#EF4444]" aria-hidden>
+      *
+    </span>
+  );
+}
+
+function revealBankFieldError(focusId: string | null) {
+  if (!focusId) return;
+  const field = document.getElementById(focusId);
+  field?.focus();
+  (document.getElementById(`${focusId}-error`) ?? field)?.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+  });
+}
+
 type TransferReportRow = {
   id: string;
   date: string;
@@ -123,6 +160,179 @@ type TransferPreset = "cash_to_bank" | "bank_to_cash" | "bank_to_bank";
 
 function isCashOrBank(a: GlAccount) {
   return a.isCash || a.isBank;
+}
+
+function isoDateToLocalDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y || 1970, (m || 1) - 1, d || 1);
+}
+
+function transferTodayQuickPick(academicYear: string) {
+  return [
+    {
+      label: "Today",
+      getDate: (t: Date) => isoDateToLocalDate(defaultIsoDateForAcademicYear(academicYear, t)),
+    },
+  ];
+}
+
+/** Returns a warning when the transfer date is missing or outside the active academic year. */
+function transferDateAyIssue(date: string, academicYear: string): string | null {
+  if (!date) return "Pick a transfer date";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Pick a valid transfer date";
+  if (!academicYear.trim() || isoDateWithinAcademicYear(date, academicYear)) return null;
+  const caption = academicYearCoverageCaption(academicYear);
+  return caption
+    ? `${date} is outside the academic year (${caption}). Pick a date in that range before posting.`
+    : `${date} is outside the academic year. Pick a date in that range before posting.`;
+}
+
+function TransferDateAyWarning({ date, academicYear }: { date: string; academicYear: string }) {
+  const issue = transferDateAyIssue(date, academicYear);
+  if (!issue || issue === "Pick a transfer date" || issue === "Pick a valid transfer date") {
+    return null;
+  }
+  return (
+    <p role="alert" className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+      {issue}
+    </p>
+  );
+}
+
+function signedTrialBalance(row: { nature: string; debit: number; credit: number }) {
+  return row.nature === "liability" || row.nature === "equity" || row.nature === "income"
+    ? (Number(row.credit) || 0) - (Number(row.debit) || 0)
+    : (Number(row.debit) || 0) - (Number(row.credit) || 0);
+}
+
+function balancesFromTrialBalance(rows: { accountId: string; nature: string; debit: number; credit: number }[]) {
+  const bal = new Map<string, number>();
+  for (const row of rows) {
+    bal.set(row.accountId, signedTrialBalance(row));
+  }
+  return bal;
+}
+
+function accountAllowsOverdraft(a: GlAccount | undefined) {
+  return Boolean(a?.isBank && String(a.bankAccountType || "").toLowerCase() === "od");
+}
+
+/** Cash and bank are asset ledgers: Dr when in funds, Cr when overdrawn. */
+function formatCashBankBalance(amount: number): string {
+  const n = Number.isFinite(amount) ? amount : 0;
+  if (n > 0) return `${formatMoney(n)} Dr`;
+  if (n < 0) return `${formatMoney(Math.abs(n))} Cr`;
+  return formatMoney(0);
+}
+
+function overdraftBalanceWarning(account: GlAccount, balance: number): string | null {
+  if (balance >= 0) return null;
+  const overdrawn = formatCashBankBalance(balance);
+  if (accountAllowsOverdraft(account)) {
+    return `Overdraft: ${account.name} is overdrawn by ${overdrawn}. Transfers are allowed on this OD account.`;
+  }
+  if (account.isCash) {
+    return `Overdraft: ${account.name} is overdrawn by ${overdrawn}. Add cash or choose another From account before transferring.`;
+  }
+  return `Overdraft: ${account.name} is overdrawn by ${overdrawn}. Restore the balance before transferring from this account.`;
+}
+
+function CashBankBalanceLine({ amount, account }: { amount: number; account?: GlAccount }) {
+  const overdrawn = amount < 0;
+  return (
+    <p
+      className={cn(
+        "text-[11px]",
+        overdrawn ? "font-medium text-rose-600 dark:text-rose-400" : "text-black/45",
+      )}
+    >
+      Balance {formatCashBankBalance(amount)}
+      {overdrawn ? (accountAllowsOverdraft(account) ? " · OD" : " · Overdraft") : ""}
+    </p>
+  );
+}
+
+function insufficientTransferMessage(opts: {
+  fromAcct: GlAccount;
+  available: number;
+  amount: number;
+}): string | null {
+  if (accountAllowsOverdraft(opts.fromAcct)) return null;
+  const overdraft = overdraftBalanceWarning(opts.fromAcct, opts.available);
+  if (overdraft) return overdraft;
+  const kind = opts.fromAcct.isCash ? "cash" : "balance";
+  if (opts.available <= 0) {
+    return `Insufficient ${kind}. ${opts.fromAcct.name} has no available balance.`;
+  }
+  if (opts.amount > opts.available) {
+    return `Insufficient ${kind}. ${opts.fromAcct.name} has ${formatCashBankBalance(opts.available)}.`;
+  }
+  return null;
+}
+
+function editTransferFundsIssue(opts: {
+  journal: GlJournal;
+  accountsById: Map<string, GlAccount>;
+  balances: Map<string, number>;
+  editFromId: string;
+  fromAcct: GlAccount;
+  amount: number;
+}): string | null {
+  const original = resolveTransferRow(opts.journal, opts.accountsById);
+  const originalFromId =
+    (opts.journal.lines ?? []).find((l) => (l.credit || 0) > 0)?.accountId || "";
+  const currentFromBal = opts.balances.get(opts.editFromId) ?? 0;
+  const restoredAvailable =
+    opts.editFromId === originalFromId ? currentFromBal + original.amount : currentFromBal;
+  if (opts.editFromId === originalFromId && opts.amount <= original.amount) {
+    return null;
+  }
+  return insufficientTransferMessage({
+    fromAcct: opts.fromAcct,
+    available: restoredAvailable,
+    amount: opts.amount,
+  });
+}
+
+type TransferEditFields = {
+  fromId: string;
+  toId: string;
+  amount: string;
+  date: string;
+  note: string;
+};
+
+function transferEditFieldsFromJournal(journal: GlJournal): TransferEditFields {
+  const lines = journal.lines ?? [];
+  const debit = lines.find((l) => (l.debit || 0) > 0);
+  const credit = lines.find((l) => (l.credit || 0) > 0);
+  return {
+    fromId: credit?.accountId || "",
+    toId: debit?.accountId || "",
+    amount: String(
+      journal.totalDebit || journal.totalCredit || credit?.credit || debit?.debit || "",
+    ),
+    date: journal.date,
+    note: journal.narration || "",
+  };
+}
+
+function serializeTransferEditForm(fields: TransferEditFields): string {
+  const rawAmount = fields.amount.replace(/,/g, "").trim();
+  const numericAmount = Number(rawAmount);
+  const amount =
+    rawAmount !== "" && Number.isFinite(numericAmount)
+      ? String(Math.round(numericAmount))
+      : rawAmount;
+  return [fields.fromId, fields.toId, amount, fields.date, fields.note.trim()].join("\u0001");
+}
+
+function transferEditIsDirty(journal: GlJournal | null, fields: TransferEditFields): boolean {
+  if (!journal) return false;
+  return (
+    serializeTransferEditForm(fields) !==
+    serializeTransferEditForm(transferEditFieldsFromJournal(journal))
+  );
 }
 
 function kindLabel(kind: TransferKind): string {
@@ -221,7 +431,7 @@ function emitTransferVoucherPdf(
   });
 }
 
-function emitTransfersListPdf(opts: {
+async function emitTransfersListPdf(opts: {
   rows: TransferReportRow[];
   schoolName: string;
   academicYear: string;
@@ -230,7 +440,7 @@ function emitTransfersListPdf(opts: {
   landscape?: boolean;
 }) {
   const total = opts.rows.reduce((s, r) => s + r.amount, 0);
-  downloadTablePdf({
+  await downloadTablePdf({
     filename: transferReportDownloadName("pdf", opts.schoolName, opts.academicYear),
     title: "Transfer Reports",
     subtitle: opts.subtitle,
@@ -280,6 +490,9 @@ function emitTransfersListCsv(rows: TransferReportRow[], schoolName: string, aca
   toast.success("Transfer report exported", { description: "CSV download started" });
 }
 
+const transferIconBtnClass =
+  "inline-grid h-8 w-8 place-items-center rounded-full border border-[#E5E5E5] text-black/55 transition-colors hover:border-black hover:bg-[#F4F4F5] hover:text-black disabled:pointer-events-none disabled:opacity-40 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:bg-white/10 dark:hover:text-white";
+
 function TransferActionButtons({
   onEdit,
   onDelete,
@@ -294,45 +507,52 @@ function TransferActionButtons({
   disabled?: boolean;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
+    <div className="inline-flex shrink-0 flex-nowrap items-center justify-end gap-1">
+      {onEdit ? (
+        <button
           type="button"
-          size="sm"
-          variant="outline"
+          aria-label="Edit transfer"
+          title="Edit"
           disabled={disabled}
-          className="h-8 gap-1 rounded-full border-[#E5E5E5] px-2.5 text-[11px] font-semibold text-slate-600 shadow-none dark:border-white/10 dark:text-zinc-300"
+          onClick={onEdit}
+          className={transferIconBtnClass}
         >
-          <MoreHorizontal className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Actions</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        {onEdit ? (
-          <DropdownMenuItem onClick={onEdit}>
-            <Pencil className="mr-2 h-3.5 w-3.5" />
-            Edit transfer
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onClick={onPrint}>
-          <Printer className="mr-2 h-3.5 w-3.5" />
-          Print voucher
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={onDownload}>
-          <Download className="mr-2 h-3.5 w-3.5" />
-          Download PDF
-        </DropdownMenuItem>
-        {onDelete ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-rose-600 focus:text-rose-700" onClick={onDelete}>
-              <Trash2 className="mr-2 h-3.5 w-3.5" />
-              Delete
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        aria-label="Print voucher"
+        title="Print"
+        disabled={disabled}
+        onClick={onPrint}
+        className={transferIconBtnClass}
+      >
+        <Printer className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Download PDF"
+        title="Download"
+        disabled={disabled}
+        onClick={onDownload}
+        className={transferIconBtnClass}
+      >
+        <Download className="h-3.5 w-3.5" />
+      </button>
+      {onDelete ? (
+        <button
+          type="button"
+          aria-label="Delete transfer"
+          title="Delete"
+          disabled={disabled}
+          onClick={onDelete}
+          className="inline-grid h-8 w-8 place-items-center rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[#EF4444] transition-colors hover:border-[#F87171] hover:bg-[#FEE2E2] disabled:pointer-events-none disabled:opacity-40 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/60"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -409,34 +629,6 @@ function TransferHistorySkeleton() {
   );
 }
 
-/** Rebuild GL journals from Receive/Make Payment so cash/bank books stay in sync. */
-function useUpdateAllBooks(onDone?: () => void) {
-  const [busy, setBusy] = useState(false);
-  const run = useCallback(async () => {
-    if (!getApiToken()) {
-      toast.error("Sign in to update finance books");
-      return;
-    }
-    setBusy(true);
-    try {
-      const r = await apiGlUpdateAllBooks();
-      toast.success(`Books updated · ${r.payments} receipts · ${r.disbursements} payments`, {
-        description: r.skipped
-          ? `${r.skipped} already posted`
-          : "Cash, bank, journals, and statements refreshed",
-      });
-      onDone?.();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not update books", {
-        description: glInstallHint(),
-      });
-    } finally {
-      setBusy(false);
-    }
-  }, [onDone]);
-  return { busy, run };
-}
-
 export function FundTransferPanel() {
   const { academicYear, activeBranchId: branchId, schoolDetails } = useTenantStore();
   const schoolName = schoolDetails.name || "School";
@@ -453,11 +645,12 @@ export function FundTransferPanel() {
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState("");
   const [note, setNote] = useState("");
 
   const [addBankOpen, setAddBankOpen] = useState(false);
   const [bankForm, setBankForm] = useState<BankFormState>(EMPTY_BANK_FORM);
+  const [bankFieldErrors, setBankFieldErrors] = useState<BankFieldErrors>(EMPTY_BANK_FIELD_ERRORS);
   const [addingBank, setAddingBank] = useState(false);
   const [ifscLoading, setIfscLoading] = useState(false);
   const [ifscFetched, setIfscFetched] = useState(false);
@@ -473,10 +666,26 @@ export function FundTransferPanel() {
   const [editSaving, setEditSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<GlJournal | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const editDirty = transferEditIsDirty(editingJournal, {
+    fromId: editFromId,
+    toId: editToId,
+    amount: editAmount,
+    date: editDate,
+    note: editNote,
+  });
 
   const cashAccounts = useMemo(() => accounts.filter((a) => a.isCash), [accounts]);
   const bankAccounts = useMemo(() => accounts.filter((a) => a.isBank), [accounts]);
   const accountsById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const ayBounds = useMemo(() => parseAcademicYearBounds(academicYear), [academicYear]);
+  const ayDateMin = ayBounds?.startDate;
+  const ayDateMax = ayBounds?.endDate;
+  const dateQuickPicks = useMemo(() => transferTodayQuickPick(academicYear), [academicYear]);
+
+  useEffect(() => {
+    if (!academicYear.trim()) return;
+    setDate((prev) => (prev ? clampIsoDateToAcademicYear(prev, academicYear) : prev));
+  }, [academicYear]);
 
   const fromOptions = useMemo(() => {
     if (preset === "cash_to_bank") return cashAccounts;
@@ -516,15 +725,7 @@ export function FundTransferPanel() {
       const cashBank = acct.filter(isCashOrBank);
       setAccounts(cashBank);
 
-      const bal = new Map<string, number>();
-      for (const row of tb.rows) {
-        const signed =
-          row.nature === "liability" || row.nature === "equity" || row.nature === "income"
-            ? (Number(row.credit) || 0) - (Number(row.debit) || 0)
-            : (Number(row.debit) || 0) - (Number(row.credit) || 0);
-        bal.set(row.accountId, signed);
-      }
-      setBalances(bal);
+      setBalances(balancesFromTrialBalance(tb.rows));
       setHistory(journals.slice(0, 12));
       setPeriod(p);
 
@@ -540,8 +741,6 @@ export function FundTransferPanel() {
       setLoading(false);
     }
   }, [academicYear, branchId]);
-
-  const { busy: updatingBooks, run: updateAllBooks } = useUpdateAllBooks(() => void load());
 
   useEffect(() => {
     void load();
@@ -563,6 +762,23 @@ export function FundTransferPanel() {
   const fromBal = fromId ? (balances.get(fromId) ?? 0) : 0;
   const toBal = toId ? (balances.get(toId) ?? 0) : 0;
   const periodClosed = period?.status === "closed";
+  const parsedAmount = Math.round(Number(amount.replace(/,/g, "")));
+  const enteredAmount = Number.isFinite(parsedAmount) && parsedAmount >= 1 ? parsedAmount : 0;
+  const fromOverdraftWarning = fromAcct ? overdraftBalanceWarning(fromAcct, fromBal) : null;
+  const fundsWarning =
+    fromAcct && !accountAllowsOverdraft(fromAcct) && fromBal >= 0
+      ? insufficientTransferMessage({
+          fromAcct,
+          available: fromBal,
+          amount: enteredAmount || 1,
+        })
+      : null;
+  const showFundsWarning = Boolean(fundsWarning && enteredAmount >= 1);
+  const postBlockedByFunds = Boolean(
+    fromAcct &&
+      !accountAllowsOverdraft(fromAcct) &&
+      (fromBal <= 0 || (enteredAmount >= 1 && enteredAmount > fromBal)),
+  );
 
   const applyPreset = (next: TransferPreset) => {
     setPreset(next);
@@ -600,6 +816,25 @@ export function FundTransferPanel() {
       toast.error("Transfer only between Cash and Bank ledgers");
       return;
     }
+    const fundsIssue = insufficientTransferMessage({
+      fromAcct,
+      available: fromBal,
+      amount: value,
+    });
+    if (fundsIssue) {
+      toast.error(fromAcct.isCash ? "Insufficient cash" : "Insufficient balance", {
+        description: fundsIssue,
+      });
+      return;
+    }
+    const dateIssue = transferDateAyIssue(date, academicYear);
+    if (dateIssue) {
+      toast.error(
+        dateIssue.startsWith("Pick a") ? dateIssue : "Date outside academic year",
+        dateIssue.startsWith("Pick a") ? undefined : { description: dateIssue },
+      );
+      return;
+    }
 
     setSaving(true);
     try {
@@ -619,6 +854,7 @@ export function FundTransferPanel() {
       });
       setAmount("");
       setNote("");
+      setDate("");
       await load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Transfer failed", {
@@ -631,10 +867,20 @@ export function FundTransferPanel() {
 
   const patchBankForm = (patch: Partial<BankFormState>) => {
     setBankForm((prev) => ({ ...prev, ...patch }));
+    setBankFieldErrors((prev) => {
+      if (!prev.ifsc && !prev.bankName && !prev.accountNo && !prev.ledgerName) return prev;
+      const next = { ...prev };
+      if (patch.ifsc !== undefined) delete next.ifsc;
+      if (patch.bankName !== undefined) delete next.bankName;
+      if (patch.accountNo !== undefined) delete next.accountNo;
+      if (patch.ledgerName !== undefined) delete next.ledgerName;
+      return next;
+    });
   };
 
   const resetBankForm = () => {
     setBankForm(EMPTY_BANK_FORM);
+    setBankFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     setIfscFetched(false);
     setIfscLoading(false);
     lastAutoIfscRef.current = "";
@@ -669,6 +915,14 @@ export function FundTransferPanel() {
         };
       });
       setIfscFetched(true);
+      setBankFieldErrors((prev) => {
+        if (!prev.ifsc && !prev.bankName && !prev.ledgerName) return prev;
+        const next = { ...prev };
+        delete next.ifsc;
+        delete next.bankName;
+        delete next.ledgerName;
+        return next;
+      });
       toast.success("Bank details fetched", {
         description: `${details.bankName}${details.branch ? ` · ${details.branch}` : ""}`,
       });
@@ -696,22 +950,22 @@ export function FundTransferPanel() {
     const ledgerName = bankForm.ledgerName.trim();
     const ifsc = normalizeIfsc(bankForm.ifsc);
     const accountNo = bankForm.accountNo.replace(/\s+/g, "");
-    if (!ledgerName) {
-      toast.error("Enter a ledger name");
+    const nextErrors = collectBankFieldErrors(bankForm);
+    if (Object.keys(nextErrors).length > 0) {
+      setBankFieldErrors(nextErrors);
+      const focusId = nextErrors.ledgerName
+        ? "bank-ledger-name"
+        : nextErrors.ifsc
+          ? "bank-ifsc"
+          : nextErrors.accountNo
+            ? "bank-account-no"
+            : nextErrors.bankName
+              ? "bank-official-name"
+              : null;
+      window.requestAnimationFrame(() => revealBankFieldError(focusId));
       return;
     }
-    if (!isValidIfsc(ifsc)) {
-      toast.error("Enter a valid IFSC code");
-      return;
-    }
-    if (!accountNo || accountNo.length < 6) {
-      toast.error("Enter the bank account number");
-      return;
-    }
-    if (!bankForm.bankName.trim()) {
-      toast.error("Fetch IFSC details or enter the bank name");
-      return;
-    }
+    setBankFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     if (!bankGroupId) {
       toast.error("Bank Accounts group missing", {
         description: "Sync existing ledgers first, then try again",
@@ -758,7 +1012,8 @@ export function FundTransferPanel() {
         ? ` · …${a.bankAccountNo.slice(-4)}`
         : "";
     if (bal == null) return `${a.name} · ${kind}${mask}`;
-    return `${a.name} · ${kind}${mask} · ${formatMoney(bal)}`;
+    const overdrawn = bal < 0 ? (accountAllowsOverdraft(a) ? " · OD" : " · Overdraft") : "";
+    return `${a.name} · ${kind}${mask} · ${formatCashBankBalance(bal)}${overdrawn}`;
   };
 
   const historyRows = useMemo(
@@ -771,22 +1026,19 @@ export function FundTransferPanel() {
       toast.error("This transfer cannot be edited");
       return;
     }
-    const lines = journal.lines ?? [];
-    const debit = lines.find((l) => (l.debit || 0) > 0);
-    const credit = lines.find((l) => (l.credit || 0) > 0);
+    const fields = transferEditFieldsFromJournal(journal);
     setEditingJournal(journal);
-    setEditFromId(credit?.accountId || "");
-    setEditToId(debit?.accountId || "");
-    setEditAmount(
-      String(journal.totalDebit || journal.totalCredit || credit?.credit || debit?.debit || ""),
-    );
-    setEditDate(journal.date);
-    setEditNote(journal.narration || "");
+    setEditFromId(fields.fromId);
+    setEditToId(fields.toId);
+    setEditAmount(fields.amount);
+    setEditDate(fields.date);
+    setEditNote(fields.note);
     setEditOpen(true);
   };
 
   const handleSaveEdit = async () => {
     if (!editingJournal) return;
+    if (!editDirty) return;
     if (periodClosed) {
       toast.error("This financial year is closed");
       return;
@@ -804,6 +1056,28 @@ export function FundTransferPanel() {
     const toAcct = accountsById.get(editToId);
     if (!fromAcct || !toAcct || !isCashOrBank(fromAcct) || !isCashOrBank(toAcct)) {
       toast.error("Transfer only between Cash and Bank ledgers");
+      return;
+    }
+    const fundsIssue = editTransferFundsIssue({
+      journal: editingJournal,
+      accountsById,
+      balances,
+      editFromId,
+      fromAcct,
+      amount: value,
+    });
+    if (fundsIssue) {
+      toast.error(fromAcct.isCash ? "Insufficient cash" : "Insufficient balance", {
+        description: fundsIssue,
+      });
+      return;
+    }
+    const dateIssue = transferDateAyIssue(editDate, academicYear);
+    if (dateIssue) {
+      toast.error(
+        dateIssue.startsWith("Pick a") ? dateIssue : "Date outside academic year",
+        dateIssue.startsWith("Pick a") ? undefined : { description: dateIssue },
+      );
       return;
     }
     setEditSaving(true);
@@ -870,7 +1144,7 @@ export function FundTransferPanel() {
               size="sm"
               variant="outline"
               className="h-8 rounded-full text-[11px]"
-              disabled={loading || updatingBooks}
+              disabled={loading}
               onClick={() => void load()}
               title="Reload cash and bank balances"
             >
@@ -880,21 +1154,6 @@ export function FundTransferPanel() {
                 <RefreshCw className="mr-1 h-3.5 w-3.5" />
               )}
               Refresh
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 rounded-full bg-[#0F766E] text-[11px] text-white hover:bg-[#0D9488]"
-              disabled={loading || updatingBooks}
-              onClick={() => void updateAllBooks()}
-              title="Post receipts and payments into ledgers so cash, bank, P&L and statements stay current"
-            >
-              {updatingBooks ? (
-                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RotateCcw className="mr-1 h-3.5 w-3.5" />
-              )}
-              Update all books
             </Button>
           </div>
         </div>
@@ -936,7 +1195,12 @@ export function FundTransferPanel() {
                 From (money leaves)
               </Label>
               <Select value={fromId} onValueChange={setFromId}>
-                <SelectTrigger className="h-10 rounded-xl">
+                <SelectTrigger
+                  className={cn(
+                    "h-10 rounded-xl",
+                    fromBal < 0 && "border-rose-300 dark:border-rose-500/50",
+                  )}
+                >
                   <SelectValue placeholder="Select account" />
                 </SelectTrigger>
                 <SelectContent>
@@ -947,8 +1211,25 @@ export function FundTransferPanel() {
                   ))}
                 </SelectContent>
               </Select>
-              {fromAcct ? (
-                <p className="text-[11px] text-black/45">Balance {formatMoney(fromBal)}</p>
+              {fromAcct ? <CashBankBalanceLine amount={fromBal} account={fromAcct} /> : null}
+              {fromOverdraftWarning ? (
+                <div
+                  role="alert"
+                  className={cn(
+                    "flex gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] leading-relaxed",
+                    fromAcct && accountAllowsOverdraft(fromAcct)
+                      ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100"
+                      : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200",
+                  )}
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <p>{fromOverdraftWarning}</p>
+                </div>
+              ) : null}
+              {showFundsWarning && fundsWarning ? (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400" role="alert">
+                  {fundsWarning}
+                </p>
               ) : null}
             </div>
 
@@ -970,7 +1251,12 @@ export function FundTransferPanel() {
                 </button>
               </div>
               <Select value={toId} onValueChange={setToId}>
-                <SelectTrigger className="h-10 rounded-xl">
+                <SelectTrigger
+                  className={cn(
+                    "h-10 rounded-xl",
+                    toBal < 0 && "border-rose-300 dark:border-rose-500/50",
+                  )}
+                >
                   <SelectValue placeholder="Select account" />
                 </SelectTrigger>
                 <SelectContent>
@@ -981,9 +1267,7 @@ export function FundTransferPanel() {
                   ))}
                 </SelectContent>
               </Select>
-              {toAcct ? (
-                <p className="text-[11px] text-black/45">Balance {formatMoney(toBal)}</p>
-              ) : null}
+              {toAcct ? <CashBankBalanceLine amount={toBal} account={toAcct} /> : null}
             </div>
 
             <div className="space-y-1.5">
@@ -995,7 +1279,11 @@ export function FundTransferPanel() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
                 placeholder="0"
-                className="h-10 rounded-xl font-mono"
+                className={cn(
+                  "h-10 rounded-xl font-mono",
+                  showFundsWarning && "border-rose-300 focus-visible:ring-rose-200",
+                )}
+                aria-invalid={showFundsWarning}
               />
             </div>
 
@@ -1009,10 +1297,13 @@ export function FundTransferPanel() {
                 valueFormat="iso"
                 variant="pill"
                 placeholder="Pick a date"
-                quickPicks={[{ label: "Today", getDate: (t) => t }]}
+                min={ayDateMin}
+                max={ayDateMax}
+                quickPicks={dateQuickPicks}
                 className="h-10 w-full"
                 disabled={periodClosed}
               />
+              <TransferDateAyWarning date={date} academicYear={academicYear} />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
@@ -1031,7 +1322,7 @@ export function FundTransferPanel() {
               <Button
                 type="button"
                 className="h-10 rounded-full bg-[#0F766E] px-5 text-white hover:bg-[#0D9488]"
-                disabled={saving || periodClosed || !fromId || !toId}
+                disabled={saving || periodClosed || !fromId || !toId || !date || postBlockedByFunds}
                 onClick={() => void handleSave()}
               >
                 {saving ? (
@@ -1113,7 +1404,7 @@ export function FundTransferPanel() {
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto rounded-xl border border-[#E5E5E5] dark:border-white/10">
-            <table className="w-full min-w-[560px] text-left text-[12.5px]">
+            <table className="w-full min-w-[760px] text-left text-[12.5px]">
               <thead>
                 <tr className="border-b border-[#E5E5E5] bg-[#F4F4F5] dark:border-white/10 dark:bg-zinc-900/70">
                   <th className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-black/55">
@@ -1128,7 +1419,7 @@ export function FundTransferPanel() {
                   <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wider text-black/55">
                     Amount
                   </th>
-                  <th className="sticky right-0 bg-[#F4F4F5] px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wider text-black/55 dark:bg-zinc-900/70">
+                  <th className="sticky right-0 z-10 min-w-[10.25rem] whitespace-nowrap bg-[#F4F4F5] px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wider text-black/55 dark:bg-zinc-900/70">
                     Actions
                   </th>
                 </tr>
@@ -1171,7 +1462,7 @@ export function FundTransferPanel() {
                       <td className="px-3 py-2.5 text-right font-mono font-semibold">
                         {row.amount ? formatMoney(row.amount) : "—"}
                       </td>
-                      <td className="sticky right-0 bg-white px-2 py-2 text-right dark:bg-zinc-950">
+                      <td className="sticky right-0 z-10 min-w-[10.25rem] whitespace-nowrap bg-white px-2 py-2 text-right dark:bg-zinc-950">
                         <TransferActionButtons
                           onEdit={mutable ? () => openEditTransfer(j) : undefined}
                           onDelete={mutable ? () => setPendingDelete(j) : undefined}
@@ -1199,18 +1490,19 @@ export function FundTransferPanel() {
           if (!open) resetBankForm();
         }}
       >
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
-          <DialogHeader className="space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
+        <DialogContent className="flex max-h-[min(92dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
             <DialogTitle>Add bank ledger</DialogTitle>
             <DialogDescription>
               Enter IFSC to autofill bank details, then confirm account number and ledger name.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 px-5 py-4 sm:grid-cols-6">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-2.5 overflow-y-auto px-5 py-4 sm:grid-cols-6">
             <div className="space-y-1 sm:col-span-4">
               <Label htmlFor="bank-ifsc" className="text-[11px]">
                 IFSC code
+                <RequiredMark />
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -1234,9 +1526,16 @@ export function FundTransferPanel() {
                     }
                   }}
                   placeholder="HDFC0001234"
-                  className="h-9 flex-1 rounded-xl font-mono uppercase tracking-wide"
+                  className={cn(
+                    "h-9 flex-1 rounded-xl font-mono uppercase tracking-wide",
+                    bankFieldErrors.ifsc && "border-red-300 focus-visible:ring-red-200",
+                  )}
                   autoComplete="off"
                   spellCheck={false}
+                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(bankFieldErrors.ifsc)}
+                  aria-describedby={bankFieldErrors.ifsc ? "bank-ifsc-error" : undefined}
                 />
                 <Button
                   type="button"
@@ -1248,6 +1547,15 @@ export function FundTransferPanel() {
                   {ifscLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fetch"}
                 </Button>
               </div>
+              {bankFieldErrors.ifsc ? (
+                <p
+                  id="bank-ifsc-error"
+                  className="text-[11px] text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  {bankFieldErrors.ifsc}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1 sm:col-span-2">
@@ -1273,14 +1581,31 @@ export function FundTransferPanel() {
             <div className="space-y-1 sm:col-span-3">
               <Label htmlFor="bank-official-name" className="text-[11px]">
                 Bank name
+                <RequiredMark />
               </Label>
               <Input
                 id="bank-official-name"
                 value={bankForm.bankName}
                 onChange={(e) => patchBankForm({ bankName: e.target.value })}
                 placeholder="Fetched from IFSC"
-                className="h-9 rounded-xl"
+                className={cn(
+                  "h-9 rounded-xl",
+                  bankFieldErrors.bankName && "border-red-300 focus-visible:ring-red-200",
+                )}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(bankFieldErrors.bankName)}
+                aria-describedby={bankFieldErrors.bankName ? "bank-official-name-error" : undefined}
               />
+              {bankFieldErrors.bankName ? (
+                <p
+                  id="bank-official-name-error"
+                  className="text-[11px] text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  {bankFieldErrors.bankName}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1 sm:col-span-3">
@@ -1299,6 +1624,7 @@ export function FundTransferPanel() {
             <div className="space-y-1 sm:col-span-3">
               <Label htmlFor="bank-account-no" className="text-[11px]">
                 Account number
+                <RequiredMark />
               </Label>
               <Input
                 id="bank-account-no"
@@ -1307,10 +1633,26 @@ export function FundTransferPanel() {
                   patchBankForm({ accountNo: e.target.value.replace(/[^\d]/g, "").slice(0, 24) })
                 }
                 placeholder="Account number"
-                className="h-9 rounded-xl font-mono"
+                className={cn(
+                  "h-9 rounded-xl font-mono",
+                  bankFieldErrors.accountNo && "border-red-300 focus-visible:ring-red-200",
+                )}
                 inputMode="numeric"
                 autoComplete="off"
+                required
+                aria-required="true"
+                aria-invalid={Boolean(bankFieldErrors.accountNo)}
+                aria-describedby={bankFieldErrors.accountNo ? "bank-account-no-error" : undefined}
               />
+              {bankFieldErrors.accountNo ? (
+                <p
+                  id="bank-account-no-error"
+                  className="text-[11px] text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  {bankFieldErrors.accountNo}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1 sm:col-span-3">
@@ -1367,19 +1709,37 @@ export function FundTransferPanel() {
 
             <div className="space-y-1 sm:col-span-6">
               <Label htmlFor="bank-ledger-name" className="text-[11px]">
-                Ledger name <span className="font-normal text-black/40">(shown in books)</span>
+                Ledger name
+                <RequiredMark />{" "}
+                <span className="font-normal text-black/40">(shown in books)</span>
               </Label>
               <Input
                 id="bank-ledger-name"
                 value={bankForm.ledgerName}
                 onChange={(e) => patchBankForm({ ledgerName: e.target.value })}
                 placeholder="e.g. HDFC Current · Calicut"
-                className="h-9 rounded-xl"
+                className={cn(
+                  "h-9 rounded-xl",
+                  bankFieldErrors.ledgerName && "border-red-300 focus-visible:ring-red-200",
+                )}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(bankFieldErrors.ledgerName)}
+                aria-describedby={bankFieldErrors.ledgerName ? "bank-ledger-name-error" : undefined}
               />
+              {bankFieldErrors.ledgerName ? (
+                <p
+                  id="bank-ledger-name-error"
+                  className="text-[11px] text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  {bankFieldErrors.ledgerName}
+                </p>
+              ) : null}
             </div>
           </div>
 
-          <DialogFooter className="gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
+          <DialogFooter className="shrink-0 gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
             <Button
               type="button"
               variant="outline"
@@ -1467,10 +1827,14 @@ export function FundTransferPanel() {
                   onChange={setEditDate}
                   valueFormat="iso"
                   variant="pill"
+                  min={ayDateMin}
+                  max={ayDateMax}
+                  quickPicks={dateQuickPicks}
                   className="h-10 w-full rounded-xl border border-[#E5E5E5] shadow-none dark:border-white/10"
                 />
               </div>
             </div>
+            <TransferDateAyWarning date={editDate} academicYear={academicYear} />
             <div className="space-y-1.5">
               <Label>Narration</Label>
               <Input
@@ -1488,7 +1852,7 @@ export function FundTransferPanel() {
             <Button
               type="button"
               className="bg-[#0F766E] text-white hover:bg-[#0D9488]"
-              disabled={editSaving}
+              disabled={editSaving || !editDirty}
               onClick={() => void handleSaveEdit()}
             >
               {editSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -1560,7 +1924,6 @@ export function TransferReports() {
   const [customRange, setCustomRange] = useState<CustomDateRange>({ from: "", to: "" });
   const [kindFilter, setKindFilter] = useState<"all" | TransferKind>("all");
   const [pendingExport, setPendingExport] = useState<"csv" | null>(null);
-  const [pendingPdfMode, setPendingPdfMode] = useState<"pdf" | "print" | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editingJournal, setEditingJournal] = useState<GlJournal | null>(null);
   const [editFromId, setEditFromId] = useState("");
@@ -1571,27 +1934,47 @@ export function TransferReports() {
   const [editSaving, setEditSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<GlJournal | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [balances, setBalances] = useState<Map<string, number>>(() => new Map());
+  const editDirty = transferEditIsDirty(editingJournal, {
+    fromId: editFromId,
+    toId: editToId,
+    amount: editAmount,
+    date: editDate,
+    note: editNote,
+  });
 
   const accountsById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const ayBounds = useMemo(() => parseAcademicYearBounds(academicYear), [academicYear]);
+  const ayDateMin = ayBounds?.startDate;
+  const ayDateMax = ayBounds?.endDate;
+  const dateQuickPicks = useMemo(() => transferTodayQuickPick(academicYear), [academicYear]);
 
   const load = useCallback(async () => {
     if (!getApiToken()) {
       setJournals([]);
       setAccounts([]);
+      setBalances(new Map());
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const [j, a] = await Promise.all([
+      const [j, a, tb] = await Promise.all([
         apiGlListJournals({
           academicYear: academicYear || undefined,
           voucherType: "contra",
         }),
         apiGlListAccounts(true),
+        apiGlReportTrialBalance({ academicYear: academicYear || undefined }).catch(() => ({
+          rows: [],
+          totalDebit: 0,
+          totalCredit: 0,
+          balanced: true,
+        })),
       ]);
       setJournals(j);
       setAccounts(a.filter(isCashOrBank));
+      setBalances(balancesFromTrialBalance(tb.rows));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not load transfer reports", {
         description: glInstallHint(),
@@ -1600,8 +1983,6 @@ export function TransferReports() {
       setLoading(false);
     }
   }, [academicYear, branchId]);
-
-  const { busy: updatingBooks, run: updateAllBooks } = useUpdateAllBooks(() => void load());
 
   useEffect(() => {
     void load();
@@ -1661,15 +2042,19 @@ export function TransferReports() {
     emitTransfersListCsv(filtered, schoolName, academicYear || "");
   };
 
-  const handlePdf = (action: "download" | "print" = "download", landscape = true) => {
-    emitTransfersListPdf({
-      rows: filtered,
-      schoolName,
-      academicYear: academicYear || "",
-      subtitle: `${schoolName} · ${academicYear || "All years"} · ${periodLabel}`,
-      action,
-      landscape,
-    });
+  const handlePdf = async (action: "download" | "print" = "download", landscape = true) => {
+    try {
+      await emitTransfersListPdf({
+        rows: filtered,
+        schoolName,
+        academicYear: academicYear || "",
+        subtitle: `${schoolName} · ${academicYear || "All years"} · ${periodLabel}`,
+        action,
+        landscape,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not export transfer report");
+    }
   };
 
   const openEditTransfer = (journal: GlJournal) => {
@@ -1677,22 +2062,19 @@ export function TransferReports() {
       toast.error("This transfer cannot be edited");
       return;
     }
-    const lines = journal.lines ?? [];
-    const debit = lines.find((l) => (l.debit || 0) > 0);
-    const credit = lines.find((l) => (l.credit || 0) > 0);
+    const fields = transferEditFieldsFromJournal(journal);
     setEditingJournal(journal);
-    setEditFromId(credit?.accountId || "");
-    setEditToId(debit?.accountId || "");
-    setEditAmount(
-      String(journal.totalDebit || journal.totalCredit || credit?.credit || debit?.debit || ""),
-    );
-    setEditDate(journal.date);
-    setEditNote(journal.narration || "");
+    setEditFromId(fields.fromId);
+    setEditToId(fields.toId);
+    setEditAmount(fields.amount);
+    setEditDate(fields.date);
+    setEditNote(fields.note);
     setEditOpen(true);
   };
 
   const handleSaveEdit = async () => {
     if (!editingJournal) return;
+    if (!editDirty) return;
     const value = Math.round(Number(editAmount.replace(/,/g, "")));
     if (!Number.isFinite(value) || value < 1) {
       toast.error("Enter a valid amount");
@@ -1706,6 +2088,28 @@ export function TransferReports() {
     const toAcct = accountsById.get(editToId);
     if (!fromAcct || !toAcct || !isCashOrBank(fromAcct) || !isCashOrBank(toAcct)) {
       toast.error("Transfer only between Cash and Bank ledgers");
+      return;
+    }
+    const fundsIssue = editTransferFundsIssue({
+      journal: editingJournal,
+      accountsById,
+      balances,
+      editFromId,
+      fromAcct,
+      amount: value,
+    });
+    if (fundsIssue) {
+      toast.error(fromAcct.isCash ? "Insufficient cash" : "Insufficient balance", {
+        description: fundsIssue,
+      });
+      return;
+    }
+    const dateIssue = transferDateAyIssue(editDate, academicYear);
+    if (dateIssue) {
+      toast.error(
+        dateIssue.startsWith("Pick a") ? dateIssue : "Date outside academic year",
+        dateIssue.startsWith("Pick a") ? undefined : { description: dateIssue },
+      );
       return;
     }
     setEditSaving(true);
@@ -1772,76 +2176,38 @@ export function TransferReports() {
               Contra vouchers for cash and bank movements · {academicYear || "all years"}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9 rounded-full text-[12px]"
-              onClick={() => void load()}
-              disabled={loading || updatingBooks}
-              title="Reload transfer list"
-            >
-              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-9 rounded-full bg-[#0F766E] text-[12px] text-white hover:bg-[#0D9488]"
-              disabled={loading || updatingBooks}
-              onClick={() => void updateAllBooks()}
-              title="Post receipts and payments into ledgers so cash, bank, P&L and statements stay current"
-            >
-              {updatingBooks ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              Update all books
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9 rounded-full text-[12px]"
-              onClick={() => navigate(financeViewNav("transfer"))}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              New transfer
-            </Button>
-            <div className="flex items-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white p-1 dark:border-white/10 dark:bg-zinc-900">
+          <div className="flex w-full min-w-0 flex-col gap-2 lg:w-auto lg:items-end">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
-                className="h-8 rounded-full px-2.5 text-[11px]"
-                onClick={() => setPendingExport("csv")}
+                variant="outline"
+                className="h-9 rounded-full text-[12px]"
+                onClick={() => void load()}
+                disabled={loading}
+                title="Reload transfer list"
               >
-                <FileSpreadsheet className="mr-1 h-3.5 w-3.5" />
-                CSV
+                <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
+                Refresh
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
-                className="h-8 rounded-full px-2.5 text-[11px]"
-                onClick={() => setPendingPdfMode("pdf")}
+                variant="outline"
+                className="h-9 rounded-full text-[12px]"
+                onClick={() => navigate(financeViewNav("transfer"))}
               >
-                <Download className="mr-1 h-3.5 w-3.5" />
-                PDF
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-8 rounded-full px-2.5 text-[11px]"
-                onClick={() => setPendingPdfMode("print")}
-              >
-                <Printer className="mr-1 h-3.5 w-3.5" />
-                Print
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                New transfer
               </Button>
             </div>
+            <ReportExportButtons
+              reportLabel="Transfer Reports"
+              defaultOrientation="landscape"
+              onCsv={() => setPendingExport("csv")}
+              onPdf={(landscape) => void handlePdf("download", landscape)}
+              onPrint={(landscape) => void handlePdf("print", landscape)}
+            />
           </div>
         </div>
 
@@ -1988,7 +2354,7 @@ export function TransferReports() {
           </div>
         ) : (
           <div className="mt-4 overflow-auto rounded-xl border border-[#EFEFEF] dark:border-white/10">
-            <table className="w-full min-w-[760px] text-left text-[12.5px]">
+            <table className="w-full min-w-[980px] text-left text-[12.5px]">
               <thead className="bg-[#F8FAFC] text-[10px] uppercase tracking-wider text-black/45 dark:bg-zinc-900">
                 <tr>
                   <th className="px-3 py-2.5">Date</th>
@@ -1997,7 +2363,7 @@ export function TransferReports() {
                   <th className="px-3 py-2.5">Type</th>
                   <th className="px-3 py-2.5">Narration</th>
                   <th className="px-3 py-2.5 text-right">Amount</th>
-                  <th className="sticky right-0 bg-[#F8FAFC] px-3 py-2.5 text-right dark:bg-zinc-900">
+                  <th className="sticky right-0 z-10 min-w-[10.25rem] whitespace-nowrap bg-[#F8FAFC] px-3 py-2.5 text-right dark:bg-zinc-900">
                     Actions
                   </th>
                 </tr>
@@ -2034,7 +2400,7 @@ export function TransferReports() {
                       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-zinc-50">
                         {formatMoney(row.amount)}
                       </td>
-                      <td className="sticky right-0 bg-white px-2 py-2 text-right dark:bg-zinc-950">
+                      <td className="sticky right-0 z-10 min-w-[10.25rem] whitespace-nowrap bg-white px-2 py-2 text-right dark:bg-zinc-950">
                         <TransferActionButtons
                           onEdit={mutable && journal ? () => openEditTransfer(journal) : undefined}
                           onDelete={
@@ -2063,7 +2429,7 @@ export function TransferReports() {
                   <td className="px-3 py-2.5 text-right font-mono text-[13px] font-bold text-slate-900 dark:text-zinc-50">
                     {formatMoney(totalAmount)}
                   </td>
-                  <td className="sticky right-0 bg-slate-50/80 dark:bg-zinc-900/60" />
+                  <td className="sticky right-0 z-10 min-w-[10.25rem] bg-slate-50/80 dark:bg-zinc-900/60" />
                 </tr>
               </tfoot>
             </table>
@@ -2097,21 +2463,6 @@ export function TransferReports() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ReportPdfLayoutDialog
-        open={Boolean(pendingPdfMode)}
-        mode={pendingPdfMode}
-        reportLabel="Transfer Reports"
-        defaultOrientation="landscape"
-        onOpenChange={(next) => {
-          if (!next) setPendingPdfMode(null);
-        }}
-        onConfirm={(orientation) => {
-          const landscape = orientation === "landscape";
-          handlePdf(pendingPdfMode === "print" ? "print" : "download", landscape);
-          setPendingPdfMode(null);
-        }}
-      />
 
       <Dialog
         open={editOpen}
@@ -2176,10 +2527,14 @@ export function TransferReports() {
                   onChange={setEditDate}
                   valueFormat="iso"
                   variant="pill"
+                  min={ayDateMin}
+                  max={ayDateMax}
+                  quickPicks={dateQuickPicks}
                   className="h-10 w-full rounded-xl border border-[#E5E5E5] shadow-none dark:border-white/10"
                 />
               </div>
             </div>
+            <TransferDateAyWarning date={editDate} academicYear={academicYear} />
             <div className="space-y-1.5">
               <Label>Narration</Label>
               <Input
@@ -2197,7 +2552,7 @@ export function TransferReports() {
             <Button
               type="button"
               className="bg-[#0F766E] text-white hover:bg-[#0D9488]"
-              disabled={editSaving}
+              disabled={editSaving || !editDirty}
               onClick={() => void handleSaveEdit()}
             >
               {editSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

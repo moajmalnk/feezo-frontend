@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search, Upload, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 
@@ -29,6 +29,7 @@ import {
   parseStaffAttendanceTable,
   STAFF_ATTENDANCE_HEADERS,
   weekdaysInMonth,
+  workingDaysPlaceholder,
 } from "@/lib/attendance-import";
 import { formatDownloadFilename } from "@/lib/download-names";
 import { downloadBlobFile } from "@/lib/finance-export";
@@ -39,7 +40,18 @@ import {
   useAuth,
 } from "@/lib/auth";
 import {
-  currentPayrollMonth,
+  academicYearCoverageCaption,
+  clampMonthKeyToAcademicYear,
+  defaultMonthKeyForAcademicYear,
+  isoDateWithinAcademicYear,
+  parseAcademicYearBounds,
+} from "@/lib/academic-year";
+import { todayYmd } from "@/lib/student-attendance";
+import {
+  staffDepartmentFilterOptions,
+  staffDeptMatchesFilter,
+} from "@/lib/staff-departments";
+import {
   formatPayrollMonthLabel,
   getStaffAttendanceForMonth,
   normalizeStaff,
@@ -49,7 +61,7 @@ import {
   type Staff,
   type StaffAttendanceMonth,
 } from "@/lib/tenant-store";
-import { cn, glassCardClass } from "@/lib/utils";
+import { cn, dayCountInputClass, glassCardClass } from "@/lib/utils";
 
 type Draft = {
   workingDays: string;
@@ -79,16 +91,43 @@ function draftFromRow(row?: StaffAttendanceMonth): Draft {
   };
 }
 
+function draftWhenOpening(member: Staff, month: string): Draft {
+  const row = getStaffAttendanceForMonth(member, month);
+  return row ? draftFromRow(row) : emptyDraft();
+}
+
+function draftsEqual(a: Draft, b: Draft): boolean {
+  return (
+    a.workingDays === b.workingDays &&
+    a.daysPresent === b.daysPresent &&
+    a.paidLeaveDays === b.paidLeaveDays &&
+    a.unpaidLeaveDays === b.unpaidLeaveDays
+  );
+}
+
 function draftProblems(draft: Draft): Record<string, string> {
   const problems: Record<string, string> = {};
   const working = Number(draft.workingDays);
-  const present = Number(draft.daysPresent || 0);
   const paid = Number(draft.paidLeaveDays || 0);
   const unpaid = Number(draft.unpaidLeaveDays || 0);
   if (!draft.workingDays || !Number.isInteger(working) || working < 1 || working > 31) {
     problems.workingDays = "Enter working days from 1 to 31.";
   }
-  if (working >= 1 && present + paid + unpaid > working) {
+  let present: number | null = null;
+  if (!draft.daysPresent.trim()) {
+    problems.daysPresent = "Enter days present.";
+  } else {
+    present = Number(draft.daysPresent);
+    if (!Number.isInteger(present) || present < 0 || present > 31) {
+      problems.daysPresent = "Enter days present from 0 to 31.";
+      present = null;
+    }
+  }
+  if (
+    !problems.workingDays &&
+    present !== null &&
+    present + paid + unpaid > working
+  ) {
     problems.total = "Present, paid leave, and unpaid leave cannot exceed working days.";
   }
   return problems;
@@ -112,20 +151,51 @@ function SummaryStat({ label, value }: { label: string; value: string }) {
   );
 }
 
+function StaffAcademicYearMonthNotice({ academicYear }: { academicYear: string }) {
+  const today = todayYmd();
+  if (!academicYear.trim() || isoDateWithinAcademicYear(today, academicYear)) return null;
+  const caption = academicYearCoverageCaption(academicYear);
+  return (
+    <p
+      role="status"
+      className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
+    >
+      The calendar month is outside the active academic year
+      {caption ? ` (${caption})` : ""}. Staff attendance months are limited to that range.
+    </p>
+  );
+}
+
 export function StaffAttendancePanel() {
-  const { activeStaff, setStaff, activeDepartments, schoolDetails } = useTenantStore();
+  const { activeStaff, setStaff, activeDepartments, schoolDetails, academicYear } = useTenantStore();
   const { session } = useAuth();
   const selfStaffId =
     sessionStaffClassScopeId(session) ||
     (isStaffSelfPreviewSession(session) ? session?.staffId?.trim() || null : null);
   const selfOnly = Boolean(selfStaffId);
-  const [month, setMonth] = useState(currentPayrollMonth);
+  const ayBounds = useMemo(() => parseAcademicYearBounds(academicYear), [academicYear]);
+  const ayMonthMin = ayBounds?.startDate.slice(0, 7);
+  const ayMonthMax = ayBounds?.endDate.slice(0, 7);
+
+  const [month, setMonth] = useState(() => defaultMonthKeyForAcademicYear(academicYear));
+
+  useEffect(() => {
+    setMonth((prev) => clampMonthKeyToAcademicYear(prev, academicYear));
+  }, [academicYear]);
+
+  const onMonthChange = useCallback(
+    (next: string) => {
+      setMonth(clampMonthKeyToAcademicYear(next || defaultMonthKeyForAcademicYear(academicYear), academicYear));
+    },
+    [academicYear],
+  );
   const [department, setDepartment] = useState("all");
   const [query, setQuery] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<Staff | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draftBaseline, setDraftBaseline] = useState<Draft>(emptyDraft);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -137,21 +207,15 @@ export function StaffAttendancePanel() {
     return live.filter((member) => member.id === selfStaffId);
   }, [activeStaff, selfStaffId]);
 
-  const departments = useMemo(() => {
-    const names = new Set<string>();
-    for (const dept of activeDepartments) {
-      if (dept.name.trim()) names.add(dept.name.trim());
-    }
-    for (const member of roster) {
-      if (member.dept.trim()) names.add(member.dept.trim());
-    }
-    return Array.from(names).sort((a, b) => a.localeCompare(b, "en"));
-  }, [activeDepartments, roster]);
+  const departments = useMemo(
+    () => staffDepartmentFilterOptions(activeDepartments, roster),
+    [activeDepartments, roster],
+  );
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return roster
-      .filter((member) => department === "all" || member.dept === department)
+      .filter((member) => staffDeptMatchesFilter(member.dept, department))
       .filter((member) => {
         if (!needle) return true;
         return (
@@ -180,11 +244,12 @@ export function StaffAttendancePanel() {
       : Math.round(recorded.reduce((sum, row) => sum + attendancePercent(row), 0) / recorded.length);
 
   const problems = useMemo(() => draftProblems(draft), [draft]);
-  const canSave = editing !== null && !saving && Object.keys(problems).length === 0;
-  const dirty = useMemo(() => {
-    if (!editing) return false;
-    return JSON.stringify(draft) !== JSON.stringify(draftFromRow(getStaffAttendanceForMonth(editing, month)));
-  }, [draft, editing, month]);
+  const dirty = useMemo(
+    () => editing !== null && !draftsEqual(draft, draftBaseline),
+    [draft, draftBaseline, editing],
+  );
+  const canSave =
+    editing !== null && !saving && Object.keys(problems).length === 0 && dirty;
 
   useEffect(() => {
     if (!dirty) return;
@@ -197,14 +262,17 @@ export function StaffAttendancePanel() {
   }, [dirty]);
 
   const openEditor = (member: Staff) => {
+    const initial = draftWhenOpening(member, month);
     setEditing(member);
-    setDraft(draftFromRow(getStaffAttendanceForMonth(member, month)));
+    setDraft(initial);
+    setDraftBaseline(initial);
     setConfirmDiscard(false);
   };
 
   const closeEditor = () => {
     setEditing(null);
     setDraft(emptyDraft());
+    setDraftBaseline(emptyDraft());
     setConfirmDiscard(false);
     setSaving(false);
   };
@@ -228,7 +296,7 @@ export function StaffAttendancePanel() {
     const normalized = normalizeStaffAttendanceMonth({
       month,
       workingDays: Number(draft.workingDays),
-      daysPresent: Number(draft.daysPresent || 0),
+      daysPresent: Number(draft.daysPresent),
       paidLeaveDays: Number(draft.paidLeaveDays || 0),
       unpaidLeaveDays: Number(draft.unpaidLeaveDays || 0),
     });
@@ -266,10 +334,13 @@ export function StaffAttendancePanel() {
 
   return (
     <div className="space-y-4">
+      <StaffAcademicYearMonthNotice academicYear={academicYear} />
       <AttendanceActions>
         <MonthPicker
           value={month}
-          onChange={(next) => setMonth(next || currentPayrollMonth())}
+          onChange={onMonthChange}
+          min={ayMonthMin}
+          max={ayMonthMax}
           allowClear={false}
           placeholder="Select month"
           className="h-10 w-full min-w-0 rounded-xl"
@@ -525,18 +596,18 @@ export function StaffAttendancePanel() {
                 maxLength={2}
                 value={draft.workingDays}
                 onChange={(e) => patchDraft("workingDays", e.target.value)}
-                placeholder="26"
-                className="h-10 font-mono"
+                placeholder={workingDaysPlaceholder(month)}
+                className={cn("h-10", dayCountInputClass)}
               />
             </Field>
-            <Field label="Days present">
+            <Field label="Days present" error={problems.daysPresent}>
               <Input
                 inputMode="numeric"
                 maxLength={2}
                 value={draft.daysPresent}
                 onChange={(e) => patchDraft("daysPresent", e.target.value)}
-                placeholder="0"
-                className="h-10 font-mono"
+                placeholder="Enter days"
+                className={cn("h-10", dayCountInputClass)}
               />
             </Field>
             <Field label="Paid leave">
@@ -545,8 +616,8 @@ export function StaffAttendancePanel() {
                 maxLength={2}
                 value={draft.paidLeaveDays}
                 onChange={(e) => patchDraft("paidLeaveDays", e.target.value)}
-                placeholder="0"
-                className="h-10 font-mono"
+                placeholder="If any"
+                className={cn("h-10", dayCountInputClass)}
               />
             </Field>
             <Field label="Unpaid leave">
@@ -555,8 +626,8 @@ export function StaffAttendancePanel() {
                 maxLength={2}
                 value={draft.unpaidLeaveDays}
                 onChange={(e) => patchDraft("unpaidLeaveDays", e.target.value)}
-                placeholder="0"
-                className="h-10 font-mono"
+                placeholder="If any"
+                className={cn("h-10", dayCountInputClass)}
               />
             </Field>
           </div>

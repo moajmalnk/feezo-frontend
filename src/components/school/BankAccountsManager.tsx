@@ -67,6 +67,64 @@ const EMPTY_BANK_FORM: BankFormState = {
   micr: "",
 };
 
+type BankFieldErrors = {
+  ifsc?: string;
+  bankName?: string;
+  accountNo?: string;
+  ledgerName?: string;
+};
+
+const EMPTY_BANK_FIELD_ERRORS: BankFieldErrors = {};
+
+function collectBankFieldErrors(form: BankFormState): BankFieldErrors {
+  const errors: BankFieldErrors = {};
+  const ifsc = normalizeIfsc(form.ifsc);
+  const accountNo = form.accountNo.replace(/\s+/g, "");
+  if (!form.ledgerName.trim()) errors.ledgerName = "Enter a ledger name";
+  if (!isValidIfsc(ifsc)) errors.ifsc = "Enter a valid IFSC code";
+  if (!accountNo || accountNo.length < 6) errors.accountNo = "Enter the bank account number";
+  if (!form.bankName.trim()) errors.bankName = "Fetch IFSC details or enter the bank name";
+  return errors;
+}
+
+function firstBankFieldErrorId(
+  errors: BankFieldErrors,
+  ids: { ledgerName: string; ifsc: string; accountNo: string; bankName: string },
+): string | null {
+  if (errors.ledgerName) return ids.ledgerName;
+  if (errors.ifsc) return ids.ifsc;
+  if (errors.accountNo) return ids.accountNo;
+  if (errors.bankName) return ids.bankName;
+  return null;
+}
+
+function BankFieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-[11px] text-red-600 dark:text-red-400" role="alert">
+      {message}
+    </p>
+  );
+}
+
+function revealBankFieldError(focusId: string | null) {
+  if (!focusId) return;
+  const field = document.getElementById(focusId);
+  field?.focus();
+  (document.getElementById(`${focusId}-error`) ?? field)?.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+  });
+}
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-[#EF4444]" aria-hidden>
+      *
+    </span>
+  );
+}
+
 /** Create-only bank ledger dialog · shared by Settings and payment bank pickers. */
 export function AddBankLedgerDialog({
   open,
@@ -80,6 +138,7 @@ export function AddBankLedgerDialog({
   const { academicYear } = useTenantStore();
   const [bankGroupId, setBankGroupId] = useState("");
   const [form, setForm] = useState<BankFormState>(EMPTY_BANK_FORM);
+  const [fieldErrors, setFieldErrors] = useState<BankFieldErrors>(EMPTY_BANK_FIELD_ERRORS);
   const [saving, setSaving] = useState(false);
   const [ifscLoading, setIfscLoading] = useState(false);
   const [ifscFetched, setIfscFetched] = useState(false);
@@ -87,6 +146,7 @@ export function AddBankLedgerDialog({
 
   const resetForm = () => {
     setForm(EMPTY_BANK_FORM);
+    setFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     setIfscFetched(false);
     setIfscLoading(false);
     lastAutoIfscRef.current = "";
@@ -94,6 +154,15 @@ export function AddBankLedgerDialog({
 
   const patchForm = (patch: Partial<BankFormState>) => {
     setForm((prev) => ({ ...prev, ...patch }));
+    setFieldErrors((prev) => {
+      if (!prev.ifsc && !prev.bankName && !prev.accountNo && !prev.ledgerName) return prev;
+      const next = { ...prev };
+      if (patch.ifsc !== undefined) delete next.ifsc;
+      if (patch.bankName !== undefined) delete next.bankName;
+      if (patch.accountNo !== undefined) delete next.accountNo;
+      if (patch.ledgerName !== undefined) delete next.ledgerName;
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -137,6 +206,14 @@ export function AddBankLedgerDialog({
         };
       });
       setIfscFetched(true);
+      setFieldErrors((prev) => {
+        if (!prev.ifsc && !prev.bankName && !prev.ledgerName) return prev;
+        const next = { ...prev };
+        delete next.ifsc;
+        delete next.bankName;
+        delete next.ledgerName;
+        return next;
+      });
       toast.success("Bank details fetched", {
         description: `${details.bankName}${details.branch ? ` · ${details.branch}` : ""}`,
       });
@@ -165,22 +242,19 @@ export function AddBankLedgerDialog({
     const ledgerName = form.ledgerName.trim();
     const ifsc = normalizeIfsc(form.ifsc);
     const accountNo = form.accountNo.replace(/\s+/g, "");
-    if (!ledgerName) {
-      toast.error("Enter a ledger name");
+    const nextErrors = collectBankFieldErrors(form);
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      const focusId = firstBankFieldErrorId(nextErrors, {
+        ledgerName: "add-bank-ledger",
+        ifsc: "add-bank-ifsc",
+        accountNo: "add-bank-no",
+        bankName: "add-bank-name",
+      });
+      window.requestAnimationFrame(() => revealBankFieldError(focusId));
       return;
     }
-    if (!isValidIfsc(ifsc)) {
-      toast.error("Enter a valid IFSC code");
-      return;
-    }
-    if (!accountNo || accountNo.length < 6) {
-      toast.error("Enter the bank account number");
-      return;
-    }
-    if (!form.bankName.trim()) {
-      toast.error("Fetch IFSC details or enter the bank name");
-      return;
-    }
+    setFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     if (!bankGroupId) {
       toast.error("Bank Accounts group missing", {
         description: "Open Ledgers and tap Update all books, then try again",
@@ -224,18 +298,19 @@ export function AddBankLedgerDialog({
         if (!next) resetForm();
       }}
     >
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
+      <DialogContent className="flex max-h-[min(92dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
           <DialogTitle>Add bank ledger</DialogTitle>
           <DialogDescription>
             Enter IFSC to autofill bank details, then confirm account number and ledger name.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 px-5 py-4 sm:grid-cols-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-2.5 overflow-y-auto px-5 py-4 sm:grid-cols-6">
           <div className="space-y-1 sm:col-span-4">
             <Label htmlFor="add-bank-ifsc" className="text-[11px]">
               IFSC code
+              <RequiredMark />
             </Label>
             <div className="flex gap-2">
               <Input
@@ -259,9 +334,16 @@ export function AddBankLedgerDialog({
                   }
                 }}
                 placeholder="HDFC0001234"
-                className="h-9 flex-1 rounded-xl font-mono uppercase tracking-wide"
+                className={cn(
+                  "h-9 flex-1 rounded-xl font-mono uppercase tracking-wide",
+                  fieldErrors.ifsc && "border-red-300 focus-visible:ring-red-200",
+                )}
                 autoComplete="off"
                 spellCheck={false}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.ifsc)}
+                aria-describedby={fieldErrors.ifsc ? "add-bank-ifsc-error" : undefined}
               />
               <Button
                 type="button"
@@ -273,6 +355,7 @@ export function AddBankLedgerDialog({
                 {ifscLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fetch"}
               </Button>
             </div>
+            <BankFieldError id="add-bank-ifsc-error" message={fieldErrors.ifsc} />
           </div>
 
           <div className="space-y-1 sm:col-span-2">
@@ -298,14 +381,23 @@ export function AddBankLedgerDialog({
           <div className="space-y-1 sm:col-span-3">
             <Label htmlFor="add-bank-name" className="text-[11px]">
               Bank name
+              <RequiredMark />
             </Label>
             <Input
               id="add-bank-name"
               value={form.bankName}
               onChange={(e) => patchForm({ bankName: e.target.value })}
               placeholder="Fetched from IFSC"
-              className="h-9 rounded-xl"
+              className={cn(
+                "h-9 rounded-xl",
+                fieldErrors.bankName && "border-red-300 focus-visible:ring-red-200",
+              )}
+              required
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.bankName)}
+              aria-describedby={fieldErrors.bankName ? "add-bank-name-error" : undefined}
             />
+            <BankFieldError id="add-bank-name-error" message={fieldErrors.bankName} />
           </div>
 
           <div className="space-y-1 sm:col-span-3">
@@ -324,6 +416,7 @@ export function AddBankLedgerDialog({
           <div className="space-y-1 sm:col-span-3">
             <Label htmlFor="add-bank-no" className="text-[11px]">
               Account number
+              <RequiredMark />
             </Label>
             <Input
               id="add-bank-no"
@@ -332,10 +425,18 @@ export function AddBankLedgerDialog({
                 patchForm({ accountNo: e.target.value.replace(/[^\d]/g, "").slice(0, 24) })
               }
               placeholder="Account number"
-              className="h-9 rounded-xl font-mono"
+              className={cn(
+                "h-9 rounded-xl font-mono",
+                fieldErrors.accountNo && "border-red-300 focus-visible:ring-red-200",
+              )}
               inputMode="numeric"
               autoComplete="off"
+              required
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.accountNo)}
+              aria-describedby={fieldErrors.accountNo ? "add-bank-no-error" : undefined}
             />
+            <BankFieldError id="add-bank-no-error" message={fieldErrors.accountNo} />
           </div>
 
           <div className="space-y-1 sm:col-span-3">
@@ -392,19 +493,29 @@ export function AddBankLedgerDialog({
 
           <div className="space-y-1 sm:col-span-6">
             <Label htmlFor="add-bank-ledger" className="text-[11px]">
-              Ledger name <span className="font-normal text-black/40">(shown in books)</span>
+              Ledger name
+              <RequiredMark />{" "}
+              <span className="font-normal text-black/40">(shown in books)</span>
             </Label>
             <Input
               id="add-bank-ledger"
               value={form.ledgerName}
               onChange={(e) => patchForm({ ledgerName: e.target.value })}
               placeholder="e.g. HDFC Current · Calicut"
-              className="h-9 rounded-xl"
+              className={cn(
+                "h-9 rounded-xl",
+                fieldErrors.ledgerName && "border-red-300 focus-visible:ring-red-200",
+              )}
+              required
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.ledgerName)}
+              aria-describedby={fieldErrors.ledgerName ? "add-bank-ledger-error" : undefined}
             />
+            <BankFieldError id="add-bank-ledger-error" message={fieldErrors.ledgerName} />
           </div>
         </div>
 
-        <DialogFooter className="gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
+        <DialogFooter className="shrink-0 gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
           <Button
             type="button"
             variant="outline"
@@ -468,6 +579,7 @@ export function BankAccountsManager({ className }: { className?: string }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<GlAccount | null>(null);
   const [form, setForm] = useState<BankFormState>(EMPTY_BANK_FORM);
+  const [fieldErrors, setFieldErrors] = useState<BankFieldErrors>(EMPTY_BANK_FIELD_ERRORS);
   const [saving, setSaving] = useState(false);
   const [ifscLoading, setIfscLoading] = useState(false);
   const [ifscFetched, setIfscFetched] = useState(false);
@@ -508,10 +620,20 @@ export function BankAccountsManager({ className }: { className?: string }) {
 
   const patchForm = (patch: Partial<BankFormState>) => {
     setForm((prev) => ({ ...prev, ...patch }));
+    setFieldErrors((prev) => {
+      if (!prev.ifsc && !prev.bankName && !prev.accountNo && !prev.ledgerName) return prev;
+      const next = { ...prev };
+      if (patch.ifsc !== undefined) delete next.ifsc;
+      if (patch.bankName !== undefined) delete next.bankName;
+      if (patch.accountNo !== undefined) delete next.accountNo;
+      if (patch.ledgerName !== undefined) delete next.ledgerName;
+      return next;
+    });
   };
 
   const resetForm = () => {
     setForm(EMPTY_BANK_FORM);
+    setFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     setEditing(null);
     setIfscFetched(false);
     setIfscLoading(false);
@@ -526,6 +648,7 @@ export function BankAccountsManager({ className }: { className?: string }) {
   const openEdit = (account: GlAccount) => {
     setEditing(account);
     setForm(formFromAccount(account));
+    setFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     setIfscFetched(Boolean(account.bankIfsc));
     lastAutoIfscRef.current = normalizeIfsc(account.bankIfsc || "");
     setDialogOpen(true);
@@ -558,6 +681,14 @@ export function BankAccountsManager({ className }: { className?: string }) {
         };
       });
       setIfscFetched(true);
+      setFieldErrors((prev) => {
+        if (!prev.ifsc && !prev.bankName && !prev.ledgerName) return prev;
+        const next = { ...prev };
+        delete next.ifsc;
+        delete next.bankName;
+        delete next.ledgerName;
+        return next;
+      });
       toast.success("Bank details fetched", {
         description: `${details.bankName}${details.branch ? ` · ${details.branch}` : ""}`,
       });
@@ -585,22 +716,19 @@ export function BankAccountsManager({ className }: { className?: string }) {
     const ledgerName = form.ledgerName.trim();
     const ifsc = normalizeIfsc(form.ifsc);
     const accountNo = form.accountNo.replace(/\s+/g, "");
-    if (!ledgerName) {
-      toast.error("Enter a ledger name");
+    const nextErrors = collectBankFieldErrors(form);
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      const focusId = firstBankFieldErrorId(nextErrors, {
+        ledgerName: "settings-bank-ledger",
+        ifsc: "settings-bank-ifsc",
+        accountNo: "settings-bank-no",
+        bankName: "settings-bank-name",
+      });
+      window.requestAnimationFrame(() => revealBankFieldError(focusId));
       return;
     }
-    if (!isValidIfsc(ifsc)) {
-      toast.error("Enter a valid IFSC code");
-      return;
-    }
-    if (!accountNo || accountNo.length < 6) {
-      toast.error("Enter the bank account number");
-      return;
-    }
-    if (!form.bankName.trim()) {
-      toast.error("Fetch IFSC details or enter the bank name");
-      return;
-    }
+    setFieldErrors(EMPTY_BANK_FIELD_ERRORS);
     if (!editing && !bankGroupId) {
       toast.error("Bank Accounts group missing", {
         description: "Open Ledgers and tap Update all books, then try again",
@@ -832,18 +960,19 @@ export function BankAccountsManager({ className }: { className?: string }) {
           if (!open) resetForm();
         }}
       >
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
-          <DialogHeader className="space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
+        <DialogContent className="flex max-h-[min(92dvh,760px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 space-y-1 border-b border-[#EFEFEF] px-5 py-4 dark:border-white/10">
             <DialogTitle>{editing ? "Edit bank details" : "Add bank ledger"}</DialogTitle>
             <DialogDescription>
               Enter IFSC to autofill bank details, then confirm account number and ledger name.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 px-5 py-4 sm:grid-cols-6">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-2.5 overflow-y-auto px-5 py-4 sm:grid-cols-6">
             <div className="space-y-1 sm:col-span-4">
               <Label htmlFor="settings-bank-ifsc" className="text-[11px]">
                 IFSC code
+                <RequiredMark />
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -867,9 +996,16 @@ export function BankAccountsManager({ className }: { className?: string }) {
                     }
                   }}
                   placeholder="HDFC0001234"
-                  className="h-9 flex-1 rounded-xl font-mono uppercase tracking-wide"
+                  className={cn(
+                    "h-9 flex-1 rounded-xl font-mono uppercase tracking-wide",
+                    fieldErrors.ifsc && "border-red-300 focus-visible:ring-red-200",
+                  )}
                   autoComplete="off"
                   spellCheck={false}
+                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(fieldErrors.ifsc)}
+                  aria-describedby={fieldErrors.ifsc ? "settings-bank-ifsc-error" : undefined}
                 />
                 <Button
                   type="button"
@@ -881,6 +1017,7 @@ export function BankAccountsManager({ className }: { className?: string }) {
                   {ifscLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Fetch"}
                 </Button>
               </div>
+              <BankFieldError id="settings-bank-ifsc-error" message={fieldErrors.ifsc} />
             </div>
 
             <div className="space-y-1 sm:col-span-2">
@@ -906,14 +1043,23 @@ export function BankAccountsManager({ className }: { className?: string }) {
             <div className="space-y-1 sm:col-span-3">
               <Label htmlFor="settings-bank-name" className="text-[11px]">
                 Bank name
+                <RequiredMark />
               </Label>
               <Input
                 id="settings-bank-name"
                 value={form.bankName}
                 onChange={(e) => patchForm({ bankName: e.target.value })}
                 placeholder="Fetched from IFSC"
-                className="h-9 rounded-xl"
+                className={cn(
+                  "h-9 rounded-xl",
+                  fieldErrors.bankName && "border-red-300 focus-visible:ring-red-200",
+                )}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.bankName)}
+                aria-describedby={fieldErrors.bankName ? "settings-bank-name-error" : undefined}
               />
+              <BankFieldError id="settings-bank-name-error" message={fieldErrors.bankName} />
             </div>
 
             <div className="space-y-1 sm:col-span-3">
@@ -932,6 +1078,7 @@ export function BankAccountsManager({ className }: { className?: string }) {
             <div className="space-y-1 sm:col-span-3">
               <Label htmlFor="settings-bank-no" className="text-[11px]">
                 Account number
+                <RequiredMark />
               </Label>
               <Input
                 id="settings-bank-no"
@@ -940,10 +1087,18 @@ export function BankAccountsManager({ className }: { className?: string }) {
                   patchForm({ accountNo: e.target.value.replace(/[^\d]/g, "").slice(0, 24) })
                 }
                 placeholder="Account number"
-                className="h-9 rounded-xl font-mono"
+                className={cn(
+                  "h-9 rounded-xl font-mono",
+                  fieldErrors.accountNo && "border-red-300 focus-visible:ring-red-200",
+                )}
                 inputMode="numeric"
                 autoComplete="off"
+                required
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.accountNo)}
+                aria-describedby={fieldErrors.accountNo ? "settings-bank-no-error" : undefined}
               />
+              <BankFieldError id="settings-bank-no-error" message={fieldErrors.accountNo} />
             </div>
 
             <div className="space-y-1 sm:col-span-3">
@@ -1000,19 +1155,29 @@ export function BankAccountsManager({ className }: { className?: string }) {
 
             <div className="space-y-1 sm:col-span-6">
               <Label htmlFor="settings-bank-ledger" className="text-[11px]">
-                Ledger name <span className="font-normal text-black/40">(shown in books)</span>
+                Ledger name
+                <RequiredMark />{" "}
+                <span className="font-normal text-black/40">(shown in books)</span>
               </Label>
               <Input
                 id="settings-bank-ledger"
                 value={form.ledgerName}
                 onChange={(e) => patchForm({ ledgerName: e.target.value })}
                 placeholder="e.g. HDFC Current · Calicut"
-                className="h-9 rounded-xl"
+                className={cn(
+                  "h-9 rounded-xl",
+                  fieldErrors.ledgerName && "border-red-300 focus-visible:ring-red-200",
+                )}
+                required
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.ledgerName)}
+                aria-describedby={fieldErrors.ledgerName ? "settings-bank-ledger-error" : undefined}
               />
+              <BankFieldError id="settings-bank-ledger-error" message={fieldErrors.ledgerName} />
             </div>
           </div>
 
-          <DialogFooter className="gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
+          <DialogFooter className="shrink-0 gap-2 border-t border-[#EFEFEF] px-5 py-3.5 dark:border-white/10 sm:justify-end">
             <Button
               type="button"
               variant="outline"

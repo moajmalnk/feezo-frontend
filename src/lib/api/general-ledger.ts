@@ -173,6 +173,10 @@ export type GlTrialBalanceRow = {
   nature: string;
   debit: number;
   credit: number;
+  /** Period movement (gross Dr). Used to rank ledgers by usage, not as a balance. */
+  turnoverDebit?: number;
+  /** Period movement (gross Cr). Used to rank ledgers by usage, not as a balance. */
+  turnoverCredit?: number;
 };
 
 export type GlAccountLedger = {
@@ -358,6 +362,52 @@ async function glMutate<T>(run: () => Promise<T>): Promise<T> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function glAmount(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function isCreditNature(nature: string): boolean {
+  return nature === "liability" || nature === "equity" || nature === "income";
+}
+
+/**
+ * Keep statement totals, running balances, and closing on the same lines.
+ * Last running must equal Closing, and Credit/Debit totals must equal the posted rows.
+ */
+export function normalizeGlAccountLedger(raw: GlAccountLedger): GlAccountLedger {
+  const nature = String(raw.account?.nature ?? "asset");
+  const openingBalance = glAmount(raw.openingBalance);
+  let totalDebit = 0;
+  let totalCredit = 0;
+  let balance = openingBalance;
+  const lines = (Array.isArray(raw.lines) ? raw.lines : []).map((line) => {
+    const debit = glAmount(line.debit);
+    const credit = glAmount(line.credit);
+    totalDebit += debit;
+    totalCredit += credit;
+    balance = isCreditNature(nature) ? balance + credit - debit : balance + debit - credit;
+    return {
+      date: String(line.date ?? ""),
+      voucherNo: String(line.voucherNo ?? ""),
+      voucherType: String(line.voucherType ?? ""),
+      entryId: String(line.entryId ?? ""),
+      narration: String(line.narration ?? ""),
+      debit,
+      credit,
+      balance,
+    };
+  });
+  return {
+    ...raw,
+    openingBalance,
+    totalDebit,
+    totalCredit,
+    closingBalance: lines.length ? lines[lines.length - 1]!.balance : openingBalance,
+    lines,
+  };
 }
 
 export async function apiGlChartTree(): Promise<{
@@ -611,7 +661,7 @@ export async function apiGlReportAccountLedger(params: {
     null,
   );
   if (!isRecord(data) || !isRecord(data.account) || !Array.isArray(data.lines)) return null;
-  return data as unknown as GlAccountLedger;
+  return normalizeGlAccountLedger(data as unknown as GlAccountLedger);
 }
 
 export async function apiGlReportProfitLoss(params?: {

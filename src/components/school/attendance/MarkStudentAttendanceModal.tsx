@@ -516,7 +516,7 @@ export function MarkStudentAttendanceModal({
       </Dialog>
 
       <Dialog open={confirmPresentOpen} onOpenChange={setConfirmPresentOpen}>
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>Mark all present?</DialogTitle>
             <DialogDescription>
@@ -540,7 +540,7 @@ export function MarkStudentAttendanceModal({
       </Dialog>
 
       <Dialog open={confirmSaveOpen} onOpenChange={setConfirmSaveOpen}>
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>Save attendance?</DialogTitle>
             <DialogDescription>
@@ -584,7 +584,7 @@ export function MarkStudentAttendanceModal({
           }
         }}
       >
-        <DialogContent className="max-w-sm rounded-xl">
+        <DialogContent stacked className="max-w-sm rounded-xl">
           <DialogHeader>
             <DialogTitle>
               {waFallback.length > 0 ? "Send from this device" : "Notify parents on WhatsApp?"}
