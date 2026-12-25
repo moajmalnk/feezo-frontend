@@ -31,6 +31,21 @@ const COMPARE = JSON.parse(
 const DOWNLOAD = JSON.parse(
   await readFile(path.join(root, "src/lib/seo/download-page-content.json"), "utf8"),
 );
+const FEE_REMINDER = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/fee-reminder-tool-content.json"), "utf8"),
+);
+const PRICING_PAGE = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/pricing-page-content.json"), "utf8"),
+);
+const CONTACT_PAGE = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/contact-page-content.json"), "utf8"),
+);
+const WHO_PAGE = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/who-is-for-page-content.json"), "utf8"),
+);
+const GULF_PAGES = JSON.parse(
+  await readFile(path.join(root, "src/lib/seo/gulf-pages-content.json"), "utf8"),
+);
 const PLAY_HERO =
   "https://play.google.com/store/apps/details?id=com.bzole.feezo&referrer=utm_source%3Dfeezo.app%26utm_medium%3Dwebsite%26utm_campaign%3Ddownload_hero";
 const APPLE_HERO = "https://apps.apple.com/app/id6811416005?ct=download_hero&mt=8";
@@ -123,6 +138,60 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+/** Text with [label](/path) inline links -> escaped HTML with anchors. */
+function inlineHtml(text) {
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let out = "";
+  let last = 0;
+  for (const m of String(text).matchAll(re)) {
+    out += esc(text.slice(last, m.index));
+    out += `<a href="${esc(m[2])}">${esc(m[1])}</a>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(String(text).slice(last));
+}
+
+const BODY_P = 'style="margin:0.75rem 0 0;color:#3f3f46"';
+const TH_STYLE = 'style="text-align:left;padding:0.5rem;border:1px solid #e2e8f0"';
+const TD_STYLE = 'style="padding:0.5rem;border:1px solid #e2e8f0"';
+
+function tableHtml(columns, rows) {
+  return `<table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem">
+    <thead><tr>${columns.map((c) => `<th ${TH_STYLE}>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>
+      ${rows
+        .map(
+          (row) =>
+            `<tr>${row
+              .map((cell, i) => (i === 0 ? `<th ${TH_STYLE}>${esc(cell)}</th>` : `<td ${TD_STYLE}>${esc(cell)}</td>`))
+              .join("")}</tr>`,
+        )
+        .join("\n      ")}
+    </tbody>
+  </table>`;
+}
+
+/** Mirrors ContentBlock rendering in src/components/marketing/ContentSections.tsx. */
+function blocksHtml(blocks) {
+  return blocks
+    .map((b) => {
+      if (b.type === "p") return `<p ${BODY_P}>${inlineHtml(b.text)}</p>`;
+      if (b.type === "h3") return `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(b.text)}</h3>`;
+      if (b.type === "list") {
+        const tag = b.ordered ? "ol" : "ul";
+        return `<${tag} style="margin:0.75rem 0 0;padding-left:1.25rem">${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join("")}</${tag}>`;
+      }
+      return tableHtml(b.columns, b.rows);
+    })
+    .join("\n  ");
+}
+
+function sectionsHtml(sections) {
+  return (sections ?? [])
+    .map((s) => `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(s.h2)}</h2>\n  ${blocksHtml(s.blocks)}`)
+    .join("\n  ");
+}
+
 function faqPageLd(items) {
   return {
     "@context": "https://schema.org",
@@ -161,55 +230,9 @@ const HOME_FAQ = [
   },
 ];
 
-const WHO_ITS_FOR_FAQ = [
-  {
-    q: "Is Feezo only for schools?",
-    a: "No. Feezo works for tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges.",
-  },
-  {
-    q: "Can Feezo manage monthly and installment fees?",
-    a: "Yes. You can set up monthly, term or course-based fee structures and track dues for each student.",
-  },
-  {
-    q: "Can parents pay fees online?",
-    a: "Yes. When Parent Pay is enabled, guardians can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter.",
-  },
-  {
-    q: "Does Feezo send fee reminders?",
-    a: "Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.",
-  },
-  {
-    q: "Do I need an accountant to use Feezo?",
-    a: "No. Feezo records payments, issues receipts and generates reports, so your regular admin staff can manage fees.",
-  },
-  {
-    q: "Is Feezo available for academies in the GCC?",
-    a: "Yes. Academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain can use Feezo, with support from our team in Malappuram, Kerala.",
-  },
-  {
-    q: "How long does setup take?",
-    a: "Most academies finish setup in a single sitting: create the account, add students, set the fee structure and start collecting. A free 14-day trial is included.",
-  },
-];
+const WHO_ITS_FOR_FAQ = WHO_PAGE.faq.items;
 
-const PRICING_FAQ = [
-  {
-    q: "How does billing work?",
-    a: "Plans are billed in INR on a monthly or annual basis. Prices shown in other currencies on the site are approximate for display only.",
-  },
-  {
-    q: "Can I change plans later?",
-    a: "Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching.",
-  },
-  {
-    q: "What is included in every plan?",
-    a: "Every plan includes a full 14-day evaluation period so you can try Feezo with your own students, fees and receipts before you subscribe.",
-  },
-  {
-    q: "Do I need a card for the trial?",
-    a: "No. You can start the 14-day free trial without entering a payment card.",
-  },
-];
+const PRICING_FAQ = PRICING_PAGE.questions.items;
 
 const PRODUCT_FAQ = [
   {
@@ -249,24 +272,7 @@ const FEATURES_FAQ = [
   },
 ];
 
-const CONTACT_FAQ = [
-  {
-    q: "How quickly will I hear back?",
-    a: "Replies within 1 business day. During working hours (Mon – Sat · 9:30 AM – 6:30 PM IST) WhatsApp and phone are usually answered within minutes.",
-  },
-  {
-    q: "Can I see Feezo before signing up?",
-    a: "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed.",
-  },
-  {
-    q: "Do you help migrate our existing fee data?",
-    a: "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial.",
-  },
-  {
-    q: "I already use Feezo and need help.",
-    a: "Pick “Product support” in the form, or email support@feezo.app. Signed-in admins can also raise a ticket from Settings → Support inside the app.",
-  },
-];
+const CONTACT_FAQ = CONTACT_PAGE.faq.items;
 
 const SUPPORT_FAQ = [
   {
@@ -325,7 +331,7 @@ function contactPageLd() {
     name: "Contact Feezo",
     url: `${SITE}/contact`,
     description:
-      "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
+      CONTACT_PAGE.description,
     mainEntity: { "@id": `${SITE}/#localbusiness` },
   };
 }
@@ -629,90 +635,19 @@ function whyFeezoBody() {
 
 function whoItsForBody() {
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Fee Management Software for Academies, Coaching &amp; Schools</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Chasing parents for pending fees, writing receipts by hand and reconciling registers every month? Feezo is fee management software that handles fee collection, reminders and online receipts in one place, so your team in Kerala, India or the Gulf can focus on teaching instead of accounts.</p>
+  <h1 style="margin:0;font-size:2rem">${esc(WHO_PAGE.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(WHO_PAGE.intro)}</p>
   <p style="margin:1.25rem 0 0">
-    <a href="/signup/school">Start free trial</a> ·
+    <a href="/signup/school">Start 14-day free trial</a> ·
     <a href="/contact">Book a demo</a>
   </p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee Collection Shouldn't Take Over Your Day</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    <li>Fees pile up as "pending" and no one knows exactly who owes what</li>
-    <li>Staff spend hours calling and messaging parents for dues</li>
-    <li>Receipts are handwritten, delayed or lost</li>
-    <li>Monthly fee tracking lives in registers and Excel sheets</li>
-    <li>You depend on an accountant just to know your collection status</li>
-    <li>Parents pay late because they forget or find paying inconvenient</li>
-  </ul>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo replaces all of this with one system anyone on your team can use.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Made for Every Kind of Academy</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">If you collect fees from students on a monthly, term or course basis, Feezo fits.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Tuition centres</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Track monthly fees across batches and classes without a single register.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Entrance and competitive coaching (NEET, JEE, KEAM, CUET)</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Manage installments and course fees for hundreds of students at once.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">PSC and government exam coaching</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Handle batch-wise fees and send staff-triggered due follow-ups from one workspace.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Language and skill academies (Spoken English, IELTS, Arabic, computer training)</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Keep short-course and monthly fees organised, with instant receipts.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Madrasas and Quran learning centres</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Simple monthly fee tracking for large student numbers.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Arts, music, dance and sports academies</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Manage recurring fees with clear dues and receipts.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Pre-schools and kindergartens</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Collect term and monthly fees and keep parents informed.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Schools and colleges</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Run fees alongside attendance, exams and student records.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Everything You Need to Collect Fees on Time</h2>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Fee collection and fee pay</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Set up fee structures once and collect payments quickly. Parents can pay online.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Staff-triggered fee follow-ups</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Staff send 1-click WhatsApp follow-ups pre-filled with pending dues. There is no unattended scheduled reminder cron.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Online fee receipts</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Issue professional receipts the moment a payment is made.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Dues tracking</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">See pending, paid and overdue fees by student, batch or month.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Student management</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Keep student records, batches and fee history together.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Reports without an accountant</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Get daily and monthly collection reports in a few clicks.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Parent communication</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Keep parents updated on dues and payments, plus attendance alerts when you mark the roll.</p>
-  <p style="margin:0.75rem 0 0"><a href="/features">See all features</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Designed for Academies in Kerala and the Gulf</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo is built by a team in Malappuram, Kerala, and shaped around how academies here actually work: monthly fee cycles, parent follow-ups over phone and WhatsApp, and admins who handle everything themselves.</p>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    <li><strong>Kerala</strong>: Local support from a team that understands your market and speaks your language.</li>
-    <li><strong>GCC</strong>: Built for academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.</li>
-    <li><strong>Support</strong>: Mon–Sat, 9:30 AM – 6:30 PM IST, with replies within one business day.</li>
-  </ul>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Why Academy Owners Switch to Feezo</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    <li><strong>No accounting staff needed</strong>: Fees and accounts are handled by the system.</li>
-    <li><strong>Quick setup</strong>: Get started in days, not weeks.</li>
-    <li><strong>Fewer pending fees</strong>: Reminders and easy online payment improve collection.</li>
-    <li><strong>Full visibility</strong>: Know your collection status anytime, from anywhere.</li>
-    <li><strong>Grows with you</strong>: Start with fees, then add attendance, exams and more.</li>
-  </ul>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently Asked Questions</h2>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo only for schools?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">No. Feezo works for tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Can Feezo manage monthly and installment fees?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can set up monthly, term or course-based fee structures and track dues for each student.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Can parents pay fees online?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. When Parent Pay is enabled, guardians can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Does Feezo send fee reminders?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Do I need an accountant to use Feezo?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">No. Feezo records payments, issues receipts and generates reports, so your regular admin staff can manage fees.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Is Feezo available for academies in the GCC?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. Academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain can use Feezo, with support from our team in Malappuram, Kerala.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">How long does setup take?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Most academies finish setup in a single sitting: create the account, add students, set the fee structure and start collecting. A free 14-day trial is included.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Ready to Stop Chasing Fees?</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Start your free trial or book a demo with our team in Malappuram, Kerala.</p>
+  ${sectionsHtml(WHO_PAGE.sections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(WHO_PAGE.faq.h2)}</h2>
+  ${WHO_PAGE.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(f.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(WHO_PAGE.finalCta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(WHO_PAGE.finalCta.body)}</p>
   <p style="margin:1rem 0 0">
-    <a href="/signup/school">Start free trial</a> ·
+    <a href="/signup/school">Start 14-day free trial</a> ·
     <a href="/contact">Book a demo</a> ·
     <a href="/why-feezo">Why Feezo</a> ·
     <a href="/product">Product</a> ·
@@ -786,10 +721,12 @@ function setupBody() {
 `);
 }
 
+const inr = (n) => Number(n).toLocaleString("en-IN");
+
 function pricingBody() {
   const planHtml = PLANS.map(
     (plan) => `
-  <h3 style="margin:1.25rem 0 0;font-size:1.1rem">${esc(plan.name)} — ₹${plan.monthlyInr}/month or ₹${plan.annualInr}/year</h3>
+  <h3 style="margin:1.25rem 0 0;font-size:1.1rem">${esc(plan.name)} — ₹${inr(plan.monthlyInr)}/month or ₹${inr(plan.annualInr)}/year</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">${esc(plan.blurb)}</p>
   <ul style="margin:0.5rem 0 0;padding-left:1.25rem">
     ${plan.features.map((f) => `<li>${esc(f)}</li>`).join("\n    ")}
@@ -798,20 +735,16 @@ function pricingBody() {
   ).join("\n");
 
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">School Fee Software Pricing: Start with a 14-Day Free Trial</h1>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Choose a Plan</h2>
+  <h1 style="margin:0;font-size:2rem">${esc(PRICING_PAGE.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(PRICING_PAGE.lead)}</p>
+  ${sectionsHtml(PRICING_PAGE.costSections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(PRICING_PAGE.choosePlan.h2)}</h2>
   ${planHtml}
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Your 14-Day Free Trial</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Try Feezo with your own school data before you decide. No card is required to start. When the trial ends, choose a plan to keep your school workspace active.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Pricing Questions</h2>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">How does billing work?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Plans are billed in INR on a monthly or annual basis. Prices shown in other currencies on the site are approximate for display only.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Can I change plans later?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">What is included in every plan?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">Every plan includes a full 14-day evaluation period so you can try Feezo with your own students, fees and receipts before you subscribe.</p>
-  <h3 style="margin:1rem 0 0;font-size:1.05rem">Do I need a card for the trial?</h3>
-  <p style="margin:0.35rem 0 0;color:#3f3f46">No. You can start the 14-day free trial without entering a payment card.</p>
+  ${sectionsHtml(PRICING_PAGE.sections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(PRICING_PAGE.questions.h2)}</h2>
+  ${PRICING_PAGE.questions.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(f.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(PRICING_PAGE.cta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(PRICING_PAGE.cta.body)} <a href="/signup/school">Start the 14-day free trial</a></p>
 `);
 }
 
@@ -827,10 +760,12 @@ function blogBody() {
 function contactBody() {
   const wa = `https://wa.me/${BRAND.whatsappNumber}?text=${encodeURIComponent(WA_PREFILL)}`;
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem">Contact Feezo — School Fee Software Demo &amp; Sales</h1>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Book a Demo of Feezo</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">Want to see how Feezo handles fee collection, online receipts and school accounts? Book a demo, ask a question or get help with setup. Our team is based in Malappuram, Kerala and supports schools across India and the Gulf.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Contact Details</h2>
+  <h1 style="margin:0;font-size:2rem">${esc(CONTACT_PAGE.h1)}</h1>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(CONTACT_PAGE.bookDemo.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(CONTACT_PAGE.bookDemo.body)}</p>
+  <p style="margin:1rem 0 0"><a href="#demo-form">Book a demo</a> · <a href="/signup/school">Start free trial</a></p>
+  ${sectionsHtml(CONTACT_PAGE.sections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(CONTACT_PAGE.details.h2)}</h2>
   <address style="margin:1rem 0 0;font-style:normal">
     <strong>${esc(BRAND.operator)}</strong><br />
     ${esc(BRAND.registeredAddress)}
@@ -841,7 +776,7 @@ function contactBody() {
     <li style="margin:0.5rem 0"><a href="${esc(wa)}" rel="noopener" target="_blank">WhatsApp: ${esc(BRAND.whatsappDisplay)}</a></li>
   </ul>
   <p style="margin:1rem 0 0;font-size:0.9rem;color:#64748b">${esc(BRAND.hours)}. ${esc(BRAND.responseTime)}.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Send Us a Message</h2>
+  <h2 id="demo-form" style="margin:2rem 0 0;font-size:1.25rem">${esc(CONTACT_PAGE.form.h2)}</h2>
   <form method="post" action="https://api.feezo.app/api/public/contact.php" style="margin-top:1rem;display:grid;gap:0.75rem">
     <label>Name <input name="name" required maxlength="120" autocomplete="name" /></label>
     <label>School / academy name <input name="school" required maxlength="200" autocomplete="organization" /></label>
@@ -865,7 +800,7 @@ function contactBody() {
     </p>
     <button type="submit">Send message</button>
   </form>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked</h2>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(CONTACT_PAGE.faq.h2)}</h2>
   ${CONTACT_FAQ.map(
     (item) =>
       `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
@@ -923,20 +858,11 @@ function downloadBody() {
   <h1 style="margin:0;font-size:2rem;text-align:center">${esc(p.h1)}</h1>
   <p style="margin:1rem auto 0;max-width:42rem;color:#64748B;text-align:center">${esc(p.intro)}</p>
   ${storeBadgesHtml(PLAY_HERO, APPLE_HERO)}
-  <h2>${esc(p.audience.h2)}</h2>
-  ${p.audience.items.map((item) => `<h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>`).join("\n  ")}
+  ${sectionsHtml(p.sections)}
   <h2>Screenshots</h2>
   <ul>
     ${p.screenshots.map((shot) => `<li><img src="${esc(shot.src)}" alt="${esc(shot.alt)}" width="220" height="476" loading="lazy" /><p>${esc(shot.caption)}</p></li>`).join("\n    ")}
   </ul>
-  <h2>${esc(p.features.h2)}</h2>
-  <ul>
-    ${p.features.items.map((item) => `<li><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></li>`).join("\n    ")}
-  </ul>
-  <h2>${esc(p.steps.h2)}</h2>
-  <ol>
-    ${p.steps.items.map((item) => `<li><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></li>`).join("\n    ")}
-  </ol>
   <h2>Frequently asked questions</h2>
   ${p.faqs.map((item) => `<h3>${esc(item.q)}</h3><p>${esc(item.a)}</p>`).join("\n  ")}
   <h2>${esc(p.closing.h2)}</h2>
@@ -1066,7 +992,7 @@ function locationPageSeo(page) {
         headline: page.h1,
         description: page.description,
         inLanguage: ogLocaleToLang(page.ogLocale),
-        dateModified: "2026-12-08",
+        dateModified: "2026-12-25",
         isPartOf: { "@id": WEBSITE_ID },
         about: { "@id": SOFTWARE_ID },
         primaryImageOfPage: { "@type": "ImageObject", url: OG_IMAGE },
@@ -1444,6 +1370,30 @@ const LOCATION_COUNTRIES = [
   },
 ];
 
+/** Gulf pages: answer-first copy shared with src/lib/seo/gulf-pages-content.json. */
+const GULF_KEY_BY_PRERENDER_KEY = { saudi: "saudiArabia" };
+const GULF_BLOG_LINKS = [
+  { slug: "multi-branch-fee-collection-academies", title: "Multi-branch fee collection for growing academies" },
+  { slug: "fee-reminder-messages-that-get-parents-to-pay", title: "Fee reminder messages that get parents to pay" },
+  { slug: "school-fee-collection-stop-chasing-payments", title: "How schools can stop chasing fee payments" },
+];
+for (const page of LOCATION_COUNTRIES) {
+  const copy = GULF_PAGES.pages[GULF_KEY_BY_PRERENDER_KEY[page.key] ?? page.key];
+  if (!copy) continue;
+  Object.assign(page, {
+    title: copy.title,
+    description: copy.description,
+    eyebrow: copy.eyebrow,
+    h1: copy.h1,
+    intro: copy.intro,
+    sections: copy.sections,
+    faq: copy.faq.items,
+    faqH2: copy.faq.h2,
+    finalCta: copy.finalCta,
+    blogLinks: GULF_BLOG_LINKS,
+  });
+}
+
 function whereWeServeBody() {
   const p = LOCATION_HUB;
   return seoShell(`
@@ -1501,20 +1451,31 @@ function locationCountryBody(page) {
     <a href="/signup/school">Start your free 14-day trial</a> ·
     <a href="/contact">Contact</a>
   </p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.problemsH2)}</h2>
+  ${
+    page.sections
+      ? sectionsHtml(page.sections)
+      : `  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.problemsH2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Institutions still face handwritten receipts, scattered spreadsheets, late follow-ups and slow management reports.</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.helpsH2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Feezo keeps fee structures, collection, digital receipts, dues tracking, reminders, reports and cash position in one system.</p>
   <p style="margin:0.75rem 0 0"><a href="/features">Features</a> · <a href="/product">Product</a> · <a href="/who-is-feezo-for">Who Feezo is for</a>${page.key === "kerala" ? ' · <a href="/solutions/kerala-schools">Kerala schools solution</a>' : ""}</p>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Set up in a day</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">Add your classes or batches, enter your fee structure, add students and start recording payments. <a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions</h2>
+`
+  }
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.faqH2 ?? "Frequently asked questions")}</h2>
   ${page.faq
     .map(
       (item) =>
         `<h3 style="margin:1rem 0 0;font-size:1.05rem">${esc(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${esc(item.a)}</p>`,
     )
     .join("\n  ")}
+  ${
+    page.blogLinks
+      ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">Related reading</h2>
+  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">${page.blogLinks.map((b) => `<li><a href="/blog/${b.slug}">${esc(b.title)}</a></li>`).join("")}</ul>`
+      : ""
+  }
   <h2 style="margin:2rem 0 0;font-size:1.25rem">Fee management in nearby regions</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     ${siblings
@@ -1574,8 +1535,8 @@ const pages = {
   ),
   whoItsFor: pageSeo(
     "/who-is-feezo-for",
-    "Fee Management Software for Academies in Kerala & the Gulf | Feezo",
-    "Fee management software for tuition centres, coaching institutes and schools in Kerala, India and the GCC. Collect fees on time, send reminders and issue online receipts — without an accountant.",
+    WHO_PAGE.title,
+    WHO_PAGE.description,
     "Who It's For",
     [faqPageLd(WHO_ITS_FOR_FAQ)],
   ),
@@ -1601,8 +1562,8 @@ const pages = {
   ),
   pricing: pageSeo(
     "/pricing",
-    "School Fee Software Pricing India (INR) | Feezo Plans & Free Trial",
-    "Compare Feezo school fee software plans for schools and academies in India. INR monthly and annual pricing, with a free 14-day trial and no card required to start.",
+    PRICING_PAGE.title,
+    PRICING_PAGE.description,
     "Pricing",
     [faqPageLd(PRICING_FAQ)],
   ),
@@ -1644,8 +1605,8 @@ const pages = {
   ]),
   contact: pageSeo(
     "/contact",
-    "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
-    "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
+    CONTACT_PAGE.title,
+    CONTACT_PAGE.description,
     "Contact",
     [contactPageLd(), localBusinessLd({ url: `${SITE}/contact` }), faqPageLd(CONTACT_FAQ)],
   ),
@@ -1726,12 +1687,12 @@ function trustPageBody(page) {
     .map(
       (section) =>
         `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(section.h2)}</h2>${
-          section.body ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${esc(section.body)}</p>` : ""
+          section.body ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${inlineHtml(section.body)}</p>` : ""
         }${
           section.items
-            ? `<ul style="margin:0.75rem 0 0;padding-left:1.25rem">${section.items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+            ? `<ul style="margin:0.75rem 0 0;padding-left:1.25rem">${section.items.map((item) => `<li>${inlineHtml(item)}</li>`).join("")}</ul>`
             : ""
-        }`,
+        }${section.footer ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${inlineHtml(section.footer)}</p>` : ""}`,
     )
     .join("\n  ")}
   <p style="margin:1.25rem 0 0">${page.links.map((link) => `<a href="${link.href}">${esc(link.label)}</a>`).join(" · ")}</p>
@@ -1807,10 +1768,16 @@ function pillarPageBody(page) {
   </ul>`
       : ""
   }
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Key capabilities</h2>
+  ${sectionsHtml(page.sections)}
+  ${sectionsHtml(page.bodySections)}
+  ${
+    page.highlights.length
+      ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">Key capabilities</h2>
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
     ${page.highlights.map((h) => `<li><strong>${esc(h.title)}:</strong> ${esc(h.body)}</li>`).join("\n    ")}
-  </ul>
+  </ul>`
+      : ""
+  }
   ${
     page.complianceNotes
       ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.complianceNotes.h2)}</h2>
@@ -1821,44 +1788,27 @@ function pillarPageBody(page) {
       : ""
   }
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.comparison.h2)}</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.comparison.intro)}</p>
+  ${page.comparison.intro ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${esc(page.comparison.intro)}</p>` : ""}
   <table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem">
     <thead><tr>${ths}</tr></thead>
     <tbody>
       ${trs}
     </tbody>
   </table>
+  ${sectionsHtml(page.afterSections)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(page.faq.h2)}</h2>
   ${page.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
   <p style="margin:1.25rem 0 0">${page.relatedLinks.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>
 `);
 }
 
-const FEE_REMINDER_TOOL_FAQS = [
-  {
-    q: "How do I write a polite school fee reminder message to parents?",
-    a: "Keep it brief and respectful: address the parent by name, mention the student and class, state the exact amount and due date, and include a clear payment option (UPI link or office hours). Avoid blaming language in the first reminder.",
-  },
-  {
-    q: "When should schools send fee due messages?",
-    a: "Most schools get the best on-time collection by sending three messages: a polite reminder 3–5 days before the due date, a due-date notice on the morning it is due, and a firm follow-up 5–7 days after the due date.",
-  },
-  {
-    q: "What is the ideal length for a fee reminder SMS to parents?",
-    a: "Aim for under 160 characters for a single-segment SMS (or under 306 characters for two segments) so DLT templates stay affordable and parents can read the amount and due date at a glance.",
-  },
-  {
-    q: "Can Feezo send these WhatsApp fee reminders automatically?",
-    a: "Feezo does not run unattended scheduled WhatsApp or SMS reminders. Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. When the parent pays, Feezo issues a numbered PDF receipt.",
-  },
-];
+const FEE_REMINDER_TOOL_FAQS = FEE_REMINDER.faqs;
 
 function feeReminderToolSeo() {
   const pathName = "/tools/fee-reminder-generator";
   const canonical = `${SITE}${pathName}`;
-  const title = "Free School Fee Reminder Message Generator";
-  const description =
-    "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.";
+  const title = FEE_REMINDER.meta.title;
+  const description = FEE_REMINDER.meta.description;
   return {
     title,
     description,
@@ -1923,14 +1873,23 @@ function hubPageSeo(hub, updated, crumbs) {
 }
 
 function hubPageBody(hub, items) {
+  const listHtml = hub.sections
+    ? sectionsHtml(hub.sections)
+    : `<ul style="margin:1.25rem 0 0;padding-left:1.25rem">
+    ${items.map((item) => `<li><a href="${item.path}">${esc(item.h1)}</a> — ${esc(item.lead)}</li>`).join("\n    ")}
+  </ul>`;
+  const ctaHtml = hub.cta
+    ? `<h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(hub.cta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(hub.cta.body)}</p>
+  <p style="margin:1rem 0 0">${hub.cta.links.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>`
+    : "";
   return seoShell(`
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(hub.h1)}</h1>
   <p style="margin:1rem 0 0;color:#3f3f46">${esc(hub.lead)}</p>
-  <ul style="margin:1.25rem 0 0;padding-left:1.25rem">
-    ${items.map((item) => `<li><a href="${item.path}">${esc(item.h1)}</a> — ${esc(item.lead)}</li>`).join("\n    ")}
-  </ul>
+  ${listHtml}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(hub.faq.h2)}</h2>
   ${hub.faq.items.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
+  ${ctaHtml}
 `);
 }
 
@@ -2069,17 +2028,20 @@ function toolPageBody({ h1, lead, faqs, links }) {
 }
 
 function feeReminderToolBody() {
+  const m = FEE_REMINDER.meta;
+  const note = FEE_REMINDER.enterpriseNote;
   return seoShell(`
-  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">School Fee Reminder Message Generator for Parents</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a polite, firm or final-notice tone, enter your school details and copy — or send staff-triggered WhatsApp follow-ups with UPI pay links in Feezo.</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions about fee reminder messages</h2>
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${esc(m.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${esc(m.lead)}</p>
+  <h2 id="generator" style="margin:2rem 0 0;font-size:1.25rem">${esc(m.generatorH2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">Choose a channel (WhatsApp, SMS or email) and a tone, add your school details, then copy the message or open it in WhatsApp. The interactive generator loads in the browser.</p>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(note.text)} <a href="${note.href}">${esc(note.linkLabel)}</a></p>
+  ${sectionsHtml(FEE_REMINDER.sections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(FEE_REMINDER.faqH2)}</h2>
   ${FEE_REMINDER_TOOL_FAQS.map((f) => `<h3 style="margin:1rem 0 0;font-size:1rem">${esc(f.q)}</h3><p style="margin:0.4rem 0 0;color:#3f3f46">${esc(f.a)}</p>`).join("\n  ")}
-  <p style="margin:1.25rem 0 0">
-    <a href="/features/school-fee-management">School Fee Collection</a> ·
-    <a href="/features/school-accounting">School Accounting</a> ·
-    <a href="/solutions/kerala-schools">Kerala Schools</a> ·
-    <a href="/blog/fee-reminder-messages-that-get-parents-to-pay">Fee Reminder Playbook</a>
-  </p>
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${esc(FEE_REMINDER.cta.title)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${esc(FEE_REMINDER.cta.body)}</p>
+  <p style="margin:1.25rem 0 0">${FEE_REMINDER.relatedLinks.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join(" · ")}</p>
 `);
 }
 

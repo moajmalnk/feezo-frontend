@@ -1,9 +1,9 @@
 import { ArrowRight, Check, Copy, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import {
   MarketingCtaBand,
-  MarketingPageBody,
   MarketingPageChrome,
   MarketingPageH2,
   MarketingPageHero,
@@ -19,8 +19,13 @@ import {
 } from "@/components/ui/accordion";
 import {
   buildFeeReminderMessage,
+  FEE_REMINDER_ENTERPRISE_NOTE,
+  FEE_REMINDER_TOOL_CTA,
+  FEE_REMINDER_TOOL_FAQ_H2,
   FEE_REMINDER_TOOL_FAQS,
   FEE_REMINDER_TOOL_META,
+  FEE_REMINDER_TOOL_RELATED,
+  FEE_REMINDER_TOOL_SECTIONS,
   FEE_REMINDER_TOOL_SEO,
   type ReminderChannel,
   type ReminderTone,
@@ -76,22 +81,20 @@ export function FeeReminderGeneratorPage() {
   return (
     <MarketingPageChrome seo={FEE_REMINDER_TOOL_SEO}>
       <MarketingSeoBreadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: FEE_REMINDER_TOOL_META.crumb },
-        ]}
+        items={[{ label: "Home", href: "/" }, { label: FEE_REMINDER_TOOL_META.crumb }]}
       />
 
       <MarketingPageHero
-        eyebrow="Free School Office Tool"
+        eyebrow={FEE_REMINDER_TOOL_META.eyebrow}
         title={FEE_REMINDER_TOOL_META.h1}
         lead={FEE_REMINDER_TOOL_META.lead}
         speakableLead
         compactTop
       />
 
-      <MarketingPageSection soft>
+      <MarketingPageSection soft id="generator">
         <SectionReveal>
+          <MarketingPageH2 className="mb-6">{FEE_REMINDER_TOOL_META.generatorH2}</MarketingPageH2>
           <div className="grid gap-6 lg:grid-cols-[1.05fr_1fr]">
             <div className="rounded-[24px] border border-[var(--mkt-line)] bg-white p-5 sm:p-6">
               <div>
@@ -140,7 +143,9 @@ export function FeeReminderGeneratorPage() {
                         }`}
                       >
                         <span className="block text-[13.5px] font-semibold">{item.label}</span>
-                        <span className="block text-[11px] text-[var(--mkt-muted)]">{item.hint}</span>
+                        <span className="block text-[11px] text-[var(--mkt-muted)]">
+                          {item.hint}
+                        </span>
                       </button>
                     );
                   })}
@@ -241,16 +246,17 @@ export function FeeReminderGeneratorPage() {
 
                 <div className="rounded-2xl border border-[var(--mkt-green)]/30 bg-[var(--mkt-soft)]/55 p-4">
                   <div className="flex items-start gap-2.5">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mkt-green-deep)]" aria-hidden />
+                    <Sparkles
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mkt-green-deep)]"
+                      aria-hidden
+                    />
                     <div className="text-[13px] leading-relaxed text-[var(--mkt-ink)]">
-                      <strong>Tired of copy-pasting for 300+ parents?</strong> Staff send
-                      1-click WhatsApp follow-ups with Cashfree UPI pay links
-                      and Feezo issues numbered PDF receipts when the parent pays.{" "}
+                      {FEE_REMINDER_ENTERPRISE_NOTE.text}{" "}
                       <a
-                        href="/features/school-fee-management"
+                        href={FEE_REMINDER_ENTERPRISE_NOTE.href}
                         className="font-semibold text-[var(--mkt-green-deep)] underline"
                       >
-                        See how staff follow-ups work →
+                        {FEE_REMINDER_ENTERPRISE_NOTE.linkLabel} →
                       </a>
                     </div>
                   </div>
@@ -261,16 +267,12 @@ export function FeeReminderGeneratorPage() {
         </SectionReveal>
       </MarketingPageSection>
 
-      <MarketingPageSection>
+      <ContentSectionList sections={FEE_REMINDER_TOOL_SECTIONS} />
+
+      <MarketingPageSection soft>
         <SectionReveal>
           <div className="mx-auto max-w-2xl">
-            <MarketingPageH2 className="text-center">
-              Frequently asked questions about fee reminder messages
-            </MarketingPageH2>
-            <MarketingPageBody className="mx-auto text-center">
-              Best practices for sending polite, effective fee due notices to parents on WhatsApp,
-              SMS and Email.
-            </MarketingPageBody>
+            <MarketingPageH2 className="text-center">{FEE_REMINDER_TOOL_FAQ_H2}</MarketingPageH2>
             <Accordion type="single" collapsible className="mt-6 w-full">
               {FEE_REMINDER_TOOL_FAQS.map((item, index) => (
                 <AccordionItem
@@ -291,19 +293,14 @@ export function FeeReminderGeneratorPage() {
         </SectionReveal>
       </MarketingPageSection>
 
-      <MarketingPageSection soft>
+      <MarketingPageSection>
         <MarketingCtaBand
-          title="Staff WhatsApp follow-ups and UPI collection"
-          body="Start a free 14-day Feezo trial to send one-click staff follow-ups with live balances and instant online receipts."
+          title={FEE_REMINDER_TOOL_CTA.title}
+          body={FEE_REMINDER_TOOL_CTA.body}
           location="features"
         />
         <nav className="mt-8 flex flex-wrap justify-center gap-2" aria-label="Related pages">
-          {[
-            { href: "/features/school-fee-management", label: "School Fee Collection" },
-            { href: "/features/school-accounting", label: "School Accounting & Audit" },
-            { href: "/solutions/kerala-schools", label: "Solutions for Kerala Schools" },
-            { href: "/blog/fee-reminder-messages-that-get-parents-to-pay", label: "Fee Reminder Playbook" },
-          ].map((link) => (
+          {FEE_REMINDER_TOOL_RELATED.map((link) => (
             <a
               key={link.href}
               href={link.href}

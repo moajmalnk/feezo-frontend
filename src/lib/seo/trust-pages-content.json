@@ -1,40 +1,63 @@
 {
   "$comment": "Single source for /about and /editorial-policy copy. Read by src/routes (React), src/lib/seo/trust-pages.ts (types + head + JSON-LD) and scripts/prerender-public-pages.mjs (static HTML).",
-  "updated": "2026-12-11",
+  "updated": "2026-12-25",
   "about": {
     "path": "/about",
     "crumb": "About",
-    "title": "About Feezo | The Team Behind the School Fee App",
-    "description": "Feezo is school fee management software built and operated by MAC ADZ in Malappuram, Kerala, for schools and academies in India and the Gulf.",
+    "title": "About Feezo | School Fee Software by MAC ADZ",
+    "description": "Feezo is school fee management and school accounts software, operated by MAC ADZ in Malappuram, Kerala. See who builds it and how to reach us.",
     "h1": "About Feezo",
-    "intro": "Feezo is school fee management software and a mini ERP for schools, tuition centres and academies. It is built and operated by MAC ADZ from Malappuram, Kerala, for institutes in India and Malayali and Indian communities across the Gulf.",
+    "intro": "Feezo is school fee management and school accounts software, a mini ERP for schools. It is built and operated by MAC ADZ in Malappuram, Kerala, India, for schools, tuition centres and academies in India and for Malayali and Indian communities across the Gulf.",
     "sections": [
       {
         "h2": "What we build",
-        "body": "One system for the work that takes most of a school office's time: fee structures, fee collection, online receipts, staff-triggered WhatsApp follow-ups, dues tracking and day-to-day school accounts. Feezo runs on the web and on Android and iOS for staff and parents."
+        "body": "One system for the work that takes up much of a school office’s time: fee structures, fee collection, digital receipts, staff-triggered WhatsApp follow-ups, dues tracking and daily school accounts. Feezo runs on the web, with Android and iOS apps for staff and parents. See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
       },
       {
         "h2": "Who we build it for",
-        "body": "Schools, pre-schools, tuition and coaching centres, madrasas, arts, sports and language academies — especially small and mid-sized institutes that run fees from paper registers, Excel sheets or phone calls today."
+        "body": "Schools, pre-schools, tuition and coaching centres, madrasas, and arts, sports and language academies, especially small and mid-sized institutes that run fees from paper registers, Excel sheets or phone calls."
       },
       {
         "h2": "How we work",
         "items": [
-          "Product decisions come from school offices we support every week, not from generic ERP feature lists.",
-          "Support is run by our own team in Malappuram, Kerala, by phone, WhatsApp and email.",
+          "Product decisions come from the school offices we support every week, not from generic ERP feature lists.",
+          "Our own team in Malappuram provides support by phone, WhatsApp and email.",
           "Every new school gets a 14-day free trial with its own data before any payment."
         ]
       },
       {
-        "h2": "Company details",
-        "body": "Feezo is a product of MAC ADZ, Building No. 15-566/G, Kuzhimanna, Melekeezhisseri, Malappuram, Kerala 673641, India. Email info@feezo.app or call +91 94473 39048."
+        "h2": "Who writes and reviews our guides",
+        "body": "Our guides are written and reviewed by named people:",
+        "items": [
+          "Jubairiya K, author",
+          "Mohammed Ajmal, reviewer, School Fee & Accounting Software Builder"
+        ],
+        "footer": "Read our [editorial policy](/editorial-policy) to see how articles are written, reviewed and corrected."
+      },
+      {
+        "h2": "Company and contact details",
+        "items": [
+          "Product: Feezo",
+          "Operator: MAC ADZ",
+          "Address: Building No. 15-566/G, Kuzhimanna, Melekeezhisseri, Malappuram, Kerala 673641, India",
+          "Sales and general enquiries: info@feezo.app",
+          "Support: support@feezo.app",
+          "Phone and WhatsApp: +91 94473 39048",
+          "Hours: Monday to Saturday, 9:30 AM to 6:30 PM IST",
+          "Response time: within 1 business day"
+        ],
+        "footer": "Payment processing, merchant billing and settlements are managed under MAC ADZ."
       }
     ],
     "links": [
-      { "label": "Editorial policy", "href": "/editorial-policy" },
-      { "label": "Contact the team", "href": "/contact" },
-      { "label": "Where we serve", "href": "/where-we-serve" },
-      { "label": "Start a free 14-day trial", "href": "/signup/school" }
+      {
+        "label": "Start your 14-day free trial",
+        "href": "/signup/school"
+      },
+      {
+        "label": "Contact us",
+        "href": "/contact"
+      }
     ]
   },
   "editorialPolicy": {
@@ -71,9 +94,18 @@
       }
     ],
     "links": [
-      { "label": "About Feezo", "href": "/about" },
-      { "label": "Read the blog", "href": "/blog" },
-      { "label": "Contact the team", "href": "/contact" }
+      {
+        "label": "About Feezo",
+        "href": "/about"
+      },
+      {
+        "label": "Read the blog",
+        "href": "/blog"
+      },
+      {
+        "label": "Contact the team",
+        "href": "/contact"
+      }
     ]
   }
 }

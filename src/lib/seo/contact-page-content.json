@@ -1,0 +1,97 @@
+{
+  "updated": "2026-12-25",
+  "title": "Contact Feezo | School Fee Software Demo",
+  "description": "Book a Feezo demo for school fee collection, receipts and accounts, or start the 14-day free trial without a card.",
+  "h1": "Contact Feezo — School Fee Software Demo and Sales",
+  "bookDemo": {
+    "h2": "How can I book a demo of school fee collection software?",
+    "body": "Schools can book a Feezo demo through the contact page by choosing the demo option. The team in Malappuram, Kerala can walk through fee collection, online receipts and school accounts. Schools that prefer to try the software themselves can start the 14-day free trial, which does not require a card."
+  },
+  "sections": [
+    {
+      "id": "demo-coverage",
+      "h2": "What will the demo cover?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The school fee software demo covers:"
+        },
+        {
+          "type": "list",
+          "items": [
+            "Fee collection: fee records, payments and pending balances",
+            "Online receipts: how payments are receipted and shared",
+            "School accounts: collections and reports"
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Use the message box to tell us your student count, number of branches and fee structure. You can also check [plans and pricing](/pricing) and [how setup works](/setup) beforehand."
+        }
+      ]
+    },
+    {
+      "id": "trial-vs-demo",
+      "h2": "Can I try Feezo without booking a demo?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Yes. A demo is a walkthrough with our team. The free trial is self-serve: you set up your school and test Feezo yourself for 14 days, with full access and no card."
+        },
+        {
+          "type": "p",
+          "text": "[Start your 14-day free trial](/signup/school)"
+        }
+      ]
+    },
+    {
+      "id": "demo-countries",
+      "h2": "Which countries can request a demo?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Schools in India and the Gulf can send a demo request for Feezo’s school fee ERP. See [where we serve](/where-we-serve). Gulf schools should include their country code with their phone number, and can mention a preferred time in the message."
+        }
+      ]
+    }
+  ],
+  "details": {
+    "h2": "Contact Details"
+  },
+  "form": {
+    "h2": "Send us a message"
+  },
+  "faq": {
+    "h2": "Frequently asked questions",
+    "items": [
+      {
+        "q": "Can I book a Feezo demo?",
+        "a": "Yes. Choose “Book a demo” in the contact form, or message us on WhatsApp at +91 94473 39048."
+      },
+      {
+        "q": "Can I start a free trial instead?",
+        "a": "Yes. You can start the 14-day free trial from the signup page without booking a demo."
+      },
+      {
+        "q": "Does the trial require a card?",
+        "a": "No. You can start the trial without a payment card."
+      },
+      {
+        "q": "How quickly will I hear back?",
+        "a": "Replies within 1 business day. During working hours (Mon – Sat · 9:30 AM – 6:30 PM IST) WhatsApp and phone are usually answered within minutes."
+      },
+      {
+        "q": "Can I see Feezo before signing up?",
+        "a": "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed."
+      },
+      {
+        "q": "Do you help migrate our existing fee data?",
+        "a": "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial."
+      },
+      {
+        "q": "I already use Feezo and need help.",
+        "a": "Pick “Product support” in the form, or email support@feezo.app. Signed-in admins can also raise a ticket from Settings → Support inside the app."
+      }
+    ]
+  }
+}

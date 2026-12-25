@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { ContentBlocks } from "@/components/marketing/ContentSections";
 import { AppDownloadQr } from "@/components/marketing/AppDownloadQr";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
 import { StoreBadge } from "@/components/marketing/StoreBadge";
@@ -52,20 +53,14 @@ function DownloadRoute() {
             />
           </div>
 
-          <section className="mt-14">
-            <h2 className="text-center text-[24px] font-bold">{p.audience.h2}</h2>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {p.audience.items.map((item) => (
-                <article
-                  key={item.title}
-                  className="rounded-2xl border border-[#EEF2F0] bg-white p-6"
-                >
-                  <h3 className="text-[18px] font-semibold">{item.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-[#64748B]">{item.body}</p>
-                </article>
-              ))}
-            </div>
-          </section>
+          {p.sections.map((section) => (
+            <section key={section.h2} id={section.id} className="mt-14">
+              <h2 className="text-center text-[24px] font-bold">{section.h2}</h2>
+              <div className="mx-auto max-w-3xl">
+                <ContentBlocks blocks={section.blocks} />
+              </div>
+            </section>
+          ))}
 
           <section className="mt-14" aria-label="App screenshots">
             <h2 className="text-center text-[24px] font-bold">Screenshots</h2>
@@ -84,31 +79,6 @@ function DownloadRoute() {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="mt-14">
-            <h2 className="text-center text-[24px] font-bold">{p.features.h2}</h2>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {p.features.items.map((item) => (
-                <li key={item.title} className="rounded-2xl border border-[#EEF2F0] bg-white p-5">
-                  <h3 className="text-[17px] font-semibold">{item.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#64748B]">{item.body}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="mt-14">
-            <h2 className="text-center text-[24px] font-bold">{p.steps.h2}</h2>
-            <ol className="mt-6 grid gap-4 sm:grid-cols-3">
-              {p.steps.items.map((item, index) => (
-                <li key={item.title} className="rounded-2xl border border-[#EEF2F0] bg-white p-5">
-                  <span className="text-[13px] font-semibold text-[#0F766E]">Step {index + 1}</span>
-                  <h3 className="mt-2 text-[17px] font-semibold">{item.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#64748B]">{item.body}</p>
-                </li>
-              ))}
-            </ol>
           </section>
 
           <section className="mt-14">

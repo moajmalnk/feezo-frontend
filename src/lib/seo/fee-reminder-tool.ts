@@ -1,5 +1,7 @@
 import { CANONICAL_ORIGIN, canonicalUrl } from "./canonical";
+import type { ContentSection } from "./content-blocks";
 import { ENTITY_IDS } from "./entityGraph";
+import FEE_REMINDER_JSON from "./fee-reminder-tool-content.json";
 
 export type ReminderTone = "polite" | "firm" | "final";
 export type ReminderChannel = "whatsapp" | "sms" | "email";
@@ -15,35 +17,43 @@ export type ReminderVariables = {
   payLink: string;
 };
 
+const CONTENT = FEE_REMINDER_JSON as unknown as {
+  updated: string;
+  meta: {
+    title: string;
+    description: string;
+    eyebrow: string;
+    h1: string;
+    lead: string;
+    generatorH2: string;
+  };
+  enterpriseNote: { text: string; linkLabel: string; href: string };
+  sections: ContentSection[];
+  faqs: { q: string; a: string }[];
+  faqH2: string;
+  cta: { title: string; body: string };
+  relatedLinks: { href: string; label: string }[];
+};
+
 export const FEE_REMINDER_TOOL_META = {
   path: "/tools/fee-reminder-generator",
   crumb: "Fee Reminder Generator",
-  title: "Free School Fee Reminder Message Generator",
-  description:
-    "Generate polite, firm or final-notice school fee reminder messages for parents on WhatsApp, SMS and Email. Free 1-click copyable templates with due date, amount and late fee.",
-  h1: "School Fee Reminder Message Generator for Parents",
-  lead: "Create ready-to-send fee due and overdue reminder messages for WhatsApp, SMS and Email in seconds. Choose a tone, enter your school details and copy — or send staff-triggered WhatsApp follow-ups with UPI pay links in Feezo.",
-  updated: "2026-12-12",
+  title: CONTENT.meta.title,
+  description: CONTENT.meta.description,
+  eyebrow: CONTENT.meta.eyebrow,
+  h1: CONTENT.meta.h1,
+  lead: CONTENT.meta.lead,
+  generatorH2: CONTENT.meta.generatorH2,
+  updated: CONTENT.updated,
 };
 
-export const FEE_REMINDER_TOOL_FAQS = [
-  {
-    q: "How do I write a polite school fee reminder message to parents?",
-    a: "Keep it brief and respectful: address the parent by name, mention the student and class, state the exact amount and due date, and include a clear payment option (UPI link or office hours). Avoid blaming language in the first reminder.",
-  },
-  {
-    q: "When should schools send fee due messages?",
-    a: "Most schools get the best on-time collection by sending three messages: a polite reminder 3–5 days before the due date, a due-date notice on the morning it is due, and a firm follow-up 5–7 days after the due date.",
-  },
-  {
-    q: "What is the ideal length for a fee reminder SMS to parents?",
-    a: "Aim for under 160 characters for a single-segment SMS (or under 306 characters for two segments) so DLT templates stay affordable and parents can read the amount and due date at a glance.",
-  },
-  {
-    q: "Can Feezo send these WhatsApp fee reminders automatically?",
-    a: "Feezo does not run unattended scheduled WhatsApp or SMS reminders. Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. When the parent pays, Feezo issues a numbered PDF receipt.",
-  },
-];
+export const FEE_REMINDER_ENTERPRISE_NOTE = CONTENT.enterpriseNote;
+export const FEE_REMINDER_TOOL_SECTIONS = CONTENT.sections;
+export const FEE_REMINDER_TOOL_FAQ_H2 = CONTENT.faqH2;
+export const FEE_REMINDER_TOOL_CTA = CONTENT.cta;
+export const FEE_REMINDER_TOOL_RELATED = CONTENT.relatedLinks;
+
+export const FEE_REMINDER_TOOL_FAQS = CONTENT.faqs;
 
 export const FEE_REMINDER_TOOL_SEO = (() => {
   const canonical = canonicalUrl(FEE_REMINDER_TOOL_META.path);
@@ -96,7 +106,7 @@ export const FEE_REMINDER_TOOL_SEO = (() => {
   };
 })();
 
-export function buildFeeReminderMessage(
+function buildRawReminderMessage(
   tone: ReminderTone,
   channel: ReminderChannel,
   vars: ReminderVariables,
@@ -139,7 +149,9 @@ export function buildFeeReminderMessage(
           `This is a gentle reminder that the school fee of *${amount}* for *${student}${cls}* is due on *${due}*.`,
           late ? `Note: A late fee of *${late}* applies after ${due}.` : "",
           "",
-          link ? `Pay securely via UPI/Card: ${link}` : "You can pay at the school office or via UPI.",
+          link
+            ? `Pay securely via UPI/Card: ${link}`
+            : "You can pay at the school office or via UPI.",
           "",
           "Please ignore this message if you have already paid. Thank you!",
           `— Accounts Office, ${school}`,
@@ -156,7 +168,9 @@ export function buildFeeReminderMessage(
           `Our records show that the school fee of *${amount}* for *${student}${cls}* (due *${due}*) is still pending.`,
           late ? `A late fee of *${late}* is applicable on overdue balances.` : "",
           "",
-          link ? `Please clear the dues today using this link: ${link}` : "Kindly clear the pending fee at the school office at the earliest.",
+          link
+            ? `Please clear the dues today using this link: ${link}`
+            : "Kindly clear the pending fee at the school office at the earliest.",
           "",
           "If you have already made the payment, please share the receipt so we can update our records.",
           `— Accounts Office, ${school}`,
@@ -173,7 +187,9 @@ export function buildFeeReminderMessage(
         `Despite earlier reminders, the fee of *${amount}* for *${student}${cls}* (due *${due}*) remains unpaid.`,
         late ? `Please note that a late fee of *${late}* now applies.` : "",
         "",
-        link ? `Clear immediately via UPI/Card: ${link}` : "Please settle the balance at the school office within 3 working days.",
+        link
+          ? `Clear immediately via UPI/Card: ${link}`
+          : "Please settle the balance at the school office within 3 working days.",
         "",
         "If you are facing any difficulty, please contact the school office directly so we can assist.",
         `— Principal & Accounts Office, ${school}`,
@@ -195,7 +211,8 @@ export function buildFeeReminderMessage(
     final: `This is a final reminder regarding the overdue school fee of ${amount} for ${student}${cls} (original due date: ${due}).`,
   };
   const closings: Record<ReminderTone, string> = {
-    polite: "If you have already paid, please disregard this email. Thank you for your timely support.",
+    polite:
+      "If you have already paid, please disregard this email. Thank you for your timely support.",
     firm: "Kindly settle the pending amount at the earliest, or reply with your payment receipt if already paid.",
     final:
       "Please clear the outstanding balance within 3 working days, or contact the school office immediately to discuss a payment schedule.",
@@ -209,7 +226,9 @@ export function buildFeeReminderMessage(
       openings[tone],
       late ? `Please note that a late fee of ${late} applies after the due date.` : "",
       "",
-      link ? `Pay online here: ${link}` : "Payment may be made at the school accounts counter or via UPI/bank transfer.",
+      link
+        ? `Pay online here: ${link}`
+        : "Payment may be made at the school accounts counter or via UPI/bank transfer.",
       "",
       closings[tone],
       "",
@@ -219,4 +238,23 @@ export function buildFeeReminderMessage(
       .filter((l, i, a) => !(l === "" && (a[i - 1] === "" || i === a.length - 1)))
       .join("\n"),
   };
+}
+
+/** SMS stays at 160 characters only with GSM-7 text: "₹" and dashes push it to the 70-character limit. */
+export function toSmsSafe(text: string): string {
+  return text
+    // eslint-disable-next-line no-restricted-syntax -- converts the rupee glyph for GSM-7 SMS text
+    .replace(/₹\s?/g, "Rs.")
+    .replace(/[—–]/g, "-")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'");
+}
+
+export function buildFeeReminderMessage(
+  tone: ReminderTone,
+  channel: ReminderChannel,
+  vars: ReminderVariables,
+): { subject?: string; body: string } {
+  const message = buildRawReminderMessage(tone, channel, vars);
+  return channel === "sms" ? { ...message, body: toSmsSafe(message.body) } : message;
 }

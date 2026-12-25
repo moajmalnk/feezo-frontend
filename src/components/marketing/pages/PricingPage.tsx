@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import {
-  MarketingPageBody,
+  MarketingCtaBand,
   MarketingPageHero,
   MarketingPageH2,
   MarketingPageSection,
@@ -21,11 +22,9 @@ export function PricingPage() {
 
   return (
     <div className="relative overflow-hidden">
-      <MarketingPageHero
-        eyebrow="Pricing"
-        title={p.h1}
-        lead="Compare Feezo plans for schools and academies. Every plan includes a 14-day free trial so you can try the system with your own school data before you subscribe."
-      />
+      <MarketingPageHero eyebrow="Pricing" title={p.h1} lead={p.lead} />
+
+      <ContentSectionList sections={p.costSections} />
 
       <MarketingPageSection soft className="pt-0 sm:pt-2">
         <SectionReveal>
@@ -35,14 +34,11 @@ export function PricingPage() {
 
       <Pricing showHeading={false} />
 
+      <ContentSectionList sections={p.sections} startSoft />
+
       <MarketingPageSection soft>
         <SectionReveal>
-          <MarketingPageH2>{p.trial.h2}</MarketingPageH2>
-          <MarketingPageBody>{p.trial.body}</MarketingPageBody>
-        </SectionReveal>
-
-        <SectionReveal>
-          <MarketingPageH2 className="mt-12">{p.questions.h2}</MarketingPageH2>
+          <MarketingPageH2>{p.questions.h2}</MarketingPageH2>
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             {p.questions.items.map((item) => (
               <div
@@ -50,11 +46,17 @@ export function PricingPage() {
                 className="rounded-2xl border border-[var(--mkt-line)] bg-white p-5 shadow-[0_12px_36px_-28px_rgba(26,28,44,0.4)]"
               >
                 <dt className="text-[15px] font-semibold text-[var(--mkt-ink)]">{item.q}</dt>
-                <dd className="mt-2 text-[14px] leading-relaxed text-[var(--mkt-muted)]">{item.a}</dd>
+                <dd className="mt-2 text-[14px] leading-relaxed text-[var(--mkt-muted)]">
+                  {item.a}
+                </dd>
               </div>
             ))}
           </dl>
         </SectionReveal>
+
+        <div className="mt-12">
+          <MarketingCtaBand title={p.cta.h2} body={p.cta.body} location="pricing" />
+        </div>
 
         <MarketingRelatedLinks
           links={[

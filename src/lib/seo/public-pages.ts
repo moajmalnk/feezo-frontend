@@ -1,4 +1,5 @@
 import { BRAND } from "@/lib/brand";
+import { formatMoney } from "@/lib/money";
 import { MARKETING } from "@/lib/marketing-content";
 import {
   LOCATION_CONTENT_UPDATED,
@@ -21,6 +22,7 @@ import {
   WHY_FEEZO_PAGE,
 } from "@/lib/seo/marketing-pages-content";
 import { blogPath, canonicalUrl } from "@/lib/seo/canonical";
+import { parseInlineLinks, type ContentBlock, type ContentSection } from "@/lib/seo/content-blocks";
 import { DOWNLOAD_PAGE_CONTENT } from "@/lib/seo/download-page-content";
 import { ENTITY_IDS, buildEntityGraph, localBusinessNode } from "@/lib/seo/entityGraph";
 import { COMPARE_HUB_SEO, COMPARE_PAGE_SEO } from "@/lib/seo/compare-pages";
@@ -649,39 +651,10 @@ export function whoItsForPrerenderBodyHtml(): string {
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(p.h1)}</h1>
   <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(p.intro)}</p>
   <p style="margin:1.25rem 0 0">
-    <a href="/signup/school">Start free trial</a> ·
+    <a href="/signup/school">Start 14-day free trial</a> ·
     <a href="/contact">Book a demo</a>
   </p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.familiar.h2)}</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    ${p.familiar.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n    ")}
-  </ul>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.familiar.closing)}</p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.audience.h2)}</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.audience.intro)}</p>
-  ${p.audience.types
-    .map(
-      (type) =>
-        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(type.name)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(type.pitch)}</p>`,
-    )
-    .join("\n  ")}
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.solves.h2)}</h2>
-  ${p.solves.items
-    .map(
-      (item) =>
-        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.title)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.body)}</p>`,
-    )
-    .join("\n  ")}
-  <p style="margin:0.75rem 0 0"><a href="${p.solves.ctaHref}">${escapeHtml(p.solves.ctaLabel)}</a></p>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.region.h2)}</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.region.body)}</p>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    ${p.region.items.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.body)}</li>`).join("\n    ")}
-  </ul>
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.whyChoose.h2)}</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
-    ${p.whyChoose.items.map((item) => `<li><strong>${escapeHtml(item.title)}</strong>: ${escapeHtml(item.body)}</li>`).join("\n    ")}
-  </ul>
+  ${contentSectionsHtml(p.sections)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.faq.h2)}</h2>
   ${p.faq.items
     .map(
@@ -692,7 +665,7 @@ export function whoItsForPrerenderBodyHtml(): string {
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.finalCta.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.finalCta.body)}</p>
   <p style="margin:1rem 0 0">
-    <a href="/signup/school">Start free trial</a> ·
+    <a href="/signup/school">Start 14-day free trial</a> ·
     <a href="/contact">Book a demo</a> ·
     <a href="/why-feezo">Why Feezo</a> ·
     <a href="/product">Product</a> ·
@@ -774,11 +747,13 @@ export function pricingPrerenderBodyHtml(): string {
   const plans = MARKETING.pricing.plans;
   return seoMain(`
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(p.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(p.lead)}</p>
+  ${contentSectionsHtml(p.costSections)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.choosePlan.h2)}</h2>
   ${plans
     .map(
       (plan) => `
-  <h3 style="margin:1.25rem 0 0;font-size:1.1rem">${escapeHtml(plan.name)} — ₹${plan.monthlyInr}/month or ₹${plan.annualInr}/year</h3>
+  <h3 style="margin:1.25rem 0 0;font-size:1.1rem">${escapeHtml(plan.name)} — ${formatMoney(plan.monthlyInr, "INR")}/month or ${formatMoney(plan.annualInr, "INR")}/year</h3>
   <p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(plan.blurb)}</p>
   <ul style="margin:0.5rem 0 0;padding-left:1.25rem">
     ${plan.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("\n    ")}
@@ -786,8 +761,7 @@ export function pricingPrerenderBodyHtml(): string {
   <p style="margin:0.5rem 0 0"><a href="/signup/school">Start free 14-day trial</a></p>`,
     )
     .join("\n")}
-  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.trial.h2)}</h2>
-  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.trial.body)}</p>
+  ${contentSectionsHtml(p.sections)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.questions.h2)}</h2>
   ${p.questions.items
     .map(
@@ -795,6 +769,8 @@ export function pricingPrerenderBodyHtml(): string {
         `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
     )
     .join("\n  ")}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(p.cta.h2)}</h2>
+  <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(p.cta.body)} <a href="/signup/school">Start the 14-day free trial</a></p>
 `);
 }
 
@@ -807,6 +783,8 @@ export function contactPrerenderBodyHtml(): string {
   <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(c.h1)}</h1>
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(c.bookDemo.h2)}</h2>
   <p style="margin:0.75rem 0 0;font-size:1.05rem;color:#3f3f46">${escapeHtml(c.bookDemo.body)}</p>
+  <p style="margin:1rem 0 0"><a href="#demo-form">Book a demo</a> · <a href="/signup/school">Start free trial</a></p>
+  ${contentSectionsHtml(c.sections)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(c.details.h2)}</h2>
   <address style="margin:1rem 0 0;font-style:normal">
     <strong>${escapeHtml(BRAND.legal.operator)}</strong><br />
@@ -859,18 +837,25 @@ export function contactPrerenderBodyHtml(): string {
 
 export function downloadPrerenderBodyHtml(): string {
   const p = DOWNLOAD_PAGE;
+  const content = DOWNLOAD_PAGE_CONTENT;
   return `
 <main id="seo-content" style="max-width:28rem;margin:0 auto;padding:4.5rem 1.25rem 3rem;font-family:system-ui,sans-serif;color:#0B1B33;text-align:center;line-height:1.5">
   <h1 style="margin:0;font-size:1.75rem;letter-spacing:-0.02em">${escapeHtml(p.h1)}</h1>
   <p style="margin:0.75rem 0 0;color:#64748B">${escapeHtml(p.intro)}</p>
-  <h2 style="margin:1.5rem 0 0;font-size:1.15rem">${escapeHtml(p.whatYouCanDo.h2)}</h2>
-  <ul style="margin:0.75rem 0 0;padding-left:1.25rem;text-align:left">
-    ${p.whatYouCanDo.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n    ")}
-  </ul>
   <p style="margin:1.5rem 0 0;display:flex;flex-direction:column;gap:0.75rem;align-items:center">
     <a href="${escapeHtml(BRAND.appStoreUrl)}" rel="noopener" target="_blank">Download Feezo on the App Store</a>
     <a href="${escapeHtml(BRAND.playStoreUrl)}" rel="noopener" target="_blank">Get Feezo on Google Play</a>
   </p>
+  <div style="text-align:left">
+  ${contentSectionsHtml(content.sections)}
+  <h2 style="margin:2rem 0 0;font-size:1.25rem">Frequently asked questions</h2>
+  ${content.faqs
+    .map(
+      (item) =>
+        `<h3 style="margin:1rem 0 0;font-size:1.05rem">${escapeHtml(item.q)}</h3><p style="margin:0.35rem 0 0;color:#3f3f46">${escapeHtml(item.a)}</p>`,
+    )
+    .join("\n  ")}
+  </div>
   <p style="margin:2rem 0 0">
     <a href="/">Feezo home</a> ·
     <a href="/contact">Contact</a> ·
@@ -955,14 +940,62 @@ export function whereWeServePrerenderBodyHtml(): string {
 `);
 }
 
-export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): string {
-  return seoMain(`
-  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(page.h1)}</h1>
-  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(page.intro)}</p>
-  <p style="margin:1.25rem 0 0">
-    <a href="/signup/school">Start your free 14-day trial</a> ·
-    <a href="/contact">Contact</a>
-  </p>
+function inlineLinksHtml(text: string): string {
+  return parseInlineLinks(text)
+    .map((part) =>
+      part.kind === "link"
+        ? `<a href="${escapeHtml(part.href)}">${escapeHtml(part.text)}</a>`
+        : escapeHtml(part.text),
+    )
+    .join("");
+}
+
+function contentBlocksHtml(blocks: readonly ContentBlock[]): string {
+  return blocks
+    .map((block) => {
+      if (block.type === "p") {
+        return `<p style="margin:0.75rem 0 0;color:#3f3f46">${inlineLinksHtml(block.text)}</p>`;
+      }
+      if (block.type === "h3") {
+        return `<h3 style="margin:1rem 0 0;font-size:1rem">${escapeHtml(block.text)}</h3>`;
+      }
+      if (block.type === "list") {
+        const tag = block.ordered ? "ol" : "ul";
+        return `<${tag} style="margin:0.75rem 0 0;padding-left:1.25rem">${block.items
+          .map((item) => `<li>${inlineLinksHtml(item)}</li>`)
+          .join("")}</${tag}>`;
+      }
+      const cell = "padding:0.5rem;border:1px solid #e2e8f0";
+      return `<table style="margin:1rem 0 0;width:100%;border-collapse:collapse;font-size:0.9rem"><thead><tr>${block.columns
+        .map((c) => `<th style="text-align:left;${cell}">${escapeHtml(c)}</th>`)
+        .join("")}</tr></thead><tbody>${block.rows
+        .map(
+          (row) =>
+            `<tr>${row
+              .map((c, i) =>
+                i === 0
+                  ? `<th style="text-align:left;${cell}">${escapeHtml(c)}</th>`
+                  : `<td style="${cell}">${escapeHtml(c)}</td>`,
+              )
+              .join("")}</tr>`,
+        )
+        .join("")}</tbody></table>`;
+    })
+    .join("\n  ");
+}
+
+function contentSectionsHtml(sections: readonly ContentSection[]): string {
+  return sections
+    .map(
+      (section) =>
+        `<h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(section.h2)}</h2>\n  ${contentBlocksHtml(section.blocks)}`,
+    )
+    .join("\n  ");
+}
+
+function legacyLocationBlocksHtml(page: LocationCountryPage): string {
+  if (!page.problems || !page.helps || !page.audience || !page.insight || !page.setup) return "";
+  return `
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.problems.h2)}</h2>
   ${page.problems.intro ? `<p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.problems.intro)}</p>` : ""}
   <ul style="margin:0.75rem 0 0;padding-left:1.25rem">
@@ -990,6 +1023,18 @@ export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): str
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.setup.h2)}</h2>
   <p style="margin:0.75rem 0 0;color:#3f3f46">${escapeHtml(page.setup.body)}</p>
   <p style="margin:0.5rem 0 0"><a href="/setup">Setup</a> · <a href="/pricing">Pricing</a></p>
+`;
+}
+
+export function locationCountryPrerenderBodyHtml(page: LocationCountryPage): string {
+  return seoMain(`
+  <h1 style="margin:0;font-size:2rem;letter-spacing:-0.02em">${escapeHtml(page.h1)}</h1>
+  <p style="margin:1rem 0 0;color:#3f3f46">${escapeHtml(page.intro)}</p>
+  <p style="margin:1.25rem 0 0">
+    <a href="/signup/school">Start your free 14-day trial</a> ·
+    <a href="/contact">Contact</a>
+  </p>
+  ${page.sections?.length ? contentSectionsHtml(page.sections) : legacyLocationBlocksHtml(page)}
   <h2 style="margin:2rem 0 0;font-size:1.25rem">${escapeHtml(page.faq.h2)}</h2>
   ${page.faq.items
     .map(

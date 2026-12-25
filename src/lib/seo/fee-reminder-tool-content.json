@@ -1,0 +1,155 @@
+{
+  "updated": "2026-12-25",
+  "meta": {
+    "title": "Free School Fee Reminder Message Generator",
+    "description": "Create school fee due messages and fee reminder messages for WhatsApp, SMS and email with the free Feezo reminder generator.",
+    "eyebrow": "Free School Office Tool",
+    "h1": "Free School Fee Reminder Message Generator",
+    "lead": "Create a clear fees due message in seconds. Choose a channel and tone, add your school details, and copy a ready-to-send fee reminder message for students and parents.",
+    "generatorH2": "Create a fee reminder message"
+  },
+  "enterpriseNote": {
+    "text": "Following up with hundreds of parents? With Feezo Enterprise, staff can send WhatsApp follow-ups with the pending amount and a payment link, and Feezo issues a numbered receipt when the parent pays.",
+    "linkLabel": "See how staff follow-ups work",
+    "href": "/features/school-fee-management"
+  },
+  "sections": [
+    {
+      "id": "fee-due-message-templates",
+      "h2": "Where can a school find fee due message templates?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Feezo provides a free school fee reminder message generator for school offices. It creates reminder wording for WhatsApp, SMS and email, so staff can prepare a clear message about fees that are due. Feezo’s Enterprise plan also supports staff-triggered WhatsApp follow-ups that include the pending amount and a payment link for parents in India."
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "h2": "Fee reminder message templates for parents",
+      "blocks": [
+        { "type": "p", "text": "Copy a template and replace the text in brackets." },
+        { "type": "h3", "text": "Polite first reminder" },
+        {
+          "type": "p",
+          "text": "Dear [Parent Name], this is a gentle reminder that the fee of ₹[Amount] for [Student Name] is due on [Due Date]. You can pay by [Payment Method]. Thank you. [School Name]"
+        },
+        { "type": "h3", "text": "Due-date reminder" },
+        {
+          "type": "p",
+          "text": "Dear [Parent Name], the fee of ₹[Amount] for [Student Name] is due today, [Due Date]. Please pay by [Payment Method]. Ignore this message if already paid. [School Name]"
+        },
+        { "type": "h3", "text": "Overdue reminder" },
+        {
+          "type": "p",
+          "text": "Dear [Parent Name], the fee of ₹[Amount] for [Student Name] was due on [Due Date] and is still pending. Please pay by [New Date], or contact the school office if you need to discuss it. [School Name]"
+        },
+        { "type": "h3", "text": "Reminder with payment instructions" },
+        {
+          "type": "p",
+          "text": "Dear [Parent Name], ₹[Amount] is pending for [Student Name], due [Due Date]. Pay using [Payment Method]: [UPI ID / Payment Link]. Please quote the student’s name and class. [School Name]"
+        }
+      ]
+    },
+    {
+      "id": "what-to-include",
+      "h2": "What should a fee due message include?",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "The parent’s and student’s names, with class or batch",
+            "The exact amount and due date",
+            "The payment method or link",
+            "Any late fee your school has already announced ([calculate late fees](/tools/late-fee-calculator))",
+            "The school’s name and a contact for questions"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whatsapp-examples",
+      "h2": "WhatsApp fee reminder examples",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Hello [Parent Name] 👋 A quick reminder from [School Name]: ₹[Amount] for [Student Name] is due on [Due Date]. Pay here: [Payment Link]. Thank you!"
+        },
+        {
+          "type": "p",
+          "text": "Dear [Parent Name], ₹[Amount] for [Student Name] is overdue since [Due Date]. Please pay by [New Date] or reply if you need help. [School Name]"
+        },
+        {
+          "type": "p",
+          "text": "[Read more about personalised WhatsApp reminders with the due amount](/blog/personalized-whatsapp-fee-reminders-due-amount)."
+        }
+      ]
+    },
+    {
+      "id": "sms-email-examples",
+      "h2": "SMS and email fee reminder examples",
+      "blocks": [
+        { "type": "h3", "text": "SMS" },
+        {
+          "type": "p",
+          "text": "[School]: Fee Rs.[Amount] for [Student] is due on [Date]. Pay via [Method]. Ignore if paid."
+        },
+        { "type": "h3", "text": "Email" },
+        { "type": "p", "text": "Subject: Fee due on [Due Date] for [Student Name]" },
+        { "type": "p", "text": "Dear [Parent Name]," },
+        {
+          "type": "p",
+          "text": "This is a reminder that ₹[Amount] is due for [Student Name], [Class], on [Due Date]. You can pay by [Payment Method]. If you have already paid, please ignore this email."
+        },
+        { "type": "p", "text": "Regards, Accounts Office, [School Name]" }
+      ]
+    },
+    {
+      "id": "overdue-follow-up",
+      "h2": "How should schools follow up on overdue fees?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Send a polite reminder before the due date, another on the day, and a firmer one a few days after. Check payment records before each message, and speak with the family privately if the fee remains unpaid. See [fee reminder messages that get parents to pay](/blog/fee-reminder-messages-that-get-parents-to-pay)."
+        }
+      ]
+    }
+  ],
+  "faqs": [
+    {
+      "q": "What is a good fee due message?",
+      "a": "A good fee due message is short and polite, and states the student’s name, amount, due date and payment method."
+    },
+    {
+      "q": "How do I write a fee reminder message for parents?",
+      "a": "Greet the parent, state the fee details, explain how to pay and thank them. Avoid blaming language."
+    },
+    {
+      "q": "When should schools send fee due messages?",
+      "a": "A common schedule is a few days before the due date, on the due date and a few days after it."
+    },
+    {
+      "q": "What is the ideal length for a fee reminder SMS?",
+      "a": "Aim for 160 characters or fewer. Using the ₹ symbol or non-English text lowers the single-SMS limit to 70, so write “Rs.” instead."
+    },
+    {
+      "q": "Can Feezo send WhatsApp fee reminders?",
+      "a": "Yes. Feezo’s Enterprise plan supports staff-triggered WhatsApp follow-ups with the pending amount and a payment link for parents in India."
+    },
+    {
+      "q": "Are these WhatsApp reminders sent automatically?",
+      "a": "The follow-ups described here are triggered by your staff. The free generator only prepares the wording for you to send."
+    }
+  ],
+  "faqH2": "Frequently asked questions",
+  "cta": {
+    "title": "Staff WhatsApp follow-ups and UPI collection",
+    "body": "Start a 14-day free Feezo trial to manage fee follow-ups with live balances and instant online receipts."
+  },
+  "relatedLinks": [
+    { "href": "/features/school-fee-management", "label": "School Fee Collection" },
+    { "href": "/features/school-accounting", "label": "School Accounting & Audit" },
+    { "href": "/solutions/kerala-schools", "label": "Solutions for Kerala Schools" },
+    { "href": "/blog/fee-reminder-messages-that-get-parents-to-pay", "label": "Fee Reminder Playbook" }
+  ]
+}

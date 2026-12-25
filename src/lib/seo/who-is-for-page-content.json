@@ -1,0 +1,141 @@
+{
+  "updated": "2026-12-25",
+  "title": "Who Feezo Is For | Schools, Academies and Coaching",
+  "description": "Feezo helps fee offices at schools, pre-schools, colleges, tuition centres, coaching institutes and academies manage fees, receipts and dues.",
+  "eyebrow": "Who It's For",
+  "h1": "Fee Management Software for Schools, Colleges, Academies and Coaching Institutes",
+  "intro": "Feezo is school fee management and school accounts software, a mini ERP for schools. It is built for the fee office at schools, pre-schools, colleges, tuition centres, coaching institutes and academies, bringing fee collection records, receipts, follow-ups and dues into one place.",
+  "sections": [
+    {
+      "id": "problems",
+      "h2": "Is your fee office facing these problems?",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "No one knows exactly who owes what.",
+            "Staff spend hours calling and messaging parents.",
+            "Receipts are handwritten, delayed or lost.",
+            "Fee tracking lives in registers and Excel sheets.",
+            "You wait for an accountant to know your collection status."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "audience",
+      "h2": "Who is Feezo for?",
+      "blocks": [
+        {
+          "type": "table",
+          "caption": "Institutions Feezo supports",
+          "columns": [
+            "Institution",
+            "What the fee office can manage"
+          ],
+          "rows": [
+            [
+              "Schools",
+              "Class and term fees, installments and student fee history"
+            ],
+            [
+              "Pre-schools and kindergartens",
+              "Term and monthly fees with receipts"
+            ],
+            [
+              "Colleges",
+              "Course and term fees with pending balances"
+            ],
+            [
+              "Tuition centres",
+              "Monthly fees across batches"
+            ],
+            [
+              "Coaching institutes (NEET, JEE, KEAM, CUET, PSC)",
+              "Course fees, installments and batch-wise dues"
+            ],
+            [
+              "Language and skill academies (Spoken English, IELTS, Arabic, computer training)",
+              "Short-course and monthly fees"
+            ],
+            [
+              "Madrasas and Quran learning centres",
+              "Monthly fees for large student numbers"
+            ],
+            [
+              "Arts, music, dance and sports academies",
+              "Recurring fees and dues"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "See [features](/features) or the [tuition and coaching solution](/solutions/tuition-and-coaching-centres)."
+        }
+      ]
+    },
+    {
+      "id": "capabilities",
+      "h2": "What can the fee office do with Feezo?",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Collect and record fees: set up fee structures and record payments. In India, parents can pay online when Parent Pay is enabled.",
+            "Issue receipts: digital receipts for recorded payments.",
+            "Track dues: see paid, pending and overdue fees.",
+            "Follow up: on Enterprise, staff send 1-click WhatsApp follow-ups. These are not automatically scheduled.",
+            "Manage records and reports: student details, fee history, collections and accounts."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "availability",
+      "h2": "Where is Feezo available?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Feezo is built by a team in Malappuram for institutions in Kerala and across India, and for Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain. Cashfree online payment is India-focused. Support is in Malayalam and English, Monday to Saturday, 9:30 AM to 6:30 PM IST. See [where we serve](/where-we-serve)."
+        }
+      ]
+    }
+  ],
+  "faq": {
+    "h2": "Frequently asked questions",
+    "items": [
+      {
+        "q": "Is Feezo only for schools?",
+        "a": "No. It also serves pre-schools, colleges, tuition centres, coaching institutes and academies."
+      },
+      {
+        "q": "Can Feezo manage monthly and installment fees?",
+        "a": "Yes."
+      },
+      {
+        "q": "Can parents pay fees online?",
+        "a": "In India, yes, through Cashfree when Parent Pay is enabled."
+      },
+      {
+        "q": "Does Feezo send fee reminders?",
+        "a": "Basic includes manual reminders. Enterprise adds WhatsApp integration for staff-triggered follow-ups."
+      },
+      {
+        "q": "Do I need an accountant to use Feezo?",
+        "a": "Not for daily fee work. You may still need one for audit and tax."
+      },
+      {
+        "q": "Is Feezo available for academies in the GCC?",
+        "a": "Yes. Online checkout through Cashfree is India-focused."
+      },
+      {
+        "q": "How long does setup take?",
+        "a": "Most schools can issue their first digital receipt within one working day."
+      }
+    ]
+  },
+  "finalCta": {
+    "h2": "Ready to stop chasing fees?",
+    "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+  }
+}

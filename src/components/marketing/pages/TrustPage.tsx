@@ -1,3 +1,4 @@
+import { InlineText } from "@/components/marketing/ContentSections";
 import {
   MarketingPageBody,
   MarketingPageChrome,
@@ -20,24 +21,41 @@ export function TrustPage({ page }: { page: TrustPageKey }) {
           {content.sections.map((section) => (
             <div key={section.h2}>
               <MarketingPageH2>{section.h2}</MarketingPageH2>
-              {section.body ? <MarketingPageBody>{section.body}</MarketingPageBody> : null}
+              {section.body ? (
+                <MarketingPageBody>
+                  <InlineText text={section.body} />
+                </MarketingPageBody>
+              ) : null}
               {section.items ? (
                 <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-[var(--mkt-muted)] sm:text-[16px]">
                   {section.items.map((item) => (
-                    <li key={item}>{item}</li>
+                    <li key={item}>
+                      <InlineText text={item} />
+                    </li>
                   ))}
                 </ul>
+              ) : null}
+              {section.footer ? (
+                <MarketingPageBody>
+                  <InlineText text={section.footer} />
+                </MarketingPageBody>
               ) : null}
             </div>
           ))}
           <p className="flex flex-wrap gap-x-4 gap-y-2 text-[15px] font-medium">
             {content.links.map((link) => (
-              <a key={link.href} href={link.href} className="text-[var(--mkt-green-deep)] hover:underline">
+              <a
+                key={link.href}
+                href={link.href}
+                className="text-[var(--mkt-green-deep)] hover:underline"
+              >
                 {link.label}
               </a>
             ))}
           </p>
-          <p className="text-[13px] text-[var(--mkt-muted)]">Last updated {TRUST_PAGE_CONTENT.updated}</p>
+          <p className="text-[13px] text-[var(--mkt-muted)]">
+            Last updated {TRUST_PAGE_CONTENT.updated}
+          </p>
         </div>
       </MarketingPageSection>
     </MarketingPageChrome>

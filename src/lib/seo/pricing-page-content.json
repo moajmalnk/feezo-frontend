@@ -1,0 +1,229 @@
+{
+  "updated": "2026-12-25",
+  "title": "School Fee Management Software Pricing in India | Feezo",
+  "description": "Compare Feezo plans from ₹899 per month. See monthly and annual INR prices, plan features and the 14-day free trial.",
+  "h1": "School Fee Management Software Pricing",
+  "lead": "See transparent pricing for Feezo, affordable fee management for schools and academies, with monthly and annual billing. Every plan includes a 14-day free trial, so you can try it with your own school data before you subscribe.",
+  "choosePlan": {
+    "h2": "Choose a plan"
+  },
+  "costSections": [
+    {
+      "id": "cost",
+      "h2": "How much does school fee management software cost in India?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Feezo publishes INR list prices of ₹899 per month or ₹9,499 per year for Basic, ₹1,499 per month or ₹16,499 per year for Premium, and ₹2,299 per month or ₹25,499 per year for Enterprise. Every plan includes a 14-day free trial. Confirm current prices on this page before making a purchase decision."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Plan",
+            "Monthly",
+            "Annual",
+            "Best for"
+          ],
+          "rows": [
+            [
+              "Basic",
+              "₹899",
+              "₹9,499",
+              "Core school operations, fees and reporting"
+            ],
+            [
+              "Premium (Most Popular)",
+              "₹1,499",
+              "₹16,499",
+              "Fee collection, extra users and branches"
+            ],
+            [
+              "Enterprise",
+              "₹2,299",
+              "₹25,499",
+              "Payroll, WhatsApp and automation"
+            ]
+          ],
+          "caption": "Feezo plan prices in INR"
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "included",
+      "h2": "What is included in each Feezo plan?",
+      "blocks": [
+        {
+          "type": "table",
+          "columns": [
+            "Feature",
+            "Basic",
+            "Premium",
+            "Enterprise"
+          ],
+          "rows": [
+            [
+              "Financial module",
+              "✓",
+              "✓",
+              "✓"
+            ],
+            [
+              "Student and class management",
+              "✓",
+              "✓",
+              "✓"
+            ],
+            [
+              "Staff and vehicle management",
+              "✓",
+              "✓",
+              "✓"
+            ],
+            [
+              "Analytical reporting",
+              "✓",
+              "✓",
+              "✓"
+            ],
+            [
+              "Manual fee reminders",
+              "✓",
+              "✓",
+              "✓"
+            ],
+            [
+              "Fee collection",
+              "—",
+              "✓",
+              "✓"
+            ],
+            [
+              "Extra user access",
+              "—",
+              "✓",
+              "✓"
+            ],
+            [
+              "Multiple branches",
+              "—",
+              "✓",
+              "✓"
+            ],
+            [
+              "Staff attendance and payroll",
+              "—",
+              "—",
+              "✓"
+            ],
+            [
+              "Automatic fee collection",
+              "—",
+              "—",
+              "✓"
+            ],
+            [
+              "WhatsApp integration",
+              "—",
+              "—",
+              "✓"
+            ]
+          ],
+          "caption": "Feature comparison across Basic, Premium and Enterprise"
+        },
+        {
+          "type": "p",
+          "text": "[Start the 14-day free trial](/signup/school) · [Explore school fee management features](/features/school-fee-management)"
+        }
+      ]
+    },
+    {
+      "id": "billing",
+      "h2": "What is the difference between monthly and annual billing?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Monthly billing charges you each month, while annual billing is one yearly price. Compared with paying monthly for 12 months, annual billing saves ₹1,289 on Basic, ₹1,489 on Premium and ₹2,089 on Enterprise."
+        }
+      ]
+    },
+    {
+      "id": "free-trial",
+      "h2": "Can I get a free trial of school fee management software?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Yes. Every Feezo plan includes a 14-day free trial, and no card is required. You can start from the [Feezo signup page](/signup/school), add students, set fee structures and test fee collection and receipts. Plan prices and inclusions are listed on this page."
+        },
+        {
+          "type": "p",
+          "text": "When the trial ends, choose a plan to keep your school workspace active."
+        }
+      ]
+    },
+    {
+      "id": "setup-cost",
+      "h2": "What are the setup and implementation costs for school fee software?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Feezo’s published plans start at ₹899 per month, and schools can go live without an implementation partner. Most schools can import a student list, configure fee structures and issue their first digital receipt within one working day. Every plan includes a 14-day free trial."
+        }
+      ]
+    },
+    {
+      "id": "implementation-partner",
+      "h2": "Is an implementation partner required?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "No. You don’t need an implementation partner to start using Feezo. For help with setup, [contact the Feezo team](/contact)."
+        }
+      ]
+    },
+    {
+      "id": "outside-india",
+      "h2": "How is pricing handled for schools outside India?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Plans are billed in INR unless otherwise agreed. Prices shown in other currencies are approximate conversions for display only. See [where we serve](/where-we-serve)."
+        },
+        {
+          "type": "p",
+          "text": "Comparing options? Read our guide to the [best school fee management software in India](/blog/best-school-fee-management-software-in-india)."
+        }
+      ]
+    }
+  ],
+  "questions": {
+    "h2": "Frequently asked questions",
+    "items": [
+      {
+        "q": "How much does Feezo cost?",
+        "a": "Feezo costs ₹899 per month for Basic, ₹1,499 for Premium and ₹2,299 for Enterprise. Annual prices are ₹9,499, ₹16,499 and ₹25,499."
+      },
+      {
+        "q": "Does every plan include a free trial?",
+        "a": "Yes. Basic, Premium and Enterprise each include a 14-day free trial."
+      },
+      {
+        "q": "Does the trial require a card?",
+        "a": "No. You can start the trial without entering a payment card."
+      },
+      {
+        "q": "Which plan includes WhatsApp integration?",
+        "a": "WhatsApp integration is included in the Enterprise plan."
+      },
+      {
+        "q": "Can I change plans later?",
+        "a": "Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching."
+      }
+    ]
+  },
+  "cta": {
+    "h2": "Start your 14-day free trial",
+    "body": "Try Feezo with your own students, fees and receipts. No card is required."
+  }
+}

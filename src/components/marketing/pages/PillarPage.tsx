@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import {
   MarketingCtaBand,
   MarketingIconCard,
@@ -50,10 +51,15 @@ function formatInr(amount: number): string {
 }
 
 function rankClusterPosts(blogs: BlogAdmin[], cluster: PillarViewCopy["cluster"]): BlogAdmin[] {
+  const pinned = (cluster.pinnedSlugs ?? [])
+    .map((slug) => blogs.find((blog) => blog.slug === slug))
+    .filter((blog): blog is BlogAdmin => Boolean(blog));
+  const pinnedSlugs = new Set(pinned.map((blog) => blog.slug));
   const catLower = cluster.category.toLowerCase();
   const kws = cluster.keywords.map((k) => k.toLowerCase());
   const scored = blogs.map((blog) => {
-    const hay = `${blog.title} ${blog.slug} ${blog.focusKeyword ?? ""} ${blog.excerpt ?? ""}`.toLowerCase();
+    const hay =
+      `${blog.title} ${blog.slug} ${blog.focusKeyword ?? ""} ${blog.excerpt ?? ""}`.toLowerCase();
     let score = blog.category?.name?.toLowerCase() === catLower ? 3 : 0;
     for (const kw of kws) {
       if (hay.includes(kw)) score += 2;
@@ -61,21 +67,18 @@ function rankClusterPosts(blogs: BlogAdmin[], cluster: PillarViewCopy["cluster"]
     return { blog, score };
   });
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 6).map((s) => s.blog);
+  const ranked = scored
+    .filter((s) => !pinnedSlugs.has(s.blog.slug))
+    .slice(0, 6)
+    .map((s) => s.blog);
+  return [...ranked, ...pinned];
 }
 
 export function PillarPage({ page }: { page: PillarPageKey }) {
   return <PillarPageView content={PILLAR_PAGE_CONTENT[page]} seo={PILLAR_PAGE_SEO[page]} />;
 }
 
-export function PillarPageView({
-  content,
-  seo,
-}: {
-  content: PillarViewCopy;
-  seo: PublicPageSeo;
-}) {
-
+export function PillarPageView({ content, seo }: { content: PillarViewCopy; seo: PublicPageSeo }) {
   const [students, setStudents] = useState(content.roiDefaults.students);
   const [monthlyFee, setMonthlyFee] = useState(content.roiDefaults.monthlyFeeInr);
   const [latePct, setLatePct] = useState(content.roiDefaults.lateRatePct);
@@ -86,7 +89,11 @@ export function PillarPageView({
     setStudents(content.roiDefaults.students);
     setMonthlyFee(content.roiDefaults.monthlyFeeInr);
     setLatePct(content.roiDefaults.lateRatePct);
-  }, [content.roiDefaults.lateRatePct, content.roiDefaults.monthlyFeeInr, content.roiDefaults.students]);
+  }, [
+    content.roiDefaults.lateRatePct,
+    content.roiDefaults.monthlyFeeInr,
+    content.roiDefaults.students,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -136,6 +143,8 @@ export function PillarPageView({
       >
         <MarketingPageCtas location="features" />
       </MarketingPageHero>
+
+      {content.sections?.length ? <ContentSectionList sections={content.sections} /> : null}
 
       <MarketingPageSection soft>
         <SectionReveal>
@@ -238,30 +247,37 @@ export function PillarPageView({
                 </div>
                 <p className="mt-1 text-2xl font-extrabold text-[var(--mkt-ink)]">₹899 / mo</p>
                 <p className="mt-0.5 text-[12px] text-[var(--mkt-muted)]">
-                  14-day free trial · no setup fee
+                  14-day free trial · no card required
                 </p>
               </div>
             </div>
+            <p className="mt-3 text-[12px] text-[var(--mkt-muted)]">
+              Estimates are illustrative, not a guarantee.
+            </p>
           </div>
         </SectionReveal>
       </MarketingPageSection>
 
-      <MarketingPageSection>
-        <SectionReveal>
-          <MarketingPageH2>Key capabilities included</MarketingPageH2>
-        </SectionReveal>
-        <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
-          {content.highlights.map((item, index) => (
-            <MarketingIconCard
-              key={item.title}
-              icon={CheckCircle2}
-              title={item.title}
-              body={item.body}
-              index={index}
-            />
-          ))}
-        </StaggerReveal>
-      </MarketingPageSection>
+      {content.bodySections?.length ? <ContentSectionList sections={content.bodySections} /> : null}
+
+      {content.highlights.length > 0 ? (
+        <MarketingPageSection>
+          <SectionReveal>
+            <MarketingPageH2>Key capabilities included</MarketingPageH2>
+          </SectionReveal>
+          <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
+            {content.highlights.map((item, index) => (
+              <MarketingIconCard
+                key={item.title}
+                icon={CheckCircle2}
+                title={item.title}
+                body={item.body}
+                index={index}
+              />
+            ))}
+          </StaggerReveal>
+        </MarketingPageSection>
+      ) : null}
 
       {"spec" in content && content.spec ? (
         <MarketingPageSection>
@@ -309,7 +325,9 @@ export function PillarPageView({
       <MarketingPageSection soft>
         <SectionReveal>
           <MarketingPageH2>{content.comparison.h2}</MarketingPageH2>
-          <MarketingPageBody>{content.comparison.intro}</MarketingPageBody>
+          {content.comparison.intro ? (
+            <MarketingPageBody>{content.comparison.intro}</MarketingPageBody>
+          ) : null}
           <div className="mt-6 overflow-x-auto rounded-2xl border border-[var(--mkt-line)] bg-white">
             <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">
               <thead>
@@ -331,10 +349,7 @@ export function PillarPageView({
               </thead>
               <tbody>
                 {content.comparison.rows.map((row) => (
-                  <tr
-                    key={row[0]}
-                    className="border-b border-[var(--mkt-line)] last:border-b-0"
-                  >
+                  <tr key={row[0]} className="border-b border-[var(--mkt-line)] last:border-b-0">
                     {row.map((cell, idx) =>
                       idx === 0 ? (
                         <th
@@ -364,6 +379,10 @@ export function PillarPageView({
           </div>
         </SectionReveal>
       </MarketingPageSection>
+
+      {content.afterSections?.length ? (
+        <ContentSectionList sections={content.afterSections} />
+      ) : null}
 
       <MarketingPageSection>
         <SectionReveal>
@@ -409,7 +428,10 @@ export function PillarPageView({
                     </div>
                     <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--mkt-green-deep)]">
                       Read guide
-                      <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" aria-hidden />
+                      <ArrowRight
+                        className="h-3.5 w-3.5 transition group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
                     </span>
                   </Link>
                 </li>

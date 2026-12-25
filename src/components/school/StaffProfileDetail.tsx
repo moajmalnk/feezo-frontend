@@ -59,7 +59,7 @@ import {
   isSalaryMonthSettled,
   type StaffSalaryHistoryEntry,
 } from "@/lib/tenant-store";
-import { workingDaysPlaceholder } from "@/lib/attendance-import";
+import { weekdaysInMonth, workingDaysPlaceholder } from "@/lib/attendance-import";
 import { isStaffSelfPreviewSession, useAuth } from "@/lib/auth";
 import { STAFF_LOGIN_AS_PRESET } from "@/lib/permissions";
 import { isEmbeddedWebView } from "@/lib/native-download";

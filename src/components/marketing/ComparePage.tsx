@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Calculator, CheckCircle2, IndianRupee } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import {
   MarketingCtaBand,
   MarketingPageBody,
@@ -43,13 +44,10 @@ export function CompareHubPage() {
   return (
     <MarketingPageChrome seo={COMPARE_HUB_SEO}>
       <MarketingSeoBreadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: COMPARE_HUB.crumb },
-        ]}
+        items={[{ label: "Home", href: "/" }, { label: COMPARE_HUB.crumb }]}
       />
       <MarketingPageHero
-        eyebrow="Buyer comparisons"
+        eyebrow={COMPARE_HUB.eyebrow ?? "Buyer comparisons"}
         title={COMPARE_HUB.h1}
         lead={COMPARE_HUB.lead}
         speakableLead
@@ -58,41 +56,7 @@ export function CompareHubPage() {
         <MarketingPageCtas location="features" />
       </MarketingPageHero>
 
-      <MarketingPageSection>
-        <SectionReveal>
-          <MarketingPageH2>Pick the comparison that matches your current system</MarketingPageH2>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-            {COMPARE_SLUGS.map((slug) => {
-              const page = COMPARE_PAGES[slug];
-              return (
-                <li key={slug}>
-                  <Link
-                    to="/compare/$slug"
-                    params={() => ({ slug })}
-                    className="group flex h-full flex-col justify-between gap-3 rounded-2xl border border-[var(--mkt-line)] bg-white p-5 transition hover:border-[var(--mkt-green)]/40"
-                  >
-                    <div>
-                      <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--mkt-green-deep)]">
-                        {page.crumb}
-                      </p>
-                      <h2 className="mt-2 text-[16px] font-bold leading-snug text-[var(--mkt-ink)] group-hover:text-[var(--mkt-green-deep)]">
-                        {page.h1}
-                      </h2>
-                      <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--mkt-muted)]">
-                        {page.verdict}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--mkt-green-deep)]">
-                      Read comparison
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </SectionReveal>
-      </MarketingPageSection>
+      <ContentSectionList sections={COMPARE_HUB.sections ?? []} />
 
       <MarketingPageSection soft>
         <SectionReveal>
@@ -117,6 +81,16 @@ export function CompareHubPage() {
           </div>
         </SectionReveal>
       </MarketingPageSection>
+
+      {COMPARE_HUB.cta ? (
+        <MarketingPageSection>
+          <MarketingCtaBand
+            title={COMPARE_HUB.cta.h2}
+            body={COMPARE_HUB.cta.body}
+            location="features"
+          />
+        </MarketingPageSection>
+      ) : null}
     </MarketingPageChrome>
   );
 }
@@ -293,7 +267,10 @@ function ComparePageView({ slug }: { slug: CompareSlug }) {
               <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-[var(--mkt-muted)]">
                 {content.whenToChoose.chooseFeezo.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mkt-green-deep)]" aria-hidden />
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mkt-green-deep)]"
+                      aria-hidden
+                    />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -394,7 +371,9 @@ function ComparePageView({ slug }: { slug: CompareSlug }) {
                 </p>
               </div>
               <div className="rounded-2xl border border-[var(--mkt-line)] bg-[var(--mkt-soft)]/50 p-4">
-                <p className="text-[12.5px] font-semibold text-[var(--mkt-muted)]">Hours you can save</p>
+                <p className="text-[12.5px] font-semibold text-[var(--mkt-muted)]">
+                  Hours you can save
+                </p>
                 <p className="mt-1 text-2xl font-extrabold text-[var(--mkt-ink)]">
                   ~{savings.hoursSaved} hrs / mo
                 </p>

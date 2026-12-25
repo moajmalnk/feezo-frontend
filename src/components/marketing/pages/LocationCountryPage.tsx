@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import {
   MarketingCtaBand,
   MarketingIconCard,
@@ -108,117 +109,125 @@ export function LocationCountryPage({
         </MarketingPageSection>
       ) : null}
 
-      <MarketingPageSection soft>
-        <SectionReveal>
-          <MarketingPageH2>{page.problems.h2}</MarketingPageH2>
-          {page.problems.intro ? (
-            <MarketingPageBody>{page.problems.intro}</MarketingPageBody>
-          ) : null}
-          <ul className="mt-6 space-y-3">
-            {page.problems.items.map((item) => (
-              <li
-                key={item}
-                className="flex gap-3 text-[15px] leading-relaxed text-[var(--mkt-muted)] sm:text-[16px]"
-              >
-                <CheckCircle2
-                  className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mkt-green)]"
-                  aria-hidden
+      {page.sections?.length ? (
+        <ContentSectionList sections={page.sections} startSoft />
+      ) : page.problems && page.helps && page.audience && page.insight && page.setup ? (
+        <>
+          <MarketingPageSection soft>
+            <SectionReveal>
+              <MarketingPageH2>{page.problems.h2}</MarketingPageH2>
+              {page.problems.intro ? (
+                <MarketingPageBody>{page.problems.intro}</MarketingPageBody>
+              ) : null}
+              <ul className="mt-6 space-y-3">
+                {page.problems.items.map((item) => (
+                  <li
+                    key={item}
+                    className="flex gap-3 text-[15px] leading-relaxed text-[var(--mkt-muted)] sm:text-[16px]"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mkt-green)]"
+                      aria-hidden
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </SectionReveal>
+          </MarketingPageSection>
+
+          <MarketingPageSection>
+            <SectionReveal>
+              <MarketingPageH2 className="text-center sm:text-left">
+                {page.helps.h2}
+              </MarketingPageH2>
+            </SectionReveal>
+            <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
+              {page.helps.items.map((item, index) => (
+                <MarketingIconCard
+                  key={item.title}
+                  icon={HELP_ICONS[index] ?? CheckCircle2}
+                  title={item.title}
+                  body={item.body}
+                  index={index}
                 />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </SectionReveal>
-      </MarketingPageSection>
+              ))}
+            </StaggerReveal>
+            <SectionReveal>
+              <div className="mt-8 flex justify-center">
+                <a
+                  href={page.helps.featuresHref}
+                  className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
+                >
+                  {page.helps.featuresLinkLabel}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              </div>
+            </SectionReveal>
+          </MarketingPageSection>
 
-      <MarketingPageSection>
-        <SectionReveal>
-          <MarketingPageH2 className="text-center sm:text-left">{page.helps.h2}</MarketingPageH2>
-        </SectionReveal>
-        <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
-          {page.helps.items.map((item, index) => (
-            <MarketingIconCard
-              key={item.title}
-              icon={HELP_ICONS[index] ?? CheckCircle2}
-              title={item.title}
-              body={item.body}
-              index={index}
-            />
-          ))}
-        </StaggerReveal>
-        <SectionReveal>
-          <div className="mt-8 flex justify-center">
-            <a
-              href={page.helps.featuresHref}
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
-            >
-              {page.helps.featuresLinkLabel}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          </div>
-        </SectionReveal>
-      </MarketingPageSection>
+          <MarketingPageSection soft>
+            <SectionReveal>
+              <MarketingPageH2>{page.audience.h2}</MarketingPageH2>
+              {page.audience.intro ? (
+                <MarketingPageBody>{page.audience.intro}</MarketingPageBody>
+              ) : null}
+            </SectionReveal>
+            <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
+              {page.audience.items.map((item, index) => (
+                <MarketingIconCard
+                  key={item.title}
+                  icon={Building2}
+                  title={item.title}
+                  body={item.body}
+                  index={index}
+                />
+              ))}
+            </StaggerReveal>
+            <SectionReveal>
+              <div className="mt-6 flex justify-center sm:justify-start">
+                <a
+                  href="/who-is-feezo-for"
+                  className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
+                >
+                  {page.audience.whoLinkLabel}
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              </div>
+            </SectionReveal>
+          </MarketingPageSection>
 
-      <MarketingPageSection soft>
-        <SectionReveal>
-          <MarketingPageH2>{page.audience.h2}</MarketingPageH2>
-          {page.audience.intro ? (
-            <MarketingPageBody>{page.audience.intro}</MarketingPageBody>
-          ) : null}
-        </SectionReveal>
-        <StaggerReveal className="mt-8 grid gap-4 sm:grid-cols-2">
-          {page.audience.items.map((item, index) => (
-            <MarketingIconCard
-              key={item.title}
-              icon={Building2}
-              title={item.title}
-              body={item.body}
-              index={index}
-            />
-          ))}
-        </StaggerReveal>
-        <SectionReveal>
-          <div className="mt-6 flex justify-center sm:justify-start">
-            <a
-              href="/who-is-feezo-for"
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
-            >
-              {page.audience.whoLinkLabel}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          </div>
-        </SectionReveal>
-      </MarketingPageSection>
+          <MarketingPageSection>
+            <SectionReveal>
+              <MarketingPageH2>{page.insight.h2}</MarketingPageH2>
+              <MarketingPageBody>{page.insight.body}</MarketingPageBody>
+            </SectionReveal>
+          </MarketingPageSection>
 
-      <MarketingPageSection>
-        <SectionReveal>
-          <MarketingPageH2>{page.insight.h2}</MarketingPageH2>
-          <MarketingPageBody>{page.insight.body}</MarketingPageBody>
-        </SectionReveal>
-      </MarketingPageSection>
-
-      <MarketingPageSection soft>
-        <SectionReveal>
-          <MarketingPageH2>{page.setup.h2}</MarketingPageH2>
-          <MarketingPageBody>{page.setup.body}</MarketingPageBody>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <a
-              href="/setup"
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
-            >
-              Setup guide
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </a>
-            <a
-              href="/pricing"
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
-            >
-              Pricing
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          </div>
-        </SectionReveal>
-      </MarketingPageSection>
+          <MarketingPageSection soft>
+            <SectionReveal>
+              <MarketingPageH2>{page.setup.h2}</MarketingPageH2>
+              <MarketingPageBody>{page.setup.body}</MarketingPageBody>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a
+                  href="/setup"
+                  className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
+                >
+                  Setup guide
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </a>
+                <a
+                  href="/pricing"
+                  className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--mkt-green-deep)] underline-offset-2 hover:underline"
+                >
+                  Pricing
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              </div>
+            </SectionReveal>
+          </MarketingPageSection>
+        </>
+      ) : null}
 
       <MarketingPageSection>
         <SectionReveal>

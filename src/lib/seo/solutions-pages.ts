@@ -1,5 +1,6 @@
 import { CANONICAL_ORIGIN, canonicalUrl } from "./canonical";
 import { ENTITY_IDS } from "./entityGraph";
+import type { ContentSection } from "./content-blocks";
 import SOLUTIONS_JSON from "./solutions-content.json";
 
 export type SolutionSlug =
@@ -28,19 +29,26 @@ export type SolutionPageCopy = {
     lateRatePct: number;
     headline: string;
   };
+  /** Optional prose sections shown directly under the hero (answer-first copy). */
+  sections?: ContentSection[];
+  /** Key capability cards. May be empty when `sections` covers the same ground. */
   highlights: { title: string; body: string }[];
   spec?: {
     h2: string;
     items: { label: string; value: string }[];
   };
-  complianceNotes: {
+  complianceNotes?: {
     h2: string;
     intro: string;
     items: { title: string; body: string }[];
   };
+  /** Optional prose sections shown directly after the ROI estimator. */
+  bodySections?: ContentSection[];
+  /** Optional prose sections shown after the comparison table. */
+  afterSections?: ContentSection[];
   comparison: {
     h2: string;
-    intro: string;
+    intro?: string;
     columns: string[];
     rows: string[][];
   };
@@ -49,6 +57,8 @@ export type SolutionPageCopy = {
     intro: string;
     category: string;
     keywords: string[];
+    /** Guide slugs always shown on the page (in addition to the ranked guides). */
+    pinnedSlugs?: string[];
   };
   faq: { h2: string; items: SolutionFaq[] };
   cta: { h2: string; body: string };

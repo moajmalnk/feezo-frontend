@@ -1,0 +1,983 @@
+{
+  "updated": "2026-12-25",
+  "pages": {
+    "uae": {
+      "title": "School Fee Management Software in UAE | Feezo",
+      "description": "School fee management software for UAE. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "United Arab Emirates · AED",
+      "h1": "School Fee Management Software in UAE",
+      "intro": "Feezo is school fee management software for schools, tuition centres and academies in the UAE. Record fees in AED, track dues, issue digital receipts and see your cash position in one place.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in UAE?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in UAE. UAE campuses can record and report fees in AED. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "Why is fee collection hard for UAE schools and academies?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Families join mid-year, move between emirates, change jobs or leave the country. That makes installments hard to follow, pending-fee calls time-consuming and reconciliation slow, especially when schools work to different academic calendars."
+            }
+          ]
+        },
+        {
+          "h2": "How does Feezo help UAE institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in the UAE covers:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures: by class, grade, batch or course, with student-level adjustments.",
+                "Dues tracking: who has pending fees and how much.",
+                "Digital receipts: a clear record for each payment.",
+                "Parent portal: parents can view dues and receipts.",
+                "Reminders: consistent follow-up on overdue fees.",
+                "Accounts and reports: collections, expenses and cash position."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Explore [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for UAE campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "UAE campuses record and report school fees in AED, their local currency. Your Feezo subscription is billed in INR unless your invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in UAE?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo’s Cashfree online payment is focused on India, so don’t plan on it for UAE checkout. UAE institutions can use Feezo to record fees collected through their own payment methods, track dues, issue digital receipts and give parents visibility through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for UAE institutions is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and plan inclusions on the [pricing page](/pricing). AED conversions shown elsewhere are approximate."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in UAE book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, both. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school) and set it up yourself. No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, particularly if the priority is fees and school accounts. Set up classes and students, then start recording payments. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        },
+        {
+          "h2": "Which UAE institutions can use Feezo?",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Indian curriculum schools: term-wise class records and installments.",
+                "Other international schools: varied fees, siblings and mid-year admissions.",
+                "Tuition centres and academies: monthly, batch or course fees.",
+                "Growing groups: multi-branch collections on Premium and above."
+              ]
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in UAE?",
+            "a": "Yes. Feezo supports schools, tuition centres and academies in the UAE."
+          },
+          {
+            "q": "Which currency is used for UAE?",
+            "a": "Fees are recorded in AED. Feezo subscription billing is in INR unless an invoice says otherwise."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes. Request one through the contact page."
+          },
+          {
+            "q": "Is Feezo suitable for Indian curriculum schools in the UAE?",
+            "a": "Yes. They can keep term-wise fee records and track installments."
+          },
+          {
+            "q": "Can I track installments and pending fees?",
+            "a": "Yes. You can see each student’s pending balance."
+          },
+          {
+            "q": "Can I send receipts to parents?",
+            "a": "Yes. Digital receipts can be shared with parents."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Bring your fee records into one clear system",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    },
+    "saudiArabia": {
+      "title": "School Fee Management Software in Saudi Arabia | Feezo",
+      "description": "School fee management software for Saudi Arabia. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "Saudi Arabia · SAR",
+      "h1": "School Fee Management Software in Saudi Arabia",
+      "intro": "Feezo helps schools, tuition centres and academies across the Kingdom record fees in SAR and replace handwritten receipts and scattered spreadsheets with clear records.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in Saudi Arabia?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in Saudi Arabia. Saudi Arabia campuses can record fees in SAR. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "What makes fee management difficult for Saudi schools?",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "The accounts team, front office and management keep different records.",
+                "Manual receipts are hard to find later.",
+                "Pending fees surface late, often at the end of term.",
+                "Reports for owners and trustees take too long.",
+                "Staff changes leave gaps in each family’s account history."
+              ]
+            }
+          ]
+        },
+        {
+          "h2": "What does Feezo offer Saudi institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in Saudi Arabia includes:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures by grade, class, batch or programme, with student-level amounts.",
+                "Dues tracking so you can see who owes what.",
+                "Digital receipts that are easy to find and share.",
+                "Parent portal where parents can view dues and receipts.",
+                "Fee reminders for consistent follow-up.",
+                "Reports and accounts covering collections, outstanding fees and expenses."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for Saudi Arabia campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Saudi campuses record school fees in Saudi riyals (SAR). Feezo’s own subscription is billed in INR unless your invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in Saudi Arabia?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Don’t plan on Feezo’s Cashfree checkout in Saudi Arabia, as it is focused on India. Collect fees through your usual payment methods, record them in Feezo, issue digital receipts and let parents check dues through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for Saudi Arabia is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and inclusions on the [pricing page](/pricing)."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in Saudi Arabia book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school) yourself. No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, especially when fees and school accounts are the priority. Add your classes, fee structure and students, then start recording payments. It also suits Indian and international schools, academies and coaching centres. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in Saudi Arabia?",
+            "a": "Yes, including schools, tuition centres and academies."
+          },
+          {
+            "q": "Which currency is used for Saudi Arabia?",
+            "a": "Fees are recorded in SAR. Subscription billing is in INR unless an invoice says otherwise."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes, through the contact page."
+          },
+          {
+            "q": "Can I see all pending fees in one place?",
+            "a": "Yes. You can review pending balances by student and class."
+          },
+          {
+            "q": "Can I generate receipts for parents?",
+            "a": "Yes. Feezo issues digital receipts for recorded payments."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Take control of your fee records",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    },
+    "qatar": {
+      "title": "School Fee Management Software in Qatar | Feezo",
+      "description": "School fee management software for Qatar. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "Qatar · USD ledger",
+      "h1": "School Fee Management Software in Qatar",
+      "intro": "Feezo helps Qatar schools, tuition centres and academies keep fee records, receipts and dues in one system, with ledgers in USD.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in Qatar?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in Qatar. Qatar campuses record fees in USD, and Feezo does not record native QAR. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "What makes fee collection difficult for Qatar schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Small offices often handle admissions, receipts and follow-ups with one or two people. Receipts get delayed, installments are missed, accounts staff and principals see different figures, and staff changes leave gaps in records."
+            }
+          ]
+        },
+        {
+          "h2": "What does Feezo offer Qatar institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in Qatar includes:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures by class, batch or course, with student-level amounts.",
+                "Dues tracking by student and class.",
+                "Digital receipts that are easy to find again.",
+                "Parent portal where parents can view dues and receipts.",
+                "Reminders for consistent follow-up.",
+                "Reports and accounts covering collections, outstanding fees and expenses."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for Qatar campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Qatar campuses record fees in US dollars (USD). Feezo does not record native Qatari riyals (QAR), so check that a USD ledger works for your accounts before subscribing."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in Qatar?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Don’t plan on Feezo’s Cashfree checkout in Qatar, as it is focused on India. Collect fees through your usual payment methods, record them in Feezo, issue digital receipts and let parents check dues through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for Qatar is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and inclusions on the [pricing page](/pricing)."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in Qatar book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school). No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, especially schools whose main need is fees and accounts and who can work in USD. It also suits tuition centres and academies, and multi-branch groups on Premium and above. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in Qatar?",
+            "a": "Yes, including schools, tuition centres and academies."
+          },
+          {
+            "q": "Which currency is used for Qatar?",
+            "a": "USD. Native QAR is not recorded."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes, through the contact page."
+          },
+          {
+            "q": "Can I track installment payments?",
+            "a": "Yes. You can follow installments and pending balances."
+          },
+          {
+            "q": "Do I get receipts for parents?",
+            "a": "Yes. Feezo issues digital receipts for recorded payments."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Make fee collection simple",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    },
+    "kuwait": {
+      "title": "School Fee Management Software in Kuwait | Feezo",
+      "description": "School fee management software for Kuwait. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "Kuwait · USD ledger",
+      "h1": "School Fee Management Software in Kuwait",
+      "intro": "Feezo helps Kuwait schools, tuition centres and academies replace handwritten receipts and manual lists with digital receipts and dues tracking, with fee ledgers in USD.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in Kuwait?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in Kuwait. Kuwait campuses record fees in USD, and Feezo does not record native KWD. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "Why does accurate fee collection matter for Kuwait schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Term fees, installments and families with several children make manual registers hard to trust. Front office and accounts totals stop matching, handwritten receipts are hard to verify, due dates are missed, and no single record shows a family’s payment history."
+            }
+          ]
+        },
+        {
+          "h2": "What does Feezo offer Kuwait institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in Kuwait includes:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures by class, batch or course, with individual changes.",
+                "Dues tracking showing what each student owes and what is overdue.",
+                "Digital receipts that are easy to find again.",
+                "Parent portal where parents can view dues and receipts.",
+                "Reminders for consistent follow-up.",
+                "Reports and accounts covering collections, outstanding fees and expenses."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for Kuwait campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Kuwait campuses record fees in US dollars (USD). Feezo does not record native Kuwaiti dinars (KWD). If you charge parents in KWD, decide how those amounts will be converted and reconciled before subscribing."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in Kuwait?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Don’t plan on Feezo’s Cashfree checkout in Kuwait, as it is focused on India. Collect fees through your usual payment methods, record them in Feezo, issue digital receipts and let parents check dues through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for Kuwait is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and inclusions on the [pricing page](/pricing)."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in Kuwait book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school). No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, if your main need is fees and accounts and a USD ledger works for you. It also suits Indian curriculum and international schools, tuition centres and academies, and multi-branch groups on Premium and above. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in Kuwait?",
+            "a": "Yes, including schools, tuition centres and academies."
+          },
+          {
+            "q": "Which currency is used for Kuwait?",
+            "a": "USD. Native KWD is not recorded."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes, through the contact page."
+          },
+          {
+            "q": "Can I see each family’s payment history?",
+            "a": "You can see each student’s payments, receipts and balance. For siblings, check each student’s record."
+          },
+          {
+            "q": "Can I send receipts to parents?",
+            "a": "Yes. Digital receipts can be shared with parents."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Keep your fee records accurate and simple",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    },
+    "oman": {
+      "title": "School Fee Management Software in Oman | Feezo",
+      "description": "School fee management software for Oman. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "Oman · OMR",
+      "h1": "School Fee Management Software in Oman",
+      "intro": "Feezo helps schools, tuition centres and academies in Oman record fees in OMR, keep receipts and dues in one system and give management clear reports.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in Oman?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in Oman. Oman campuses can record fees in OMR. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "What makes fee collection difficult for Oman schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "In small teams, one person often handles admissions, fees and parent queries. Receipts get delayed, overdue installments surface late, staff keep lists that don’t agree, committee reports take too long and records are hard to hand over."
+            }
+          ]
+        },
+        {
+          "h2": "What does Feezo offer Oman institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in Oman includes:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures by class, grade, batch or course, with student-level cases.",
+                "Dues tracking showing who has pending fees and how much.",
+                "Digital receipts that are easy to find again.",
+                "Parent portal where parents can view dues and receipts.",
+                "Reminders for steady, polite follow-up.",
+                "Reports and accounts covering collections, outstanding fees and expenses."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for Oman campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Oman campuses can record fees in Omani rials (OMR). Feezo’s own subscription is billed in INR unless your invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in Oman?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Don’t plan on Feezo’s Cashfree checkout in Oman, as it is focused on India. Collect fees through your usual payment methods, record them in Feezo, issue digital receipts and let parents check dues through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for Oman is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and inclusions on the [pricing page](/pricing)."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in Oman book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school). No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, especially when fees and school accounts are the priority. It also suits Indian curriculum schools, tuition centres and academies, and multi-branch groups on Premium and above. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in Oman?",
+            "a": "Yes, including schools, tuition centres and academies."
+          },
+          {
+            "q": "Which currency is used for Oman?",
+            "a": "Fees can be recorded in OMR. Subscription billing is in INR unless an invoice says otherwise."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes, through the contact page."
+          },
+          {
+            "q": "Can I track pending fees by class or batch?",
+            "a": "Yes. You can review pending balances by class or batch."
+          },
+          {
+            "q": "Do parents get receipts?",
+            "a": "Yes. Feezo issues digital receipts for recorded payments, which can be shared with parents."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Make fee management easier",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    },
+    "bahrain": {
+      "title": "School Fee Management Software in Bahrain | Feezo",
+      "description": "School fee management software for Bahrain. Track dues, issue digital receipts and review the currency supported for local campuses.",
+      "eyebrow": "Bahrain · USD ledger",
+      "h1": "School Fee Management Software in Bahrain",
+      "intro": "Feezo helps Bahrain schools, tuition centres and academies move from registers and spreadsheets to digital receipts and dues tracking, with fee ledgers in USD.",
+      "sections": [
+        {
+          "id": "which-software",
+          "h2": "Which school fee management software suits schools in Bahrain?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Feezo offers school fee management software for schools, tuition centres and academies in Bahrain. Bahrain campuses record fees in USD, and Feezo does not record native BHD. Campuses can track dues and issue digital receipts. Cashfree online payment is India-focused. Every plan includes a 14-day free trial, and SaaS billing stays in INR unless an invoice says otherwise."
+            }
+          ]
+        },
+        {
+          "h2": "What makes fee management difficult for Bahrain schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Compact fee offices have little time for manual work. Details sit in several places that don’t match, receipts are delayed or hard to find, pending installments surface late, and reports depend on one person’s spreadsheet."
+            }
+          ]
+        },
+        {
+          "h2": "What does Feezo offer Bahrain institutions?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This school ERP for fees in Bahrain includes:"
+            },
+            {
+              "type": "list",
+              "items": [
+                "Fee structures by class, batch or course, with student-level adjustments.",
+                "Dues tracking by student, class or batch.",
+                "Digital receipts that are easy to find again.",
+                "Parent portal where parents can view dues and receipts.",
+                "Reminders for consistent, courteous follow-up.",
+                "Reports and accounts covering collections, outstanding fees and expenses."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "See [school fee management](/features/school-fee-management) and [school accounting](/features/school-accounting)."
+            }
+          ]
+        },
+        {
+          "h2": "Which currency does Feezo use for Bahrain campuses?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Bahrain campuses record fees in US dollars (USD). Feezo does not record native Bahraini dinars (BHD). If you charge parents in BHD, decide how those amounts will be converted and reconciled before subscribing."
+            }
+          ]
+        },
+        {
+          "h2": "Can parents pay school fees online in Bahrain?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Don’t plan on Feezo’s Cashfree checkout in Bahrain, as it is focused on India. Collect fees through your usual payment methods, record them in Feezo, issue digital receipts and let parents check dues through the parent portal."
+            }
+          ]
+        },
+        {
+          "h2": "How much does school fee software cost?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "School fee software pricing for Bahrain is listed in INR:"
+            },
+            {
+              "type": "table",
+              "columns": [
+                "Plan",
+                "Monthly",
+                "Annual"
+              ],
+              "rows": [
+                [
+                  "Basic",
+                  "₹899",
+                  "₹9,499"
+                ],
+                [
+                  "Premium",
+                  "₹1,499",
+                  "₹16,499"
+                ],
+                [
+                  "Enterprise",
+                  "₹2,299",
+                  "₹25,499"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Confirm current prices and inclusions on the [pricing page](/pricing)."
+            }
+          ]
+        },
+        {
+          "h2": "Can a school in Bahrain book a demo or start a free trial?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes. Book a [school fee software demo](/contact) for a walkthrough, or [start the 14-day free trial](/signup/school). No card is required."
+            }
+          ]
+        },
+        {
+          "h2": "Is Feezo suitable for small private schools?",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Yes, if your main need is fees and accounts and a USD ledger works for you. It also suits Indian and international schools, tuition centres and academies. See [who Feezo is for](/who-is-feezo-for)."
+            }
+          ]
+        }
+      ],
+      "faq": {
+        "h2": "Frequently asked questions",
+        "items": [
+          {
+            "q": "Does Feezo support schools in Bahrain?",
+            "a": "Yes, including schools, tuition centres and academies."
+          },
+          {
+            "q": "Which currency is used for Bahrain?",
+            "a": "USD. Native BHD is not recorded."
+          },
+          {
+            "q": "Is there a free trial?",
+            "a": "Yes. Every plan includes a 14-day free trial."
+          },
+          {
+            "q": "Can I book a demo?",
+            "a": "Yes, through the contact page."
+          },
+          {
+            "q": "Can I follow up on pending fees?",
+            "a": "Yes. You can review pending balances and follow up with parents."
+          },
+          {
+            "q": "Can I generate receipts for parents?",
+            "a": "Yes. Feezo issues digital receipts for recorded payments."
+          }
+        ]
+      },
+      "finalCta": {
+        "h2": "Bring your fee records together",
+        "body": "Try Feezo free for 14 days with your own students and fees. No card is required."
+      }
+    }
+  }
+}

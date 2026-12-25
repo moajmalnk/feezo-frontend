@@ -1,5 +1,8 @@
 /** Location hub + country SEO pages for feezo.app — English only. */
 
+import type { ContentSection } from "./content-blocks";
+import GULF_JSON from "./gulf-pages-content.json";
+
 export type LocationBlogLink = {
   slug: string;
   title: string;
@@ -49,28 +52,33 @@ export type LocationCountryPage = {
   h1: string;
   eyebrow: string;
   intro: string;
-  problems: {
+  /**
+   * Answer-first prose sections (Gulf pages). When present they replace
+   * problems / helps / audience / insight / setup in the renderers.
+   */
+  sections?: ContentSection[];
+  problems?: {
     h2: string;
     intro?: string;
     items: readonly string[];
   };
-  helps: {
+  helps?: {
     h2: string;
     items: readonly LocationFeatureItem[];
     featuresLinkLabel: string;
     featuresHref: "/features" | "/product";
   };
-  audience: {
+  audience?: {
     h2: string;
     intro?: string;
     items: readonly LocationAudienceItem[];
     whoLinkLabel: string;
   };
-  insight: {
+  insight?: {
     h2: string;
     body: string;
   };
-  setup: {
+  setup?: {
     h2: string;
     body: string;
   };
@@ -290,7 +298,7 @@ export const WHERE_WE_SERVE_PAGE = {
   ],
 } as const;
 
-export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
+const BASE_LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
   kerala: {
     key: "kerala",
     path: "/school-fee-management-software-kerala",
@@ -1310,6 +1318,51 @@ export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> = {
   },
 };
 
+type GulfCopy = {
+  title: string;
+  description: string;
+  eyebrow: string;
+  h1: string;
+  intro: string;
+  sections: ContentSection[];
+  faq: { h2: string; items: LocationFaqItem[] };
+  finalCta: { h2: string; body: string };
+};
+
+const GULF_COPY = GULF_JSON.pages as unknown as Partial<Record<LocationCountryKey, GulfCopy>>;
+export const GULF_PAGES_UPDATED = GULF_JSON.updated;
+
+/** Gulf pages use answer-first section copy from gulf-pages-content.json (shared with the prerender script). */
+function applyGulfCopy(
+  base: Record<LocationCountryKey, LocationCountryPage>,
+): Record<LocationCountryKey, LocationCountryPage> {
+  const next = { ...base };
+  for (const key of Object.keys(GULF_COPY) as LocationCountryKey[]) {
+    const copy = GULF_COPY[key];
+    if (!copy) continue;
+    next[key] = {
+      ...base[key],
+      title: copy.title,
+      description: copy.description,
+      eyebrow: copy.eyebrow,
+      h1: copy.h1,
+      intro: copy.intro,
+      sections: copy.sections,
+      faq: copy.faq,
+      finalCta: copy.finalCta,
+      problems: undefined,
+      helps: undefined,
+      audience: undefined,
+      insight: undefined,
+      setup: undefined,
+    };
+  }
+  return next;
+}
+
+export const LOCATION_PAGES: Record<LocationCountryKey, LocationCountryPage> =
+  applyGulfCopy(BASE_LOCATION_PAGES);
+
 export function getLocationPage(key: LocationCountryKey): LocationCountryPage {
   return LOCATION_PAGES[key];
 }
@@ -1319,10 +1372,7 @@ export function locationPathForKey(key: LocationCountryKey): string {
 }
 
 /** Nearby / related location pages for internal linking (excludes current). */
-export function siblingLocationPages(
-  key: LocationCountryKey,
-  limit = 4,
-): LocationCountryPage[] {
+export function siblingLocationPages(key: LocationCountryKey, limit = 4): LocationCountryPage[] {
   const preferred: Record<LocationCountryKey, LocationCountryKey[]> = {
     kerala: ["uae", "saudiArabia", "qatar", "oman"],
     uae: ["kerala", "saudiArabia", "qatar", "oman"],
@@ -1335,4 +1385,4 @@ export function siblingLocationPages(
   return preferred[key].slice(0, limit).map((k) => LOCATION_PAGES[k]);
 }
 
-export const LOCATION_CONTENT_UPDATED = "2026-12-08";
+export const LOCATION_CONTENT_UPDATED = "2026-12-25";

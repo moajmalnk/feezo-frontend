@@ -1,21 +1,85 @@
 {
-  "title": "Download Feezo App | School Fee Manager for iPhone & Android",
-  "description": "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. Try free for 14 days.",
-  "h1": "Download the Feezo School Fee Management App",
-  "intro": "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. School offices and parents sign in with their Feezo account.",
-  "audience": {
-    "h2": "Who it’s for",
-    "items": [
-      {
-        "title": "School office team",
-        "body": "Office staff can check fee dues, record collections, view receipts and follow income and expenses from a phone."
-      },
-      {
-        "title": "Parents",
-        "body": "Parents can check fee dues, view receipts and see payment status for their children in the Feezo app."
-      }
-    ]
-  },
+  "updated": "2026-12-25",
+  "title": "Feezo App for Schools and Parents | Android and iOS",
+  "description": "Download the Feezo app for Android and iOS. School staff and parents can use Feezo for fee records, payments and receipts.",
+  "h1": "Feezo App for Schools and Parents",
+  "intro": "Download the Feezo app for schools and parents on Android or iPhone. School staff manage fee records and receipts, and parents check dues and receipts. In India, parents can also pay fees online when the school enables Parent Pay.",
+  "sections": [
+    {
+      "id": "parent-app",
+      "h2": "Which school fee software offers a parent app for payments and receipts?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Feezo offers mobile apps for Android and iOS. When Parent Pay is enabled, parents in India can pay school fees through Cashfree in the parent app using UPI, card or net banking, and receive a digital receipt. Parents can also pay through a shared payment link. App download links are available on the Feezo download page."
+        }
+      ]
+    },
+    {
+      "id": "school-features",
+      "h2": "What can schools do in the Feezo app?",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "Fee dues: see pending and overdue fees for each student.",
+            "Installments: follow fee schedules and the amount still due.",
+            "Fee collection: record payments collected by the school office.",
+            "Digital receipts: view and share receipts.",
+            "Accounts: track income, expenses and balances."
+          ]
+        },
+        {
+          "type": "p",
+          "text": "See all [school fee management features](/features/school-fee-management) and [plans and pricing](/pricing)."
+        }
+      ]
+    },
+    {
+      "id": "parent-pay",
+      "h2": "Can parents pay school fees in the parent app?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Yes, in India, when the school has enabled Parent Pay:"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Sign in with your Feezo parent account.",
+            "Check your child’s pending fees.",
+            "Pay through Cashfree using UPI, card or net banking.",
+            "View the digital receipt."
+          ]
+        },
+        {
+          "type": "p",
+          "text": "UPI checkout is available only in India. Parents elsewhere can check with their school about how to pay."
+        }
+      ]
+    },
+    {
+      "id": "receipts",
+      "h2": "Can parents view fee receipts?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Yes. Parents can view and share digital fee receipts in the app, along with dues and payment status for their children. Read how a [school fee management system helps parents](/features/school-fee-management)."
+        }
+      ]
+    },
+    {
+      "id": "where-to-download",
+      "h2": "Where can I download Feezo for Android and iOS?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Get Feezo from Google Play for Android or the App Store for iPhone. Sign in with the account details for your school or family."
+        }
+      ]
+    }
+  ],
   "screenshots": [
     {
       "src": "/showcase/upload-order/ios/02-overdue-fees.jpg",
@@ -48,49 +112,30 @@
       "caption": "Overdue fees on Android"
     }
   ],
-  "features": {
-    "h2": "Features in the Feezo app",
-    "items": [
-      { "title": "Fee dues", "body": "See pending and overdue fees for each student." },
-      { "title": "Digital receipts", "body": "View and share fee receipts from the phone." },
-      { "title": "Installments", "body": "Follow installment schedules and the amount still due." },
-      { "title": "Fee collection", "body": "Record payments collected by the school office." },
-      { "title": "Accounts", "body": "Track income, expenses and balances." },
-      { "title": "Parent access", "body": "Parents can check dues and payment status in the app." }
-    ]
-  },
-  "steps": {
-    "h2": "How it works",
-    "items": [
-      { "title": "Download the app", "body": "Install Feezo from the App Store or Google Play." },
-      { "title": "Sign in", "body": "Log in with the account details for your school or family." },
-      { "title": "Manage fees", "body": "Check dues, view receipts and manage school fees on your phone." }
-    ]
-  },
   "faqs": [
     {
-      "q": "Is the Feezo app available on iPhone and Android?",
-      "a": "Yes. Feezo is available on the App Store for iPhone and on Google Play for Android."
+      "q": "Is there a Feezo app for parents?",
+      "a": "Yes. Parents can use Feezo to check dues, payment status and receipts for their children."
+    },
+    {
+      "q": "Can parents pay fees through the app?",
+      "a": "Yes, parents in India can pay through Cashfree when their school enables Parent Pay."
+    },
+    {
+      "q": "Is the app available on Android and iOS?",
+      "a": "Yes. Feezo is on Google Play for Android and on the App Store for iPhone."
     },
     {
       "q": "Who can use the Feezo app?",
-      "a": "The app is for school office teams and parents. Each person signs in with their own Feezo account."
-    },
-    {
-      "q": "Can I check fee dues in the app?",
-      "a": "Yes. The app shows fee dues and payment status, including overdue fees."
-    },
-    {
-      "q": "Can I view fee receipts on my phone?",
-      "a": "Yes. You can view and share digital fee receipts in the app."
+      "a": "School office teams and parents, each with their own Feezo account."
     },
     {
       "q": "Is there a free trial?",
-      "a": "Yes. Schools can start a free 14-day trial. No credit card is required."
+      "a": "Yes. Schools can start a 14-day free trial without a credit card."
     }
   ],
   "closing": {
-    "h2": "Get Feezo on your phone",
-    "body": "Download the app, or start a free 14-day trial for your school."
+    "h2": "Download the Feezo app",
+    "body": "Setting up a school? Start your 14-day free trial."
   }
 }

@@ -4,7 +4,7 @@ import TRUST_PAGES_JSON from "./trust-pages-content.json";
 
 export type TrustPageKey = "about" | "editorialPolicy";
 
-export type TrustPageSection = { h2: string; body?: string; items?: string[] };
+export type TrustPageSection = { h2: string; body?: string; items?: string[]; footer?: string };
 
 export type TrustPageCopy = {
   path: string;

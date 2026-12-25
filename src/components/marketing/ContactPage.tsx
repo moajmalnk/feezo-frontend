@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { ContactForm } from "@/components/marketing/ContactForm";
+import { ContentSectionList } from "@/components/marketing/ContentSections";
 import { TrialSignupLink } from "@/components/marketing/TrialSignupLink";
 import { easeOutExpo } from "@/components/marketing/motion";
 import {
@@ -67,7 +68,7 @@ const CHANNELS: Channel[] = [
   },
   {
     id: "voice",
-    label: "Voice",
+    label: "Phone",
     value: C.phoneDisplay,
     hint: C.hours,
     icon: <Phone className="h-5 w-5" aria-hidden />,
@@ -160,7 +161,24 @@ export function ContactPage() {
             Your details stay private
           </Pill>
         </motion.div>
+        <motion.div
+          {...fadeUp(0.2)}
+          className="mt-6 flex flex-wrap items-center justify-center gap-3"
+        >
+          <a
+            href="#demo-form"
+            onClick={() => pushMarketingEvent("demo_request", { cta_location: "form" })}
+            className="inline-flex h-11 items-center justify-center rounded-lg bg-[var(--mkt-green)] px-5 text-[14px] font-semibold text-white transition hover:bg-[var(--mkt-green-deep)]"
+          >
+            Book a demo
+          </a>
+          <TrialSignupLink className="inline-flex h-11 items-center justify-center rounded-lg border border-[var(--mkt-line)] bg-white px-5 text-[14px] font-semibold text-[var(--mkt-ink)] transition hover:border-[var(--mkt-green)]/40">
+            Start free trial
+          </TrialSignupLink>
+        </motion.div>
       </section>
+
+      <ContentSectionList sections={CONTACT_PAGE_SEO.sections} />
 
       <section
         className="relative mx-auto max-w-6xl px-5 sm:px-8 lg:px-10"
@@ -183,9 +201,9 @@ export function ContactPage() {
 
       <section
         id="message"
-        className="relative mx-auto mt-14 grid max-w-6xl gap-6 px-5 sm:px-8 lg:mt-20 lg:grid-cols-12 lg:gap-8 lg:px-10"
+        className="relative scroll-mt-24 mx-auto mt-14 grid max-w-6xl gap-6 px-5 sm:px-8 lg:mt-20 lg:grid-cols-12 lg:gap-8 lg:px-10"
       >
-        <motion.div {...fadeUp()} className="lg:col-span-7">
+        <motion.div {...fadeUp()} id="demo-form" className="scroll-mt-24 lg:col-span-7">
           <ContactForm />
         </motion.div>
 
@@ -205,7 +223,9 @@ export function ContactPage() {
                 <MapPin className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-[var(--mkt-ink)]">Registered address</p>
+                <p className="text-[15px] font-semibold text-[var(--mkt-ink)]">
+                  Registered address
+                </p>
                 <p className="text-[13.5px] leading-relaxed text-[var(--mkt-muted)]">
                   {C.registeredAddress}
                 </p>

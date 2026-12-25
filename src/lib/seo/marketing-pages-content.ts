@@ -1,5 +1,11 @@
 /** Indexable marketing page copy for feezo.app — English only. */
 
+import type { ContentSection } from "./content-blocks";
+import DOWNLOAD_CONTENT from "./download-page-content.json";
+import CONTACT_JSON from "./contact-page-content.json";
+import WHO_JSON from "./who-is-for-page-content.json";
+import PRICING_JSON from "./pricing-page-content.json";
+
 export const MARKETING_NAV = [
   { path: "/why-feezo", label: "Why Feezo", hint: "Stop chasing paper registers" },
   { path: "/who-is-feezo-for", label: "Who It's For", hint: "Academies, coaching & schools" },
@@ -24,8 +30,7 @@ export const LEGACY_HASH_REDIRECTS: Record<string, MarketingNavPath> = {
 };
 
 export const HOME_PAGE = {
-  title:
-    "Feezo — School Fee Management & Accounting Software for India",
+  title: "Feezo — School Fee Management & Accounting Software for India",
   description:
     "Feezo is school fee management software and a mini ERP for schools in Kerala, India and the Gulf. Collect fees, issue online receipts, send parent reminders and run school accounts in one place. Start a free 14-day trial.",
   eyebrow: "School fee software · Kerala & India",
@@ -139,7 +144,10 @@ export const HOME_PAGE = {
           { href: "/solutions/cbse-schools", label: "Fee software for CBSE schools" },
           { href: "/solutions/tamil-nadu-schools", label: "Fee software for Tamil Nadu schools" },
           { href: "/solutions/karnataka-schools", label: "Fee software for Karnataka schools" },
-          { href: "/solutions/tuition-and-coaching-centres", label: "Fee software for tuition and coaching centres" },
+          {
+            href: "/solutions/tuition-and-coaching-centres",
+            label: "Fee software for tuition and coaching centres",
+          },
           { href: "/features/school-fee-management", label: "School fee management features" },
           { href: "/features/school-accounting", label: "School accounting features" },
         ],
@@ -149,13 +157,34 @@ export const HOME_PAGE = {
         body: "Feezo is operated by MAC ADZ in Malappuram, Kerala. School offices in Kerala and across India use it for fee collection and school accounts. Institutes serving Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain use the same workspace, with country pages for local fee collection.",
         links: [
           { href: "/where-we-serve", label: "Where Feezo serves" },
-          { href: "/school-fee-management-software-kerala", label: "School fee management software in Kerala" },
-          { href: "/school-fee-management-software-uae", label: "School fee management software in the UAE" },
-          { href: "/school-fee-management-software-saudi-arabia", label: "School fee management software in Saudi Arabia" },
-          { href: "/school-fee-management-software-qatar", label: "School fee management software in Qatar" },
-          { href: "/school-fee-management-software-kuwait", label: "School fee management software in Kuwait" },
-          { href: "/school-fee-management-software-oman", label: "School fee management software in Oman" },
-          { href: "/school-fee-management-software-bahrain", label: "School fee management software in Bahrain" },
+          {
+            href: "/school-fee-management-software-kerala",
+            label: "School fee management software in Kerala",
+          },
+          {
+            href: "/school-fee-management-software-uae",
+            label: "School fee management software in the UAE",
+          },
+          {
+            href: "/school-fee-management-software-saudi-arabia",
+            label: "School fee management software in Saudi Arabia",
+          },
+          {
+            href: "/school-fee-management-software-qatar",
+            label: "School fee management software in Qatar",
+          },
+          {
+            href: "/school-fee-management-software-kuwait",
+            label: "School fee management software in Kuwait",
+          },
+          {
+            href: "/school-fee-management-software-oman",
+            label: "School fee management software in Oman",
+          },
+          {
+            href: "/school-fee-management-software-bahrain",
+            label: "School fee management software in Bahrain",
+          },
         ],
       },
       compare: {
@@ -173,8 +202,7 @@ export const HOME_PAGE = {
 } as const;
 
 export const WHY_FEEZO_PAGE = {
-  title:
-    "Why Schools Choose Feezo | Fee Collection Software & School Accounts",
+  title: "Why Schools Choose Feezo | Fee Collection Software & School Accounts",
   description:
     "See why schools in Kerala and India choose Feezo fee collection software to replace paper receipts, Excel registers and manual parent follow-ups with one system for fees and school accounts.",
   h1: "Why Schools Choose Feezo for Fee Collection and Accounts",
@@ -237,192 +265,22 @@ export const WHY_FEEZO_PAGE = {
   },
 } as const;
 
-export const WHO_ITS_FOR_PAGE = {
-  title:
-    "Fee Management Software for Academies in Kerala & the Gulf | Feezo",
-  description:
-    "Fee management software for tuition centres, coaching institutes and schools in Kerala, India and the GCC. Collect fees on time, send reminders and issue online receipts — without an accountant.",
-  h1: "Fee Management Software for Academies, Coaching & Schools",
-  intro:
-    "Chasing parents for pending fees, writing receipts by hand and reconciling registers every month? Feezo is fee management software that handles fee collection, reminders and online receipts in one place, so your team in Kerala, India or the Gulf can focus on teaching instead of accounts.",
-  familiar: {
-    h2: "Fee Collection Shouldn't Take Over Your Day",
-    items: [
-      'Fees pile up as "pending" and no one knows exactly who owes what',
-      "Staff spend hours calling and messaging parents for dues",
-      "Receipts are handwritten, delayed or lost",
-      "Monthly fee tracking lives in registers and Excel sheets",
-      "You depend on an accountant just to know your collection status",
-      "Parents pay late because they forget or find paying inconvenient",
-    ],
-    closing: "Feezo replaces all of this with one system anyone on your team can use.",
-  },
-  audience: {
-    h2: "Made for Every Kind of Academy",
-    intro: "If you collect fees from students on a monthly, term or course basis, Feezo fits.",
-    types: [
-      {
-        name: "Tuition centres",
-        pitch: "Track monthly fees across batches and classes without a single register.",
-        alt: "fee management software for tuition centres",
-      },
-      {
-        name: "Entrance and competitive coaching (NEET, JEE, KEAM, CUET)",
-        pitch: "Manage installments and course fees for hundreds of students at once.",
-        alt: "fee management software for competitive coaching institutes",
-      },
-      {
-        name: "PSC and government exam coaching",
-        pitch: "Handle batch-wise fees and send staff-triggered due follow-ups from one workspace.",
-        alt: "fee management software for PSC coaching centres",
-      },
-      {
-        name: "Language and skill academies (Spoken English, IELTS, Arabic, computer training)",
-        pitch: "Keep short-course and monthly fees organised, with instant receipts.",
-        alt: "fee management software for language and skill academies",
-      },
-      {
-        name: "Madrasas and Quran learning centres",
-        pitch: "Simple monthly fee tracking for large student numbers.",
-        alt: "fee management software for madrasas and Quran centres",
-      },
-      {
-        name: "Arts, music, dance and sports academies",
-        pitch: "Manage recurring fees with clear dues and receipts.",
-        alt: "fee management software for arts music dance and sports academies",
-      },
-      {
-        name: "Pre-schools and kindergartens",
-        pitch: "Collect term and monthly fees and keep parents informed.",
-        alt: "fee management software for pre-schools and kindergartens",
-      },
-      {
-        name: "Schools and colleges",
-        pitch: "Run fees alongside attendance, exams and student records.",
-        alt: "fee management software for schools and colleges",
-      },
-    ],
-  },
-  solves: {
-    h2: "Everything You Need to Collect Fees on Time",
-    items: [
-      {
-        title: "Fee collection and fee pay",
-        body: "Set up fee structures once and collect payments quickly. Parents can pay online.",
-      },
-      {
-        title: "Staff-triggered fee follow-ups",
-        body: "Staff send 1-click WhatsApp follow-ups pre-filled with pending dues. There is no unattended scheduled reminder cron.",
-      },
-      {
-        title: "Online fee receipts",
-        body: "Issue professional receipts the moment a payment is made.",
-      },
-      {
-        title: "Dues tracking",
-        body: "See pending, paid and overdue fees by student, batch or month.",
-      },
-      {
-        title: "Student management",
-        body: "Keep student records, batches and fee history together.",
-      },
-      {
-        title: "Reports without an accountant",
-        body: "Get daily and monthly collection reports in a few clicks.",
-      },
-      {
-        title: "Parent communication",
-        body: "Keep parents updated on dues and payments, plus attendance alerts when you mark the roll.",
-      },
-    ],
-    ctaLabel: "See all features",
-    ctaHref: "/features",
-  },
-  region: {
-    h2: "Designed for Academies in Kerala and the Gulf",
-    body: "Feezo is built by a team in Malappuram, Kerala, and shaped around how academies here actually work: monthly fee cycles, parent follow-ups over phone and WhatsApp, and admins who handle everything themselves. See every country we serve on the Where we serve page.",
-    locationsHref: "/where-we-serve",
-    locationsLinkLabel: "See where Feezo serves",
-    items: [
-      {
-        title: "Kerala",
-        body: "Local support from a team that understands your market and speaks your language.",
-        href: "/school-fee-management-software-kerala",
-      },
-      {
-        title: "GCC",
-        body: "Built for academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain.",
-        href: "/where-we-serve",
-      },
-      {
-        title: "Support",
-        body: "Mon–Sat, 9:30 AM – 6:30 PM IST, with replies within one business day.",
-      },
-    ],
-  },
-  whyChoose: {
-    h2: "Why Academy Owners Switch to Feezo",
-    items: [
-      {
-        title: "No accounting staff needed",
-        body: "Fees and accounts are handled by the system.",
-      },
-      {
-        title: "Quick setup",
-        body: "Get started in days, not weeks.",
-      },
-      {
-        title: "Fewer pending fees",
-        body: "Reminders and easy online payment improve collection.",
-      },
-      {
-        title: "Full visibility",
-        body: "Know your collection status anytime, from anywhere.",
-      },
-      {
-        title: "Grows with you",
-        body: "Start with fees, then add attendance, exams and more.",
-      },
-    ],
-  },
-  faq: {
-    h2: "Frequently Asked Questions",
-    items: [
-      {
-        q: "Is Feezo only for schools?",
-        a: "No. Feezo works for tuition centres, coaching institutes, language academies, madrasas, arts and sports academies, pre-schools, schools and colleges.",
-      },
-      {
-        q: "Can Feezo manage monthly and installment fees?",
-        a: "Yes. You can set up monthly, term or course-based fee structures and track dues for each student.",
-      },
-      {
-        q: "Can parents pay fees online?",
-        a: "Yes. When Parent Pay is enabled, guardians in India can pay online with Cashfree using UPI, card or net banking — in the parent app, via a WhatsApp pay link, or at the counter. Cashfree online pay is India-focused (INR).",
-      },
-      {
-        q: "Does Feezo send fee reminders?",
-        a: "Staff send 1-click and bulk WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. Feezo does not run unattended scheduled WhatsApp or SMS reminders. WhatsApp integration is on the Enterprise plan.",
-      },
-      {
-        q: "Do I need an accountant to use Feezo?",
-        a: "No. Feezo records payments, issues receipts and generates reports, so your regular admin staff can manage fees.",
-      },
-      {
-        q: "Is Feezo available for academies in the GCC?",
-        a: "Yes. Academies serving Malayali and Indian communities in the UAE, Saudi Arabia, Qatar, Oman, Kuwait and Bahrain can use Feezo, with support from our team in Malappuram, Kerala.",
-      },
-      {
-        q: "How long does setup take?",
-        a: "Most academies finish setup in a single sitting: create the account, add students, set the fee structure and start collecting. A free 14-day trial is included.",
-      },
-    ],
-  },
-  finalCta: {
-    h2: "Ready to Stop Chasing Fees?",
-    body: "Start your free trial or book a demo with our team in Malappuram, Kerala.",
-  },
-} as const;
+export type WhoItsForPageContent = {
+  updated: string;
+  title: string;
+  description: string;
+  eyebrow: string;
+  h1: string;
+  intro: string;
+  sections: ContentSection[];
+  faq: { h2: string; items: { q: string; a: string }[] };
+  finalCta: { h2: string; body: string };
+};
+
+const WHO_ITS_FOR: WhoItsForPageContent = WHO_JSON as unknown as WhoItsForPageContent;
+
+/** Content lives in who-is-for-page-content.json (shared with scripts/prerender-public-pages.mjs). */
+export const WHO_ITS_FOR_PAGE = WHO_ITS_FOR;
 
 export const PRODUCT_PAGE = {
   title: "School ERP for Fees & Accounts | Feezo Product Overview",
@@ -479,8 +337,7 @@ export const PRODUCT_PAGE = {
 } as const;
 
 export const FEATURES_PAGE = {
-  title:
-    "School Fee Software Features | Online Receipts, Reminders & Reports",
+  title: "School Fee Software Features | Online Receipts, Reminders & Reports",
   description:
     "Explore Feezo school fee software features: online fee receipts, staff-triggered WhatsApp follow-ups, dues tracking, income and expense reports and school accounts — all in one workspace.",
   h1: "School Fee Software Features: Receipts, Reminders & Accounts",
@@ -563,78 +420,36 @@ export const SETUP_PAGE = {
   },
 } as const;
 
-export const PRICING_PAGE = {
-  title: "School Fee Software Pricing India (INR) | Feezo Plans & Free Trial",
-  description:
-    "Compare Feezo school fee software plans for schools and academies in India. INR monthly and annual pricing, with a free 14-day trial and no card required to start.",
-  h1: "School Fee Software Pricing: Start with a 14-Day Free Trial",
-  choosePlan: {
-    h2: "Choose a Plan",
-  },
-  trial: {
-    h2: "Your 14-Day Free Trial",
-    body: "Try Feezo with your own school data before you decide. No card is required to start. When the trial ends, choose a plan to keep your school workspace active.",
-  },
-  questions: {
-    h2: "Pricing Questions",
-    items: [
-      {
-        q: "How does billing work?",
-        a: "Plans are billed in INR on a monthly or annual basis. Prices shown in other currencies on the site are approximate for display only.",
-      },
-      {
-        q: "Can I change plans later?",
-        a: "Yes. You can move between Basic, Premium and Enterprise as your school grows. Contact the Feezo team if you need help switching.",
-      },
-      {
-        q: "What is included in every plan?",
-        a: "Every plan includes a full 14-day evaluation period so you can try Feezo with your own students, fees and receipts before you subscribe.",
-      },
-      {
-        q: "Do I need a card for the trial?",
-        a: "No. You can start the 14-day free trial without entering a payment card.",
-      },
-    ],
-  },
-} as const;
+const PRICING = PRICING_JSON as unknown as {
+  updated: string;
+  title: string;
+  description: string;
+  h1: string;
+  lead: string;
+  choosePlan: { h2: string };
+  costSections: ContentSection[];
+  sections: ContentSection[];
+  questions: { h2: string; items: { q: string; a: string }[] };
+  cta: { h2: string; body: string };
+};
 
-export const CONTACT_PAGE_SEO = {
-  title: "Contact Feezo | School Fee Software Demo in Malappuram, Kerala",
-  description:
-    "Book a Feezo demo with the Malappuram, Kerala team. Ask about school fee management software, online receipts, parent reminders and setup for schools and academies in India and the Gulf.",
-  h1: "Contact Feezo — School Fee Software Demo & Sales",
-  bookDemo: {
-    h2: "Book a Demo of Feezo",
-    body: "Want to see how Feezo handles fee collection, online receipts and school accounts? Book a demo, ask a question or get help with setup. Our team is based in Malappuram, Kerala and supports schools across India and the Gulf.",
-  },
-  details: {
-    h2: "Contact Details",
-  },
-  form: {
-    h2: "Send Us a Message",
-  },
-  faq: {
-    h2: "Frequently asked",
-    items: [
-      {
-        q: "How quickly will I hear back?",
-        a: "Replies within 1 business day. During working hours (Mon – Sat · 9:30 AM – 6:30 PM IST) WhatsApp and phone are usually answered within minutes.",
-      },
-      {
-        q: "Can I see Feezo before signing up?",
-        a: "Yes — choose “Book a demo” in the form and we'll walk your team through fees, receipts and reports on a short video call. You can also start the 14-day free trial right away; no card is needed.",
-      },
-      {
-        q: "Do you help migrate our existing fee data?",
-        a: "We do. Share your current student and fee lists (Excel or CSV) and our onboarding team will help you import them during the trial.",
-      },
-      {
-        q: "I already use Feezo and need help.",
-        a: "Pick “Product support” in the form, or email support@feezo.app. Signed-in admins can also raise a ticket from Settings → Support inside the app.",
-      },
-    ],
-  },
-} as const;
+/** Content lives in pricing-page-content.json (shared with scripts/prerender-public-pages.mjs). */
+export const PRICING_PAGE = PRICING;
+
+const CONTACT = CONTACT_JSON as unknown as {
+  updated: string;
+  title: string;
+  description: string;
+  h1: string;
+  bookDemo: { h2: string; body: string };
+  sections: ContentSection[];
+  details: { h2: string };
+  form: { h2: string };
+  faq: { h2: string; items: { q: string; a: string }[] };
+};
+
+/** Content lives in contact-page-content.json (shared with scripts/prerender-public-pages.mjs). */
+export const CONTACT_PAGE_SEO = CONTACT;
 
 export const SUPPORT_PAGE_SEO = {
   title: "Feezo Support | School Fee Software Help, Login & Billing",
@@ -673,23 +488,13 @@ export const SUPPORT_PAGE_SEO = {
   },
 } as const;
 
+/** Download page meta; body copy lives in download-page-content.json. */
 export const DOWNLOAD_PAGE = {
-  title: "Download Feezo App | School Fee Manager for iPhone & Android",
-  description:
-    "Download the Feezo school fee app for iPhone and Android. Check fee dues, view receipts and manage school fees on your phone. Try free for 14 days.",
-  h1: "Download the Feezo School Fee Management App",
-  intro:
-    "Get the Feezo school fee management app on your phone to check fee dues, view online receipts and stay updated. Download it from the App Store or Google Play and log in with your school details.",
-  whatYouCanDo: {
-    h2: "What You Can Do in the Feezo App",
-    items: [
-      "Check fee dues and payment status",
-      "View and share fee receipts",
-      "Pay fees in the app (India): UPI via Google Pay, PhonePe, Paytm and other UPI apps",
-      "Manage school fees and accounts on the go",
-    ],
-  },
-} as const;
+  title: DOWNLOAD_CONTENT.title,
+  description: DOWNLOAD_CONTENT.description,
+  h1: DOWNLOAD_CONTENT.h1,
+  intro: DOWNLOAD_CONTENT.intro,
+};
 
 export const SIGNUP_PAGE_SEO = {
   title: "Start Free Trial | School Fee Management Software | Feezo",

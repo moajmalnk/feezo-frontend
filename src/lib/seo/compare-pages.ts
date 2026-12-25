@@ -1,5 +1,6 @@
 import { CANONICAL_ORIGIN, canonicalUrl } from "./canonical";
 import { ENTITY_IDS } from "./entityGraph";
+import type { ContentSection } from "./content-blocks";
 import COMPARE_JSON from "./compare-pages-content.json";
 
 export type CompareSlug = "feezo-vs-excel" | "feezo-vs-tally" | "feezo-vs-traditional-erp";
@@ -46,9 +47,12 @@ export type CompareHubCopy = {
   crumb: string;
   title: string;
   description: string;
+  eyebrow?: string;
   h1: string;
   lead: string;
+  sections?: ContentSection[];
   faq: { h2: string; items: CompareFaq[] };
+  cta?: { h2: string; body: string; links: { label: string; href: string }[] };
 };
 
 type ComparePagesData = {
@@ -57,7 +61,7 @@ type ComparePagesData = {
   pages: Record<CompareSlug, ComparePageCopy>;
 };
 
-const COMPARE = COMPARE_JSON as ComparePagesData;
+const COMPARE = COMPARE_JSON as unknown as ComparePagesData;
 
 export const COMPARE_UPDATED = COMPARE.updated;
 export const COMPARE_HUB = COMPARE.hub;

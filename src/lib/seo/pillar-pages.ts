@@ -1,5 +1,6 @@
 import { CANONICAL_ORIGIN, canonicalUrl } from "./canonical";
 import { ENTITY_IDS } from "./entityGraph";
+import type { ContentSection } from "./content-blocks";
 import PILLAR_PAGES_JSON from "./pillar-pages-content.json";
 
 export type PillarPageKey = "schoolFeeManagement" | "schoolAccounting";
@@ -20,10 +21,17 @@ export type PillarPageCopy = {
     lateRatePct: number;
     headline: string;
   };
+  /** Optional prose sections shown directly under the hero (answer-first copy). */
+  sections?: ContentSection[];
+  /** Key capability cards. May be empty when `sections` covers the same ground. */
   highlights: { title: string; body: string }[];
+  /** Optional prose sections shown directly after the ROI estimator. */
+  bodySections?: ContentSection[];
+  /** Optional prose sections shown after the comparison table. */
+  afterSections?: ContentSection[];
   comparison: {
     h2: string;
-    intro: string;
+    intro?: string;
     columns: string[];
     rows: string[][];
   };
@@ -32,6 +40,8 @@ export type PillarPageCopy = {
     intro: string;
     category: string;
     keywords: string[];
+    /** Guide slugs always shown on the page (in addition to the ranked guides). */
+    pinnedSlugs?: string[];
   };
   faq: {
     h2: string;

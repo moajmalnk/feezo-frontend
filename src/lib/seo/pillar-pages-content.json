@@ -1,94 +1,215 @@
 {
-    "updated": "2026-12-12",
+  "updated": "2026-12-25",
   "schoolFeeManagement": {
     "key": "schoolFeeManagement",
     "path": "/features/school-fee-management",
-    "parentCrumb": { "label": "Features", "href": "/features" },
+    "parentCrumb": {
+      "label": "Features",
+      "href": "/features"
+    },
     "crumb": "School Fee Management",
-    "title": "School Fee Management System: Dues, Fee Heads, Receipts",
-    "description": "School fee collection with UPI pay links, numbered receipts, staff-triggered WhatsApp follow-ups and live dues tracking. Built for Indian schools, tuition centres and academies.",
+    "title": "School Fee Management System: Dues, Payments and Receipts",
+    "description": "Manage school fees, dues, online payments and digital receipts with Feezo. Track pending balances and start a 14-day free trial.",
     "eyebrow": "Pillar Guide · Fee Collection",
-    "h1": "School Fee Collection, UPI Receipts and Staff WhatsApp Follow-ups",
-    "answerCapsule": "Feezo runs school fee collection from one office workspace: set class-wise fee structures once, send 1-click and bulk staff-triggered WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links, issue numbered receipts, and track pending dues without Excel sheets. Record the fee once — receipt, student dues, and school books update together.",
+    "h1": "School Fee Management System for Fees, Dues and Receipts",
+    "answerCapsule": "A school fee management system is software that records what each student owes, logs fee payments, issues receipts and shows pending balances in one place. It replaces separate registers and spreadsheets, so office staff can see fee structures, concessions, instalments and dues for every student without matching records by hand.",
     "roiDefaults": {
       "students": 450,
       "monthlyFeeInr": 1800,
       "lateRatePct": 22,
       "headline": "Estimate your monthly fee collection impact"
     },
-    "highlights": [
-      {
-        "title": "Class, batch & transport fee structures",
-        "body": "Configure monthly, term or annual fees, concessions and waivers, and separate transport routes in minutes."
-      },
-      {
-        "title": "Cashfree UPI, card & net banking pay links",
-        "body": "Stop screenshot reconciliation with Cashfree payment links and instant numbered PDF receipts. When Parent Pay is enabled, parents pay from a shared link or the parent app."
-      },
-      {
-        "title": "Instant numbered online fee receipts",
-        "body": "Every counter cash payment or online UPI payment generates a tamper-proof PDF receipt with school branding."
-      },
-      {
-        "title": "Staff-triggered WhatsApp follow-ups",
-        "body": "Send 1-click and bulk staff-triggered WhatsApp follow-ups pre-filled with exact pending dues and Cashfree UPI/card payment links. WhatsApp integration is on the Enterprise plan."
-      }
-    ],
+    "highlights": [],
     "comparison": {
-      "h2": "Manual Excel & Registers vs. Generic ERP vs. Feezo",
-      "intro": "How Feezo compares with paper registers, spreadsheets and bloated legacy school ERPs on day-to-day fee collection.",
-      "columns": ["Capability", "Excel & Paper Registers", "Generic School ERP", "Feezo"],
+      "h2": "Feezo compared with Excel and paper registers",
+      "intro": "",
+      "columns": [
+        "Task",
+        "Excel and paper registers",
+        "Feezo"
+      ],
       "rows": [
-        ["Setup time", "Immediate, breaks at 100+ students", "4–8 weeks with IT consultant", "Live in 1 day with Excel import"],
-        ["Online UPI & card pay links", "Manual bank transfer + screenshot", "Paid add-on, complex gateway setup", "Built-in Cashfree UPI, card & net banking"],
-        ["WhatsApp fee follow-ups", "Manual copy-paste or phone calls", "SMS credits only or extra module", "1-click and bulk staff-triggered WhatsApp follow-ups with Cashfree pay links"],
-        ["Receipt numbering & audit trail", "Handwritten books, easy to lose", "Desktop-only or slow PDF export", "Instant numbered PDF receipts, searchable"],
-        ["Defaulter & dues visibility", "Hours of VLOOKUP reconciliation", "Buried in multi-step reports", "Live class, route & branch dues dashboard"],
-        ["Monthly cost (India)", "Hidden staff hours + leakage", "₹5,000–₹15,000+ / month", "From ₹899 / month + 14-day free trial"]
+        [
+          "Getting started",
+          "Immediate, but harder to manage as student numbers grow",
+          "Excel import, with most schools issuing first receipts within one working day"
+        ],
+        [
+          "Fee payment",
+          "Bank transfers and screenshots to match",
+          "Cashfree UPI, card and net banking with Parent Pay (India)"
+        ],
+        [
+          "Receipts",
+          "Written or prepared by hand",
+          "Numbered, searchable PDF receipts"
+        ],
+        [
+          "Pending dues",
+          "Manual reconciliation",
+          "Live dues dashboard"
+        ],
+        [
+          "Follow-ups",
+          "Copy-paste messages or phone calls",
+          "Staff-triggered WhatsApp follow-ups (Enterprise)"
+        ]
       ]
     },
     "cluster": {
       "h2": "School Fee Collection Guides & Resources",
       "intro": "Deep-dive guides from the Feezo editorial team on collecting fees faster, reducing defaulters and replacing handwritten receipts.",
       "category": "Fee Collection",
-      "keywords": ["fee collection", "reminder", "dues", "receipt", "transport", "parent", "tuition", "multi branch"]
+      "keywords": [
+        "fee collection",
+        "reminder",
+        "dues",
+        "receipt",
+        "transport",
+        "parent",
+        "tuition",
+        "multi branch"
+      ]
     },
     "faq": {
-      "h2": "Frequently asked questions about school fee management",
+      "h2": "Frequently asked questions",
       "items": [
         {
-          "q": "Can parents pay school fees using UPI from WhatsApp?",
-          "a": "Yes, when Parent Pay is enabled with Cashfree. Staff can attach a secure pay link to a WhatsApp follow-up so parents in India can pay via UPI, debit/credit card or net banking and receive a numbered receipt."
+          "q": "Which school fee software lets parents pay online through UPI?",
+          "a": "Feezo supports online school fee payments in India through Cashfree when Parent Pay is enabled. Parents can pay by UPI, debit or credit card, or net banking in the parent app, through a payment link, or at the counter. A numbered digital receipt can be issued for the payment. Cashfree online payment is India-focused."
         },
         {
-          "q": "Does Feezo support partial payments and fee concessions?",
-          "a": "Yes. Office staff can record partial instalments, apply percentage or flat concessions, and track the remaining balance automatically per student."
+          "q": "How are digital fee receipts issued?",
+          "a": "Feezo issues a numbered PDF receipt for a recorded counter payment or a successful online payment. The receipt carries your school’s branding and can be searched later."
         },
         {
-          "q": "How quickly can a school switch from registers or Excel to Feezo?",
-          "a": "Most schools import their student list, configure class fee structures and issue their first digital receipts within one working day, with guided onboarding from our Malappuram team."
+          "q": "How can schools track fee dues and pending balances?",
+          "a": "Feezo updates a student’s balance when a payment is recorded, including partial instalments. Office staff can view pending dues by class, route and branch."
         },
         {
-          "q": "Can we track school bus or transport fees separately from tuition?",
-          "a": "Yes. Feezo lets you set route-wise transport fees as a separate fee head so bus dues and tuition dues never mix in reports."
+          "q": "Does Feezo support partial payments and concessions?",
+          "a": "Yes. Staff can record partial instalments and apply percentage or flat concessions. The remaining balance is tracked for each student."
+        },
+        {
+          "q": "Which plans include fee collection?",
+          "a": "Fee collection is listed in the Premium and Enterprise plans. Basic includes the financial module and manual fee reminders, and WhatsApp integration is on Enterprise."
+        },
+        {
+          "q": "How quickly can a school switch from registers or Excel?",
+          "a": "Most schools import their student list, set up class fee structures and issue their first digital receipts within one working day, with guided onboarding from the Malappuram team."
         }
       ]
     },
     "cta": {
-      "h2": "Stop chasing pending fees every month",
-      "body": "Live this week from ₹899/month — no implementation partner required. Try Feezo free for 14 days with your own student list, fee structures and staff WhatsApp follow-ups."
+      "h2": "Stop matching fee records by hand",
+      "body": "Try Feezo for 14 days with your own student list and fee structures."
     },
     "relatedLinks": [
-      { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" },
-      { "href": "/features/school-accounting", "label": "School Accounting & Audit" },
-      { "href": "/solutions/kerala-schools", "label": "Solutions for Kerala Schools" },
-      { "href": "/pricing", "label": "View Plans & Pricing" }
+      {
+        "href": "/blog/online-fee-receipts-vs-handwritten",
+        "label": "Online fee receipts vs handwritten receipts"
+      },
+      {
+        "href": "/blog/track-school-fee-dues-without-excel",
+        "label": "Track school fee dues without Excel"
+      },
+      {
+        "href": "/tools/fee-reminder-generator",
+        "label": "Free fee reminder generator"
+      },
+      {
+        "href": "/contact",
+        "label": "Contact Feezo"
+      }
+    ],
+    "sections": [
+      {
+        "id": "fee-structures",
+        "h2": "Fee structures, concessions and instalments",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Feezo handles fees management from one office workspace. Set class, batch and transport fee structures for monthly, term or annual billing. Apply percentage or flat concessions and waivers, record partial instalments, and keep bus fees as a separate fee head from tuition."
+          }
+        ]
+      },
+      {
+        "id": "fees-collection",
+        "h2": "Fees collection and online fee payment",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Record the fee once, and the receipt, student dues and school books update together. In India, when Parent Pay is enabled, parents can pay through Cashfree using UPI, card or net banking. They can use the parent app or a payment link, which helps the office avoid matching payment screenshots."
+          }
+        ]
+      },
+      {
+        "id": "receipts",
+        "h2": "Numbered digital receipts",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Counter cash payments and online payments can be recorded with numbered PDF receipts carrying your school’s branding. Receipts are searchable, so staff can find proof of payment without going through receipt books."
+          }
+        ]
+      },
+      {
+        "id": "pending-dues",
+        "h2": "Pending dues and follow-ups",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "See student fees still pending on a live dashboard by class, route and branch. On the Enterprise plan, staff can send 1-click or bulk WhatsApp follow-ups that include the pending amount and a payment link. Staff trigger each follow-up."
+          }
+        ]
+      }
+    ],
+    "afterSections": [
+      {
+        "id": "plans-and-pricing",
+        "h2": "Plans and pricing",
+        "blocks": [
+          {
+            "type": "table",
+            "caption": "Feezo plans and prices",
+            "columns": [
+              "Plan",
+              "Price",
+              "What it includes"
+            ],
+            "rows": [
+              [
+                "Basic",
+                "₹899/month or ₹9,499/year",
+                "Financial module, student and class management, staff and vehicle management, analytical reporting, manual fee reminders"
+              ],
+              [
+                "Premium",
+                "₹1,499/month or ₹16,499/year",
+                "Everything in Basic, plus fee collection, extra user access and multiple branches"
+              ],
+              [
+                "Enterprise",
+                "₹2,299/month or ₹25,499/year",
+                "Everything in Premium, plus staff attendance and payroll, automatic fee collection and WhatsApp integration"
+              ]
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Every plan starts with a 14-day free trial, with no card required. [Compare plans and pricing](/pricing)."
+          }
+        ]
+      }
     ]
   },
   "schoolAccounting": {
     "key": "schoolAccounting",
     "path": "/features/school-accounting",
-    "parentCrumb": { "label": "Features", "href": "/features" },
+    "parentCrumb": {
+      "label": "Features",
+      "href": "/features"
+    },
     "crumb": "School Accounting",
     "title": "School Accounting Software | Ledger, Expenses, GST & Audit | Feezo",
     "description": "Run school accounts without a full-time accountant: double-entry chart of accounts, expense ledgers, cash & bank books, trial balance, P&L and clean audit exports.",
@@ -122,21 +243,65 @@
     "comparison": {
       "h2": "Excel & Registers vs. Tally / Generic ERP vs. Feezo",
       "intro": "Why Indian schools and academies move day-to-day fee and expense accounting into Feezo.",
-      "columns": ["Capability", "Excel & Cash Books", "Tally / Generic Accounting", "Feezo"],
+      "columns": [
+        "Capability",
+        "Excel & Cash Books",
+        "Tally / Generic Accounting",
+        "Feezo"
+      ],
       "rows": [
-        ["Student-level fee ledger", "Separate sheet per class, error-prone", "Requires creating 500+ party ledgers", "Native student, class & branch fee ledgers"],
-        ["Auto-posting receipts to accounts", "Manual monthly journal totals", "Manual voucher entry per receipt", "Instant double-entry GL posting on payment"],
-        ["Day-to-day office usability", "Anyone can break a formula", "Needs trained Tally accountant", "Built for school office staff, no CA required"],
-        ["Trial Balance, P&L & Balance Sheet", "Built manually at year-end", "Strong, but disconnected from fee dues", "Live financial statements tied to fee receipts"],
-        ["Multi-branch cash & bank visibility", "WhatsApp photos of daily totals", "Separate company files per branch", "Unified multi-branch dashboard"],
-        ["Audit readiness", "Missing receipts & mismatch risk", "Good only if vouchers are up to date", "Numbered receipts + immutable audit trail"]
+        [
+          "Student-level fee ledger",
+          "Separate sheet per class, error-prone",
+          "Requires creating 500+ party ledgers",
+          "Native student, class & branch fee ledgers"
+        ],
+        [
+          "Auto-posting receipts to accounts",
+          "Manual monthly journal totals",
+          "Manual voucher entry per receipt",
+          "Instant double-entry GL posting on payment"
+        ],
+        [
+          "Day-to-day office usability",
+          "Anyone can break a formula",
+          "Needs trained Tally accountant",
+          "Built for school office staff, no CA required"
+        ],
+        [
+          "Trial Balance, P&L & Balance Sheet",
+          "Built manually at year-end",
+          "Strong, but disconnected from fee dues",
+          "Live financial statements tied to fee receipts"
+        ],
+        [
+          "Multi-branch cash & bank visibility",
+          "WhatsApp photos of daily totals",
+          "Separate company files per branch",
+          "Unified multi-branch dashboard"
+        ],
+        [
+          "Audit readiness",
+          "Missing receipts & mismatch risk",
+          "Good only if vouchers are up to date",
+          "Numbered receipts + immutable audit trail"
+        ]
       ]
     },
     "cluster": {
       "h2": "School Accounting, Tally & Audit Guides",
       "intro": "Practical guides on school accounting, comparing Tally vs. Feezo, tracking cash position and closing the month cleanly.",
       "category": "Digital Receipts",
-      "keywords": ["tally", "mini erp", "expense", "cash", "price", "formula", "receipt", "excel"]
+      "keywords": [
+        "tally",
+        "mini erp",
+        "expense",
+        "cash",
+        "price",
+        "formula",
+        "receipt",
+        "excel"
+      ]
     },
     "faq": {
       "h2": "Frequently asked questions about school accounting in Feezo",
@@ -164,10 +329,22 @@
       "body": "Start a 14-day free trial and see how Feezo connects fee receipts directly to your school accounts."
     },
     "relatedLinks": [
-      { "href": "/features/school-fee-management", "label": "School Fee Collection" },
-      { "href": "/solutions/kerala-schools", "label": "Solutions for Kerala Schools" },
-      { "href": "/tools/fee-reminder-generator", "label": "Free Fee Reminder Generator" },
-      { "href": "/pricing", "label": "View Plans & Pricing" }
+      {
+        "href": "/features/school-fee-management",
+        "label": "School Fee Collection"
+      },
+      {
+        "href": "/solutions/kerala-schools",
+        "label": "Solutions for Kerala Schools"
+      },
+      {
+        "href": "/tools/fee-reminder-generator",
+        "label": "Free Fee Reminder Generator"
+      },
+      {
+        "href": "/pricing",
+        "label": "View Plans & Pricing"
+      }
     ]
   }
 }
