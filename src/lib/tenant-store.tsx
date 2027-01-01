@@ -70,12 +70,14 @@ import {
   collapseYearScopedClones,
   ensureYearLedger,
   filterByAcademicYear,
+  findAcademicYearContainingDate,
   getYearLedger,
   removeStudentFromYearLedger,
   mergeStudentYearLedgers,
   normalizeAcademicYearLabel,
   parseAcademicYearBounds,
   reconcileLedgersWithStudents,
+  resolveAcademicYearForReceiptDate,
   stampAcademicYear,
   stampUntaggedAcademicYear,
   studentsForAcademicYear,
@@ -4732,6 +4734,15 @@ type TenantStoreValue = {
   openAcademicYear: (year: string) => { receipts: number; enrolled: number };
   /** Add a year, cloning catalogs and fee terms from the nearest existing year. */
   addAcademicYear: (year: string, opts?: { activate?: boolean }) => boolean;
+  /**
+   * Year a receipt dated `isoDate` should post to. Creates or prepares that year
+   * when the open books do not contain the date, without switching the workspace yet.
+   */
+  prepareAcademicYearForReceipt: (
+    isoDate: string,
+  ) => { ok: true; year: string } | { ok: false; reason: string };
+  /** Open the year a saved receipt belongs to so it stays visible in Receive. */
+  revealAcademicYearForReceipt: (year: string) => void;
   /** Copy last year's staff roster into the open year as independent rows. */
   copyStaffFromPreviousYear: (fromYear?: string) => { copied: number; fromYear: string | null };
   /** Rename a year label across books, fees, receipts, catalogs, staff, and enrollments. */
@@ -5909,6 +5920,12 @@ export function TenantStoreProvider({
   academicYearRef.current = academicYear;
   const academicYearsRef = useRef(academicYears);
   academicYearsRef.current = academicYears;
+  const closedAcademicYearsRef = useRef(closedAcademicYears);
+  closedAcademicYearsRef.current = closedAcademicYears;
+  const feeTermsRef = useRef(feeTerms);
+  feeTermsRef.current = feeTerms;
+  const studentYearLedgersRef = useRef(studentYearLedgers);
+  studentYearLedgersRef.current = studentYearLedgers;
 
   const storeKey = storeKeyForCampus(tenantId, activeBranchId || initialBranchId);
   activeStoreKey = storeKey;
@@ -6555,7 +6572,7 @@ export function TenantStoreProvider({
 
   const addAcademicYear = useCallback(
     (year: string, opts?: { activate?: boolean }) => {
-      if (academicYears.some((y) => y.toLowerCase() === year.toLowerCase())) {
+      if (academicYearsRef.current.some((y) => y.toLowerCase() === year.toLowerCase())) {
         return false;
       }
       const activate = opts?.activate !== false;
@@ -6582,7 +6599,9 @@ export function TenantStoreProvider({
         year,
         { includeStaff: false },
       );
-      const nextYears = [...academicYears, year];
+      const nextYears = [...academicYearsRef.current, year];
+      academicYearsRef.current = nextYears;
+      feeTermsRef.current = [...feeTermsRef.current, ...cloned];
       setFeeTerms((prev) => [...prev, ...cloned]);
       setClasses((prev) => [...prev, ...clonedCatalogs.classes]);
       setDepartments((prev) => [...prev, ...clonedCatalogs.departments]);
@@ -6628,6 +6647,105 @@ export function TenantStoreProvider({
       staff,
       transportRoutes,
     ],
+  );
+
+  const prepareAcademicYearForReceipt = useCallback(
+    (isoDate: string): { ok: true; year: string } | { ok: false; reason: string } => {
+      const date = isoDate.trim().slice(0, 10);
+      const activeYear = academicYearRef.current;
+      const years = academicYearsRef.current;
+      const target = resolveAcademicYearForReceiptDate(date, activeYear, years) ?? activeYear;
+      if (!target) {
+        return { ok: false, reason: "Could not match this receipt date to a financial year" };
+      }
+      if (
+        closedAcademicYearsRef.current.some((year) => year.toLowerCase() === target.toLowerCase())
+      ) {
+        return {
+          ok: false,
+          reason: `${target} is closed. Reopen it before recording this receipt.`,
+        };
+      }
+      if (target.toLowerCase() === activeYear.trim().toLowerCase()) {
+        return { ok: true, year: activeYear };
+      }
+
+      const existing = findAcademicYearContainingDate(date, academicYearsRef.current);
+      const yearLabel = existing ?? target;
+      if (
+        !academicYearsRef.current.some((year) => year.toLowerCase() === yearLabel.toLowerCase())
+      ) {
+        addAcademicYear(yearLabel, { activate: false });
+      } else if (filterByAcademicYear(feeTermsRef.current, yearLabel).length === 0) {
+        const cloned = cloneFeeTermsForYear(
+          feeTermsRef.current,
+          activeYear,
+          yearLabel,
+          `FT-${yearLabel.replace(/\s+/g, "")}`,
+        );
+        if (cloned.length > 0) {
+          feeTermsRef.current = [...feeTermsRef.current, ...cloned];
+          setFeeTerms((prev) => [...prev, ...cloned]);
+          if (getApiToken()) {
+            void (async () => {
+              try {
+                for (const term of cloned) {
+                  await apiUpsertFeeTerm(term);
+                }
+              } catch {
+                /* local fee periods kept */
+              }
+            })();
+          }
+        }
+      }
+
+      const targetLedger = getYearLedger(studentYearLedgersRef.current, yearLabel);
+      const sourceLedger = getYearLedger(studentYearLedgersRef.current, activeYear);
+      if (
+        Object.keys(targetLedger.byStudentId).length === 0 &&
+        Object.keys(sourceLedger.byStudentId).length > 0
+      ) {
+        const carried = {
+          academicYear: yearLabel,
+          byStudentId: { ...sourceLedger.byStudentId },
+        };
+        studentYearLedgersRef.current = [
+          ...studentYearLedgersRef.current.filter((ledger) => ledger.academicYear !== yearLabel),
+          carried,
+        ];
+        setStudentYearLedgers((prev) => {
+          const ensured = ensureYearLedger(prev, yearLabel);
+          return ensured.map((ledger) => (ledger.academicYear === yearLabel ? carried : ledger));
+        });
+        if (getApiToken()) {
+          const entries = Object.entries(sourceLedger.byStudentId).map(([studentId, fields]) => ({
+            studentId,
+            academicYear: yearLabel,
+            cls: fields.cls,
+            due: fields.due,
+            active: fields.active !== false,
+          }));
+          void apiSyncStudentYearFields(entries).catch(() => {
+            /* local enrollment kept */
+          });
+        }
+      } else {
+        setStudentYearLedgers((prev) => ensureYearLedger(prev, yearLabel));
+      }
+
+      return { ok: true, year: yearLabel };
+    },
+    [addAcademicYear],
+  );
+
+  const revealAcademicYearForReceipt = useCallback(
+    (year: string) => {
+      const next = year.trim();
+      if (!next || next === academicYear) return;
+      openAcademicYear(next);
+    },
+    [academicYear, openAcademicYear],
   );
 
   const copyStaffFromPreviousYear = useCallback(
@@ -7234,6 +7352,8 @@ export function TenantStoreProvider({
       setAcademicYear,
       openAcademicYear,
       addAcademicYear,
+      prepareAcademicYearForReceipt,
+      revealAcademicYearForReceipt,
       copyStaffFromPreviousYear,
       renameAcademicYear,
       setAcademicYearClosed,
@@ -7294,6 +7414,8 @@ export function TenantStoreProvider({
       setAcademicYear,
       openAcademicYear,
       addAcademicYear,
+      prepareAcademicYearForReceipt,
+      revealAcademicYearForReceipt,
       copyStaffFromPreviousYear,
       renameAcademicYear,
       setAcademicYearClosed,

@@ -213,6 +213,8 @@ export function useFeezoAssistant() {
     feeTerms,
     transportRoutes,
     studentFeeBreaks,
+    prepareAcademicYearForReceipt,
+    revealAcademicYearForReceipt,
   } = useTenantStore();
 
   const [locale, setLocaleState] = useState<FeezoLocale>(() => loadPersisted().locale);
@@ -487,9 +489,12 @@ export function useFeezoAssistant() {
             delete payload.reduceDue;
             delete payload.studentId;
 
-            if (!payload.academicYear) {
-              payload.academicYear = academicYear;
+            if (!payload.time) payload.time = new Date().toISOString();
+            const receiptYear = prepareAcademicYearForReceipt(String(payload.time));
+            if (!receiptYear.ok) {
+              throw new Error(receiptYear.reason);
             }
+            payload.academicYear = receiptYear.year;
             const student = studentId ? students.find((s) => s.id === studentId) : undefined;
             if (student) {
               if (!payload.name) payload.name = student.name;
@@ -511,8 +516,6 @@ export function useFeezoAssistant() {
             }
             if (!payload.payerType) payload.payerType = "student";
             if (!payload.mode) payload.mode = "Cash";
-            if (!payload.time) payload.time = new Date().toISOString();
-
             const amount = Number(payload.amount);
             if (!Number.isFinite(amount) || amount < 1) {
               throw new Error("Payment amount is missing — ask Feezo to record the amount again");
@@ -525,6 +528,7 @@ export function useFeezoAssistant() {
 
             const paymentsAfter = [saved, ...payments.filter((p) => p.id !== saved.id)];
             setPayments(paymentsAfter);
+            revealAcademicYearForReceipt(String(saved.academicYear || receiptYear.year));
 
             if (studentId) {
               const selected = students.find((s) => s.id === studentId) ?? student;
@@ -601,6 +605,8 @@ export function useFeezoAssistant() {
       feeTerms,
       locale,
       payments,
+      prepareAcademicYearForReceipt,
+      revealAcademicYearForReceipt,
       setPayments,
       setStaff,
       setStudents,

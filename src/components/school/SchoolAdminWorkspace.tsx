@@ -11845,6 +11845,8 @@ function ReceivePayment() {
     academicYear,
     schoolDetails,
     activeBranchId,
+    prepareAcademicYearForReceipt,
+    revealAcademicYearForReceipt,
   } = useTenantStore();
   const isAdmin = session?.role === "school_admin" || session?.role === "super_admin";
   const schoolName = schoolDetails.name || "Silver Hills Global";
@@ -11911,6 +11913,7 @@ function ReceivePayment() {
   const [payerPhone, setPayerPhone] = useState("");
   const [payerPhoneError, setPayerPhoneError] = useState<string | null>(null);
   const [receiptTime, setReceiptTime] = useState(() => formatReceiptDateTimeNow());
+  const [onlineReceiptYear, setOnlineReceiptYear] = useState("");
   const [attachments, setAttachments] = useState<PaymentAttachment[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
@@ -13496,6 +13499,11 @@ function ReceivePayment() {
     }
 
     const stamp = toSqlDateTime(receiptTime.trim());
+    const receiptYear = prepareAcademicYearForReceipt(stamp);
+    if (!receiptYear.ok) {
+      toast.error(receiptYear.reason);
+      return;
+    }
     const extras: string[] = [];
     if (!isExternal && filledFeeItems.length > 0) {
       extras.push(formatFeeBreakdownNarration(filledFeeItems));
@@ -13553,7 +13561,7 @@ function ReceivePayment() {
       bankAccountId: paymentModeNeedsBank(mode) ? bankAccountId || null : null,
       amount: value,
       time: stamp,
-      academicYear: editingPayment.academicYear ?? academicYear,
+      academicYear: receiptYear.year,
       feePeriodKind: isExternal ? "month" : primaryPeriodKind,
       feePeriod: periodLabel,
       feeMonth: periodLabel,
@@ -13590,6 +13598,7 @@ function ReceivePayment() {
               : p,
           ),
         );
+        revealAcademicYearForReceipt(saved.academicYear || receiptYear.year);
       })
       .catch((err) =>
         toast.error("Could not update receipt on server", {
@@ -13651,11 +13660,22 @@ function ReceivePayment() {
         toast.error("Add at least one fee item with an amount");
         return;
       }
+      const onlineYear = prepareAcademicYearForReceipt(toSqlDateTime(receiptTime.trim()));
+      if (!onlineYear.ok) {
+        toast.error(onlineYear.reason);
+        return;
+      }
+      setOnlineReceiptYear(onlineYear.year);
       setOnlinePayOpen(true);
       return;
     }
 
     const stamp = toSqlDateTime(receiptTime.trim());
+    const receiptYear = prepareAcademicYearForReceipt(stamp);
+    if (!receiptYear.ok) {
+      toast.error(receiptYear.reason);
+      return;
+    }
     const extras: string[] = [];
     if (!isExternal && filledFeeItems.length > 0) {
       extras.push(formatFeeBreakdownNarration(filledFeeItems));
@@ -13689,7 +13709,7 @@ function ReceivePayment() {
         bankAccountId: paymentModeNeedsBank(mode) ? bankAccountId || null : null,
         amount: value,
         time: stamp,
-        academicYear,
+        academicYear: receiptYear.year,
         feePeriodKind: "month",
         feePeriod: periodLabel,
         feeMonth: periodLabel,
@@ -13703,6 +13723,7 @@ function ReceivePayment() {
       try {
         const saved = await apiCreatePayment(draft);
         setPayments((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+        revealAcademicYearForReceipt(saved.academicYear || receiptYear.year);
         setHistoryPage(1);
         toast.success(`Receipt ${saved.id} · ${formatMoney(value)} captured`, {
           description: `External · ${payer} · ${primaryCategory} · ${periodLabel}${
@@ -13770,7 +13791,7 @@ function ReceivePayment() {
       bankAccountId: paymentModeNeedsBank(mode) ? bankAccountId || null : null,
       amount: value,
       time: stamp,
-      academicYear,
+      academicYear: receiptYear.year,
       feePeriodKind: primaryPeriodKind,
       feePeriod: periodLabel,
       feeMonth: periodLabel,
@@ -13788,6 +13809,7 @@ function ReceivePayment() {
         reduceDue: true,
         studentId: selected.id,
       });
+      revealAcademicYearForReceipt(saved.academicYear || receiptYear.year);
       const paymentsAfter = [saved, ...payments.filter((p) => p.id !== saved.id)];
       const liveDue = buildStudentFeeStatement({
         student: selected,
@@ -13795,7 +13817,7 @@ function ReceivePayment() {
         classes: classConfigs,
         feeTerms,
         transportRoutes,
-        academicYear,
+        academicYear: saved.academicYear || receiptYear.year,
         feeBreaks: studentFeeBreaks,
       }).totalDue;
       setPayments(paymentsAfter);
@@ -14081,10 +14103,16 @@ function ReceivePayment() {
         rows,
         async (row) => {
           const { id: _omit, ...payload } = row.payment;
+          const stamp = toSqlDateTime(row.date);
+          const receiptYear = prepareAcademicYearForReceipt(stamp);
+          if (!receiptYear.ok) {
+            throw new Error(receiptYear.reason);
+          }
           const draft: Payment = {
             ...payload,
             id: "",
-            time: toSqlDateTime(row.date),
+            time: stamp,
+            academicYear: receiptYear.year,
           };
           const saved = row.studentId
             ? await apiCreatePayment(draft, { reduceDue: true, studentId: row.studentId })
@@ -14107,9 +14135,12 @@ function ReceivePayment() {
             const result = await apiBulkCreatePayments(
               chunk.map((row) => {
                 const { id: _omit, ...payment } = row.payment;
+                const stamp = toSqlDateTime(row.date);
+                const receiptYear = prepareAcademicYearForReceipt(stamp);
                 return {
                   ...payment,
-                  time: toSqlDateTime(row.date),
+                  time: stamp,
+                  academicYear: receiptYear.ok ? receiptYear.year : payment.academicYear,
                   studentId: row.studentId,
                   reduceDue: Boolean(row.studentId),
                   line: row.line,
@@ -14128,6 +14159,10 @@ function ReceivePayment() {
             done += chunk.length;
             setFeeImportProgress({ current: done, total: rows.length });
           }
+          const importedYear = rows[0]
+            ? prepareAcademicYearForReceipt(toSqlDateTime(rows[0].date))
+            : null;
+          if (ok && importedYear?.ok) revealAcademicYearForReceipt(importedYear.year);
           finish(ok, failed, extraSkipped);
         } catch (err) {
           if (!usedBulk && isFinanceBulkUnsupported(err)) {
@@ -14872,7 +14907,7 @@ function ReceivePayment() {
           guardian={selected.guardian}
           phone={selected.phone}
           amount={recordTotal}
-          academicYear={academicYear}
+          academicYear={onlineReceiptYear || academicYear}
           schoolName={schoolName}
           feeSummary={
             filledFeeItems.length
@@ -14896,12 +14931,13 @@ function ReceivePayment() {
                 mode: "Cashfree",
                 amount,
                 time: toSqlDateTime(formatReceiptDateTimeNow()),
-                academicYear,
+                academicYear: onlineReceiptYear || academicYear,
                 payerType: "student",
                 className: selected.cls,
               },
               ...prev.filter((p) => p.id !== receiptId),
             ]);
+            revealAcademicYearForReceipt(onlineReceiptYear || academicYear);
             setHistoryPage(1);
           }}
         />

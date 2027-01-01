@@ -246,6 +246,90 @@ export function isoDateWithinAcademicYear(iso: string, label: string): boolean {
   return iso >= bounds.startDate && iso <= bounds.endDate;
 }
 
+function isAprilMarchYearLabel(label: string): boolean {
+  return /^(?:AY\s*)?\d{4}\s*[-–/]\s*\d{2,4}$/i.test(label.trim());
+}
+
+function aprilMarchYearLabel(iso: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const year = Number(iso.slice(0, 4));
+  const month = Number(iso.slice(5, 7));
+  if (!year || month < 1 || month > 12) return null;
+  const start = month >= 4 ? year : year - 1;
+  return `AY ${start}-${String(start + 1).slice(-2)}`;
+}
+
+function shiftBooksYearLabel(label: string, deltaMonths: number): string | null {
+  const bounds = parseAcademicYearBounds(label);
+  if (!bounds) return null;
+  const nextStart = addMonthsToMonthKey(bounds.startDate.slice(0, 7), deltaMonths);
+  const nextEnd = addMonthsToMonthKey(bounds.endDate.slice(0, 7), deltaMonths);
+  if (!nextStart || !nextEnd) return null;
+  const trimmed = label.trim().replace(/\s+/g, " ");
+  if (/^(?:AY\s*)?(?:\d{4}\s+[A-Za-z]+|[A-Za-z]+\s+\d{4})$/.test(trimmed)) {
+    return monthKeyToBooksYearLabel(nextStart);
+  }
+  return formatBooksRangeLabel(nextStart, nextEnd);
+}
+
+/** Year label whose books contain `iso`, using `styleHint` when the date is outside that year. */
+export function academicYearLabelContainingDate(iso: string, styleHint = ""): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const hint = styleHint.trim();
+  if (!hint || isAprilMarchYearLabel(hint) || !parseAcademicYearBounds(hint)) {
+    return aprilMarchYearLabel(iso);
+  }
+  let label = hint;
+  for (let i = 0; i < 8; i += 1) {
+    const bounds = parseAcademicYearBounds(label);
+    if (!bounds) return aprilMarchYearLabel(iso);
+    if (iso >= bounds.startDate && iso <= bounds.endDate) {
+      return normalizeAcademicYearLabel(label) ?? label;
+    }
+    const next = shiftBooksYearLabel(label, iso < bounds.startDate ? -12 : 12);
+    if (!next || next === label) return aprilMarchYearLabel(iso);
+    label = next;
+  }
+  return aprilMarchYearLabel(iso);
+}
+
+/** Existing year whose books contain `iso`, preferring `preferred` when it matches. */
+export function findAcademicYearContainingDate(
+  iso: string,
+  years: string[],
+  preferred = "",
+): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const preferredLabel = preferred.trim();
+  if (
+    preferredLabel &&
+    parseAcademicYearBounds(preferredLabel) &&
+    isoDateWithinAcademicYear(iso, preferredLabel)
+  ) {
+    return preferredLabel;
+  }
+  for (const year of years) {
+    const label = year.trim();
+    if (!label || !parseAcademicYearBounds(label)) continue;
+    if (isoDateWithinAcademicYear(iso, label)) return label;
+  }
+  return null;
+}
+
+/**
+ * Year a receipt dated `iso` should post to.
+ * Uses the open books when the date falls inside them; otherwise the year that contains the date.
+ */
+export function resolveAcademicYearForReceiptDate(
+  iso: string,
+  activeYear: string,
+  years: string[],
+): string | null {
+  const existing = findAcademicYearContainingDate(iso, years, activeYear);
+  if (existing) return existing;
+  return academicYearLabelContainingDate(iso, activeYear);
+}
+
 /** Clamp YYYY-MM-DD to the active academic year when bounds are known. */
 export function clampIsoDateToAcademicYear(iso: string, label: string): string {
   const bounds = parseAcademicYearBounds(label);
