@@ -4,6 +4,7 @@
  * which re-validates on the server and returns 422 `publish_gate_failed`.
  */
 import type { ContentBlockPayload, FormFieldPayload, LeadPopupPayload } from "@/lib/api/blogs";
+import { resolveBlogSlugRedirect } from "@/lib/seo/blogSlugRedirects";
 
 export const BLOG_GATE = {
   metaTitleMin: 30,
@@ -168,6 +169,7 @@ export type PublishGateRuleId =
   | "keyword_cannibalization"
   | "slug_format"
   | "slug_unique"
+  | "slug_redirected"
   | "slug_stopwords"
   | "slug_length"
   | "word_count"
@@ -565,6 +567,19 @@ export function evaluatePublishGate(input: PublishGateInput): PublishGateCheck[]
       : !slug
         ? "URL slug is required."
         : "Checked on the server when you publish.",
+    "slug",
+  );
+
+  const redirectTarget = slug ? resolveBlogSlugRedirect(slug) : null;
+  add(
+    "slug_redirected",
+    "Slug is a live URL, not a redirect",
+    redirectTarget === null,
+    redirectTarget
+      ? `This slug redirects to /blog/${redirectTarget}. Choose a different slug before publishing, or edit the live post at that URL.`
+      : !slug
+        ? "URL slug is required."
+        : "Slug is not a retired redirect.",
     "slug",
   );
 

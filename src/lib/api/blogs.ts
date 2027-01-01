@@ -1,4 +1,5 @@
 import { apiBaseUrl, apiRequest, apiRequestOrigin, getApiToken } from "@/lib/api/client";
+import type { PublishGateFailure } from "@/components/admin/blogs/blogPublishGate";
 import { withoutRedirectedBlogSlugs } from "@/lib/seo/blogSlugRedirects";
 
 export type BlogCategory = {
@@ -356,6 +357,17 @@ export async function createAdminBlog(payload: BlogAdminPayload): Promise<BlogAd
     body: { action: "create", ...payload },
   });
   return res.blog;
+}
+
+export async function evaluateAdminBlogPublishGate(
+  id: string | number | null,
+  payload: BlogAdminPayload,
+): Promise<PublishGateFailure[]> {
+  const res = await apiRequest<{ failures: PublishGateFailure[] }>("/api/super-admin/blogs.php", {
+    method: "POST",
+    body: { action: "evaluateGate", id: id ?? undefined, ...payload },
+  });
+  return res.failures ?? [];
 }
 
 export async function updateAdminBlog(

@@ -85,6 +85,14 @@ const RULE_GUIDE: Record<PublishGateRuleId, RuleGuide> = {
       "Click 'Go there' and slightly adjust the URL slug so no other post uses it.",
     ],
   },
+  slug_redirected: {
+    what: "Some old blog URLs permanently redirect to a newer post. A post cannot stay published on a redirected slug, because the public URL never shows this draft.",
+    steps: [
+      "Click 'Go there' and change the URL slug to one that is not redirected.",
+      "Keep the focus keyword inside the new slug.",
+      "If this draft is an update of the live article, edit that live post instead of publishing the old slug.",
+    ],
+  },
   slug_stopwords: {
     what: "Remove filler words (like 'the', 'and', 'of', 'for', 'in', 'a', 'to') from the URL slug to keep it short and keyword-focused.",
     steps: [
@@ -174,6 +182,7 @@ const GROUPS: { title: string; ids: PublishGateRuleId[] }[] = [
       "keyword_cannibalization",
       "slug_format",
       "slug_unique",
+      "slug_redirected",
       "slug_stopwords",
       "slug_length",
     ],

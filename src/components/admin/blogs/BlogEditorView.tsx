@@ -77,6 +77,7 @@ import { resolveMediaUrl } from "@/lib/media";
 import {
   createAdminBlog,
   createBlogCategory,
+  evaluateAdminBlogPublishGate,
   fetchAdminBlogCategories,
   fetchAdminBlogDetail,
   fetchBlogAuthors,
@@ -1019,6 +1020,58 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
   ]);
   const gateFailCount = publishGate.filter((c) => !c.passed).length;
   const canPublish = gateFailCount === 0;
+  const serverGateRequest = useRef(0);
+
+  useEffect(() => {
+    if (loading) return;
+    const requestId = ++serverGateRequest.current;
+    const timer = window.setTimeout(() => {
+      void evaluateAdminBlogPublishGate(numericBlogId, buildPayload())
+        .then((failures) => {
+          if (requestId !== serverGateRequest.current) return;
+          const byId = new Map(failures.map((failure) => [failure.id, failure]));
+          const conflict = byId.get("keyword_cannibalization")?.context as
+            | { keyword?: string; title?: string; slug?: string }
+            | undefined;
+          const broken = byId.get("broken_internal_links")?.context as
+            | { paths?: string[] }
+            | undefined;
+          const kw = focusKeyword.toLowerCase().replace(/\s+/g, " ").trim();
+          setServerGate({
+            slugTakenFor: byId.has("slug_unique") ? slug.trim() : null,
+            keywordConflict:
+              conflict?.title && conflict.slug
+                ? {
+                    keyword: conflict.keyword || kw,
+                    title: conflict.title,
+                    slug: conflict.slug,
+                  }
+                : null,
+            brokenLinks: broken?.paths ?? [],
+          });
+        })
+        .catch(() => {
+          // Older API deploys do not have this check yet. Publish still re-validates.
+        });
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // buildPayload reads the latest editor fields listed below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    loading,
+    numericBlogId,
+    title,
+    slug,
+    metaTitle,
+    metaDescription,
+    focusKeyword,
+    thumbnail,
+    thumbnailAlt,
+    blocks,
+    leadPopup,
+    postType,
+    showToc,
+  ]);
 
   useEffect(() => {
     publishBlogAiDraft({
@@ -1134,6 +1187,16 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
       const payload = { ...buildPayload(), published: willPublish };
       if (isNew) {
         const created = await createAdminBlog(payload);
+        if (willPublish && !created.published) {
+          toast.error("Publish did not stay live. Check the slug and SEO readiness checks.");
+          allowLeaveRef.current = true;
+          navigate({
+            to: "/super-admin/blogs/$blogId",
+            params: { blogId: created.publicId || String(created.id) },
+            replace: true,
+          });
+          return false;
+        }
         toast.success(
           willPublish ? "Blog published — SEO automation queued" : "Blog draft created",
           {
@@ -1164,8 +1227,15 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
           replace: true,
         });
       } else if (routeBlogId) {
-        await updateAdminBlog(routeBlogId, payload);
+        const saved = await updateAdminBlog(routeBlogId, payload);
         const firstPublish = willPublish && !published;
+        if (saved.slug && saved.slug !== slug.trim()) setSlug(saved.slug);
+        if (willPublish && !saved.published) {
+          toast.error("Publish did not stay live. Check the slug and SEO readiness checks.");
+          setPublished(false);
+          markClean({ published: false });
+          return false;
+        }
         toast.success(
           willPublish
             ? published
@@ -1193,8 +1263,8 @@ export function BlogEditorView({ blogId, initialBrief }: Props & { initialBrief?
               }
             : undefined,
         );
-        setPublished(willPublish);
-        markClean({ published: willPublish });
+        setPublished(saved.published);
+        markClean({ published: saved.published });
       }
       return true;
     } catch (err) {
